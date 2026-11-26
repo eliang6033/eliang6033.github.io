@@ -2,6 +2,7 @@ import { motion, useMotionValue, useSpring } from "framer-motion";
 import { ArrowDownRight, ArrowRight } from "lucide-react";
 import type { MouseEvent } from "react";
 import { siteContent } from "../config/siteContent";
+import portrait from "../assets/eli-portrait.jpg";
 import { useReducedMotionPreference } from "../hooks/useReducedMotionPreference";
 import { SocialLinks } from "./SocialLinks";
 
@@ -79,7 +80,6 @@ export function Hero({ onOpenJourney, onPreloadJourney }: HeroProps) {
 
       <motion.div
         className="hero-visual"
-        aria-label={content.visualLabel}
         onMouseMove={handlePointerMove}
         onMouseLeave={resetPointer}
         style={{ x, y }}
@@ -87,19 +87,13 @@ export function Hero({ onOpenJourney, onPreloadJourney }: HeroProps) {
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.85, delay: 0.12 }}
       >
-        <div className="hero-visual__grid" aria-hidden="true" />
-        <div className="hero-orbit hero-orbit--outer" aria-hidden="true" />
-        <div className="hero-orbit hero-orbit--inner" aria-hidden="true" />
-        <div className="hero-core">
-          <span className="hero-core__dot" aria-hidden="true" />
-          <span>{content.visualCenterLabel}</span>
-        </div>
-        {content.visualNodes.map((label, index) => (
-          <span className={`hero-node hero-node--${index + 1}`} key={label}>
-            <i aria-hidden="true" />
-            {label}
-          </span>
-        ))}
+        <img
+          className="absolute inset-0 h-full w-full object-cover object-[center_35%]"
+          src={portrait}
+          width="1122"
+          height="1402"
+          alt={content.portraitAlt}
+        />
       </motion.div>
     </section>
   );
