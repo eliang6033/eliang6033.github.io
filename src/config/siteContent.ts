@@ -121,7 +121,6 @@ export const siteContent = {
 } as const;
 
 export const socialLinks: SocialLink[] = [
-  { label: "GitHub", href: "https://github.com/eliang6033", icon: "github" },
   {
     label: "LinkedIn",
     href: "https://www.linkedin.com/in/qifeng-liang/",
