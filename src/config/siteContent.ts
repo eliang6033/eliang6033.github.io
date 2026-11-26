@@ -31,7 +31,7 @@ export const siteContent = {
     degrees: "Mathematics–Computer Science & Cognitive Science",
     school: "University of California San Diego",
     primaryAction: "View My Work",
-    portraitAlt: "Qifeng (Eli) Liang in front of windmills.",
+    portraitAlt: "Portrait of Qifeng (Eli) Liang.",
     visualCenterLabel: "Intelligence",
     visualNodes: ["AI", "Robotics", "World Models", "Travel"],
   },

@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import { siteContent } from "../config/siteContent";
-import portrait from "../assets/folio/eli-windmills.jpg";
+import portrait from "../assets/folio/eli-portrait.jpg";
 import { SocialLinks } from "./SocialLinks";
 
 export function Hero() {
@@ -27,7 +27,7 @@ export function Hero() {
         <SocialLinks />
       </div>
       <figure className="folio-plate">
-        <img className="folio-plate__portrait" src={portrait} width="1024" height="1536" alt={content.portraitAlt} />
+        <img className="folio-plate__portrait" src={portrait} width="1122" height="1402" alt={content.portraitAlt} />
         <figcaption>
           <span className="folio-plate__title">{content.visualCenterLabel}</span>
           <ul role="list">{content.visualNodes.map(label => <li key={label}>{label}</li>)}</ul>

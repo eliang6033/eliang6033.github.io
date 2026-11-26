@@ -162,7 +162,12 @@ a.social-link:hover, .site-footer__inner a:hover { color: var(--folio-accent); t
   .hero-actions { gap: .45rem 1.15rem; margin-top: 1.2rem; }
   .social-links--compact { margin-top: .5rem; column-gap: 1rem; }
   .folio-plate { width: min(100%, 30rem); justify-self: center; }
-  .folio-plate__portrait { max-height: 14rem; }
+  .folio-plate__portrait {
+    max-height: 14rem;
+    max-width: 21rem;
+    margin-inline: auto;
+    object-position: center 27%;
+  }
   .folio-plate figcaption { flex-direction: row; padding-top: .55rem; }
 }
 @media (max-width: 360px) {
