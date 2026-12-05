@@ -1,6 +1,7 @@
 import {
   FileText,
   Github,
+  GraduationCap,
   Linkedin,
   Mail,
   type LucideIcon,
@@ -14,6 +15,7 @@ const socialIcons: Record<SocialIconName, LucideIcon> = {
   linkedin: Linkedin,
   email: Mail,
   resume: FileText,
+  scholar: GraduationCap,
 };
 
 interface SocialLinksProps {

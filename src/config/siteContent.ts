@@ -128,6 +128,11 @@ export const socialLinks: SocialLink[] = [
   },
   { label: "Email", href: "mailto:eliliang6033@gmail.com", icon: "email" },
   { label: "Resume", href: "/resume.pdf", icon: "resume" },
+  {
+    label: "Google Scholar",
+    href: "https://scholar.google.com/citations?user=OsXf7tUAAAAJ&hl=en",
+    icon: "scholar",
+  },
 ];
 
 /**

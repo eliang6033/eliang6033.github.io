@@ -1,4 +1,4 @@
-export type SocialIconName = "github" | "linkedin" | "email" | "resume";
+export type SocialIconName = "github" | "linkedin" | "email" | "resume" | "scholar";
 export type HobbyIconName =
   | "plane"
   | "camera"
