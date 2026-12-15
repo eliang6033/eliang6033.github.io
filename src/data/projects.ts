@@ -50,12 +50,12 @@ export const researchEntries: ResearchEntry[] = [
   {
     id: "nex",
     credit: "Co-author",
-    status: "TPAMI revision · Under review",
+    status: "arXiv · 2025",
     title: "4DNeX: Feed-Forward 4D Generative Modeling Made Easy",
     authors: [
-      { name: "Zhaoxi Chen" },
-      { name: "Tianqi Liu" },
-      { name: "Long Zhuo" },
+      { name: "Zhaoxi Chen", marker: "*" },
+      { name: "Tianqi Liu", marker: "*" },
+      { name: "Long Zhuo", marker: "*" },
       { name: "Jiawei Ren" },
       { name: "Zeng Tao" },
       { name: "He Zhu" },
@@ -65,9 +65,9 @@ export const researchEntries: ResearchEntry[] = [
       { name: "Liang Pan" },
       { name: "Ziwei Liu" },
     ],
-    authorNote: "Authors shown for the TPAMI revision. The linked preprint is the original 2025 version.",
+    authorNote: "* Equal contribution",
     links: [
-      { label: "2025 preprint", url: "https://arxiv.org/abs/2508.13154" },
+      { label: "Paper", url: "https://arxiv.org/abs/2508.13154" },
       { label: "Project", url: "https://4dnex.github.io/" },
     ],
   },
