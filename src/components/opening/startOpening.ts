@@ -3,6 +3,7 @@ import tallPoster from "../../assets/folio/valley-fallback-tall.webp";
 import { introContent } from "../../config/introContent";
 import { loadEarthSurface } from "../../data/earthSurface";
 import type { buildObserver, LensTarget } from "./observer";
+import { createTextReveal, typeDurationMs } from "./textReveal";
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const ease = (t: number, lo: number, hi: number) => {
@@ -13,11 +14,11 @@ const smooth = (lo: number, hi: number, t: number) => {
   const x = clamp((t - lo) / (hi - lo));
   return x ** 3 * (10 + x * (-15 + 6 * x));
 };
-// Keep the original close-up, orbit and portrait timings. The lead-in pans
-// from a wide view of the valley to the near lens, before that shot starts.
-const orbitMs = 4650;
-const durationMs = orbitMs + 1070;
-const shotTime = (progress: number) => 1 - (1 - progress) * durationMs / orbitMs;
+// The camera runs at its original speed. Only the type gets extra time.
+const leadInMs = 1070, orbitMs = 4650;
+const nameStartMs = 4270;
+const durationMs = nameStartMs + typeDurationMs;
+const shotTime = (progress: number) => Math.min(1, (progress * durationMs - leadInMs) / orbitMs);
 
 type Lens = { x: number; y: number; rx: number };
 
@@ -57,6 +58,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   if (site) site.inert = true;
   document.documentElement.classList.add("intro-playing");
   stage.focus({ preventScroll: true });
+  const lettering = site ? createTextReveal(site) : undefined;
 
   function finish() {
     if (!live || completing) return;
@@ -78,6 +80,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     glass.width = Math.round(width * ratio); glass.height = Math.round(height * ratio);
     ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
     rig?.resize(width, height);
+    lettering?.measure();
     eye = null;
   }
   function fallbackLens(zoom: number) {
@@ -118,12 +121,14 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     previousRig?.dispose();
   }
   function revealPortrait(t: number, eye: Lens) {
-    // Only bring the portrait into focus once the sweep of light has cleared
-    // the continents. Never superimpose a recognisable face and terrain.
-    const release = smooth(.634,.799,t);
+    // Behind the fading lens the portrait occupies the same circle. The
+    // fallback has no daylight shader, so give its background a longer fade.
+    const release = ease(t,rig ? .626 : .546,.827);
     scene.style.opacity = String(1-release);
-    if (photo && portraitBox?.width && t >= .634) {
-      const open = smooth(.713,.947,t);
+    const silhouette = smooth(.65,.697,t);
+    if (photo) photo.style.opacity = String(silhouette);
+    if (photo && portraitBox?.width && silhouette > 0) {
+      const open = smooth(.742,.982,t);
       const {width:w, height:h} = portraitBox;
       const side = (w/2-target.radius)*(1-open);
       const top = (h*.405-target.radius)*(1-open);
@@ -132,17 +137,25 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
       photo.style.transformOrigin = "50% 40.5%";
       photo.style.transform = `translate(${eye.x-target.x}px,${eye.y-target.y}px) scale(${size})`;
       photo.style.clipPath = `inset(${top}px ${side}px ${bottom}px round ${target.radius*(1-open)}px)`;
-      photo.style.filter = t < .798 ? `blur(${(1-ease(t,.645,.798))*14}px)` : "none";
+      photo.style.filter = t < .852 ? `blur(${(1-ease(t,.682,.852))*18}px)` : "none";
     }
-    site?.style.setProperty("--intro-header", String(ease(t,.79,.982)));
-    site?.style.setProperty("--intro-ink", String(ease(t,.715,.944)));
-    site?.style.setProperty("--intro-lift", (1 - smooth(.64,.96,t)) * 14 + "px");
+  }
+  function revealType(ms: number) {
+    lettering?.paint(ms);
+    site?.style.setProperty("--intro-header", String(ease(ms,1540,1810)));
   }
   function draw(progress: number) {
     const t = shotTime(progress);
+    // Follow the lateral camera move, but the far ridge travels much less
+    // than the near subject. The opening frame and foot of the trail stay put.
+    if (t < .53 || lastRigT < .53) {
+      const truck = smooth(-.187,.28,t);
+      const dolly = smooth(-.12,.53,t);
+      room.style.transform = `translateX(${.56*truck}%) scale(${1+.013*truck+.009*dolly})`;
+    }
     const zoom = smooth(.196,.552,t);
     const focus = ease(t,Math.max(.182,reflectionStart),Math.max(.419,reflectionStart+.14));
-    const softness = .81 * (1-ease(t,.198,.417)) + .78*ease(t,.655,.756);
+    const softness = .81 * (1-ease(t,.198,.417)) + ease(t,.59,.698);
     const longitude = -.49 + 2.32 * ease(t,.073,.766);
     if (t < .828 || !eye || lastRigT < .828) {
       const fallbackZoom = smooth(.171,.813,t);
@@ -153,10 +166,11 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
       if (!rig) still.style.opacity = String(smooth(-.131,.077,t));
     }
     revealPortrait(t,eye);
+    revealType(progress * durationMs - nameStartMs);
     if (glassPainted) ctx!.clearRect(0,0,width,height);
     const reflection = !rig && t < .828 && focus > 0 ? surface : null;
     glassPainted = !!reflection;
-    if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-.86*softness),longitude);
+    if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude);
     // Leave the foreground path clear until the robot arrives. Hover,
     // keyboard focus and pause still reveal the controls immediately.
     if (playing) bar.style.opacity = String(.84 * ease(t,-.068,.04) * (1-ease(t,.798,.88)));
@@ -256,11 +270,12 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   return () => {
     live = false; locks.abort(); clearTimeout(startup); clearTimeout(resume); cancelAnimationFrame(frame);
     rig?.dispose(); rig = null;
+    lettering?.dispose();
     document.documentElement.classList.remove("intro-playing");
     if (photo) {
-      for (const prop of ["transform-origin","transform","clip-path","filter"]) photo.style.removeProperty(prop);
+      for (const prop of ["transform-origin","transform","clip-path","filter","opacity"]) photo.style.removeProperty(prop);
     }
-    if (site) { site.inert = wasInert; for (const prop of ["header","ink","lift"]) site.style.removeProperty("--intro-"+prop); }
+    if (site) { site.inert = wasInert; site.style.removeProperty("--intro-header"); }
     if (returnFocus instanceof HTMLElement && returnFocus.isConnected && returnFocus !== document.body) {
       returnFocus.focus({ preventScroll: true });
     }

@@ -1,8 +1,12 @@
 html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behavior: none; }
 .intro-playing #site { pointer-events: none; }
-.intro-playing #site :is(.title-block,.bio) {
-  opacity: var(--intro-ink, 0);
-  transform: translateY(var(--intro-lift, 0));
+.intro-playing #site [data-ink] { position: relative; opacity: var(--ink-layer, 0); }
+.intro-playing #site [data-ink], .intro-playing #site [data-ink] * {
+  -webkit-text-fill-color: color-mix(in srgb, currentColor var(--ink-progress, 0%), transparent);
+}
+.intro-playing #site [data-ink] > canvas {
+  position: absolute; pointer-events: none; inset: -.25em; max-width: none;
+  width: calc(100% + .5em); height: calc(100% + .5em);
 }
 .intro-playing #site header { opacity: var(--intro-header, 0); }
 #opening {
@@ -17,7 +21,7 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
 .opening-still { opacity: 0; }
 .opening-scene { background: radial-gradient(ellipse at 38% 25%,#c0d7dd,#64777a 48%,#192a22); }
 /* Frame from the trail up. Only the extended sides or clear sky can crop. */
-.opening-backdrop { object-fit: cover; object-position: center bottom; }
+.opening-backdrop { object-fit: cover; object-position: center bottom; transform-origin: center 95%; }
 @media (max-aspect-ratio: 3/4) {
   .opening-backdrop { object-position: 39% bottom; }
 }

@@ -38,8 +38,8 @@ const lens = `
     // Diffuse daylight from the open sky; no artificial indoor flare.
     float sky=smoothstep(.36,1.,coord.y);
     vec2 d=coord-vec2(.13,.91);
-    vec3 veil=vec3(.129,.122,.094)/(1.+dot(d,d)*7.);
-    c+=(vec3(.027,.038,.049)*sky+veil)*(1.-travel);
+    vec3 veil=vec3(.034,.036,.038)/(1.+dot(d,d)*7.);
+    c+=(vec3(.006,.011,.015)*sky+veil)*(1.-travel);
     vec3 over=max(c-.84,vec3(0.));
     c=mix(min(c,.84)+.16*(1.-exp(-over*6.25)),c,travel);
     c*=1.-.315*dot(coord-.5,coord-.5)*(1.-rise);

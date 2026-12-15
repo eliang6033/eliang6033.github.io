@@ -6,9 +6,9 @@ import { studioShader } from "./studioShader";
 
 export type LensTarget = { x: number; y: number; radius: number };
 export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement) {
- const context=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'low-power'});
+ const context=canvas.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'low-power'});
  if(!context)return null;
- const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true,premultipliedAlpha:true});
+ const renderer=new T.WebGLRenderer({canvas,context,alpha:true,premultipliedAlpha:true});
  renderer.setClearColor(0,0);
  const scene=new T.Scene(), cam=new T.PerspectiveCamera(30,1,.05,50);
  cam.position.z=10;
@@ -19,14 +19,23 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  // Only the reflections need a GPU copy. Keep the full-resolution view in <picture>.
  const reflection = document.createElement("canvas");
  const studio = new T.Texture();
+ const plate = new T.Vector3();
+ const screen = new T.Vector2();
+ let w=1, h=1, scale=1;
+ function framePlate() {
+  // Same bottom-aligned cover as .opening-backdrop, in bottom-left UVs.
+  const aspect=room.naturalWidth / (room.naturalHeight || 1) || 1;
+  const cover=Math.max(w/aspect,h);
+  const u=w/(aspect*cover);
+  plate.set(u,h/cover,(1-u)*(w/h<=.75?.39:.5));
+ }
  function updateRoom() {
   const ctx = reflection.getContext("2d");
   if (!ctx || !room.naturalWidth) return;
-  const width = room.naturalHeight * .75;
-  reflection.width = 768;
   reflection.height = 1024;
-  ctx.drawImage(room, (room.naturalWidth-width)/2, 0, width, room.naturalHeight,
-    0, 0, reflection.width, reflection.height);
+  reflection.width = Math.round(room.naturalWidth / room.naturalHeight * reflection.height);
+  ctx.drawImage(room, 0, 0, reflection.width, reflection.height);
+  framePlate();
   studio.image = reflection;
   studio.needsUpdate = true;
  }
@@ -34,10 +43,11 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  room.addEventListener("load", updateRoom);
  const lens=studioLens(renderer,scene);
  const uniforms={
-   focalDistance:{value:0},
+   focalDistance:{value:0},plate:{value:plate},screenSize:{value:screen},
+   headCentre:{value:new T.Vector3()},headAxis:{value:new T.Vector3()},
    studio:{value:studio},roomLight:{value:0},alive:{value:0},
    earth:{value:surface},focus:{value:0},longitude:{value:0},softness:{value:0},
-   dawnPhase:{value:0},passage:{value:0},discRadius:{value:.79},
+   daylight:{value:0},passage:{value:0},discRadius:{value:.79},
  };
  const shader=new T.ShaderMaterial({
    side:T.DoubleSide, uniforms, vertexShader:`
@@ -75,18 +85,18 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   return ob
  }
  const outer=[[-.93,0],[-.93,.08],[-.91,.26],[-.87,.42],[-.8,.56],[-.72,.68],[-.6,.78],[-.43,.87],[-.25,.925],[-.045,.945],[.12,.941],[.29,.912],[.47,.86],[.575,.812],[.633,.779],[.671,.742],[.68,.72],[.678,.706],[.666,.692],[.647,.683],[.606,.68],[.59,.664],[.59,0]];
- part(head,rings(outer,.724),0);
- part(head,rings([[.598,.687],[.621,.686],[.626,.675],[.63,.632],[.637,.5],[.64,.2],[.64,0]],.724),1);
+ part(head,rings(outer,.724,192),0);
+ part(head,rings([[.598,.687],[.621,.686],[.626,.675],[.63,.632],[.637,.5],[.64,.2],[.64,0]],.724,160),1);
  const eyes: T.Group[]=[];
  for(const sign of [-1,1]){
   const o=group(head,.647*sign,0,0);eyes.push(o);
   spindle(o,.52,.070,0,0,.65,3,'z');
-  part(o,rings([[.657,.49],[.665,.505],[.679,.512],[.699,.513],[.754,.51],[.774,.506],[.781,.498],[.785,.493],[.785,.469],[.782,.45],[.762,.429],[.752,.425],[.710,.422]]),2);
-  part(o,rings([[.642,.427],[.74,.426],[.754,.424],[.761,.418],[.761,.405],[.742,.390],[.715,.388],[.713,0]]),3);
+  part(o,rings([[.657,.49],[.665,.505],[.679,.512],[.699,.513],[.754,.51],[.774,.506],[.781,.498],[.785,.493],[.785,.469],[.782,.45],[.762,.429],[.752,.425],[.710,.422]],0,192),2);
+  part(o,rings([[.642,.427],[.74,.426],[.754,.424],[.761,.418],[.761,.405],[.742,.390],[.715,.388],[.713,0]],0,160),3);
   for(let k=0;k<3;k++)part(o,new T.TorusGeometry(.392+.009*k,.003,6,96),8,0,0,.745+.004*k);
   const glass=[];
   for(let k=0;k<=26;k++){const r=.389*(1-k/26);glass.push([.734+.113*(1-(r/.39)**2),r])}
-  part(o,rings(glass),sign<0?4.25:4);
+  part(o,rings(glass,0,192),sign<0?4.25:4);
   spindle(head,.346,.10,1.648*sign,-.06,-.07,8,'x');
   spindle(head,.32,.105,1.705*sign,-.06,-.07,2,'x',.022);
   spindle(head,.272,.032,1.76*sign,-.06,-.07,0,'x');
@@ -105,7 +115,7 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  spindle(shell,.40,.13,0,-1.392,0,8);
  spindle(shell,.435,.099,0,-1.465,0,2);
  spindle(shell,.597,.08,0,-1.518,0,8);
- const torso=part(shell,rings([[-9.7,1.12],[-2.46,1.16],[-2.19,1.125],[-1.99,1.042],[-1.79,.922],[-1.64,.775],[-1.57,.66],[-1.55,.5],[-1.55,0]],.33),0);
+ const torso=part(shell,rings([[-9.7,1.12],[-2.46,1.16],[-2.19,1.125],[-1.99,1.042],[-1.79,.922],[-1.64,.775],[-1.57,.66],[-1.55,.5],[-1.55,0]],.33,160),0);
  torso.rotation.x=-Math.PI/2;
  // Inset acoustic grille with a rolled lip. The lower assembly is mostly
  // visible on taller phones, where the shoulders stay in the opening shot.
@@ -121,16 +131,20 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  for(const sign of [-1,1]){
   const ax=group(shell,sign*1.13,-2.375,0);ax.rotation.z=sign*.25;
   spindle(ax,.675,.37,0,0,0,2,'x');
-  const shoulder=part(ax,new T.SphereGeometry(1,48,32),0,sign*.35,-.02,0);
+  const shoulder=part(ax,new T.SphereGeometry(1,96,64),0,sign*.35,-.02,0);
   shoulder.scale.set(.585,.744,.696);
   spindle(shell,.46,5.3,sign*1.57,-5.41,0,8);
   spindle(shell,.49,4.82,sign*1.57,-5.528,0,0,'y',.13);
  }
  addHardware({head,pivot,shell,eyes,part,rings,spindle});
- let w=1, h=1, scale=1;
  function resize(width: number,height: number){
-  w=width;h=height;const density=Math.min(devicePixelRatio||1,1.65,Math.sqrt(2300000/(w*h)));
+  // Only the geometry pass needs MSAA; the last pass is a full-screen quad.
+  // Prioritize native density on phones while bounding render-target memory.
+  w=width;h=height;
+  const density=Math.min(devicePixelRatio||1,2.5,Math.sqrt(4800000/(w*h)));
   renderer.setPixelRatio(density); renderer.setSize(w,h,false);
+  renderer.getDrawingBufferSize(screen);
+  framePlate();
   scale=Math.min(w*.274,h*.262);
   cam.aspect=w/h;
   lens.resize(w,h);
@@ -165,12 +179,14 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   uniforms.longitude.value=longitude;
   uniforms.softness.value=softness;
   uniforms.passage.value=smoothstep(t,.466,.653);
-  uniforms.dawnPhase.value=smoothstep(t,.556,.765);
+  uniforms.daylight.value=smoothstep(t,.478,.792);
 
   // Truck left past the near foreground while the distant peaks barely shift.
   cam.position.set(-.647-.84*(1-pan)+.51*tilt+1.22*approach,
     .32*(1-turn)-.115*tilt+.19*approach,8.15-4.58*dolly-1.31*pass-1.28*approach);
   scene.updateMatrixWorld(true);
+  uniforms.headCentre.value.setFromMatrixPosition(head.matrixWorld);
+  uniforms.headAxis.value.setFromMatrixColumn(head.matrixWorld,0);
   const eye=eyes[0];
   const centre=eye.localToWorld(new T.Vector3(0,0,.847));
   const distance=cam.position.z-centre.z;

@@ -7,8 +7,15 @@ varying vec3 n,v,p,world;
 varying float materialIndex;
 layout(location=1) out highp vec4 lensData;
 uniform float focalDistance;
-uniform float alive,focus,longitude,softness,roomLight,passage,discRadius,dawnPhase;
+uniform vec3 headCentre, headAxis;
+uniform float alive,focus,longitude,softness,roomLight,passage,discRadius,daylight;
 uniform sampler2D earth,studio;
+uniform vec3 plate;
+uniform vec2 screenSize;
+// Keep the original 3:4 reflection framing independently of the wide plate.
+vec2 reflectionUV(vec2 uv){
+  return vec2(.5+(uv.x-.5)*768./max(768.,float(textureSize(studio,0).x)),uv.y);
+}
 const vec3 sun = vec3(1.,.811,.536);
 const vec3 fill = vec3(.61,.835,.82);
 float grain(vec2 q){
@@ -23,7 +30,7 @@ float band(float x,float a,float radius,float edge){return 1.-smoothstep(radius,
 // lower hemisphere. Use the actual valley for each specular reflection.
 vec3 landscape(vec3 r,float lod){
   vec2 uv = vec2(.5,.495)+vec2(r.x*.49,r.y*.369);
-  vec3 valley = texture2D(studio,uv,lod).rgb;
+  vec3 valley = texture2D(studio,reflectionUV(uv),lod).rgb;
   return mix(vec3(.37,.48,.53),valley,roomLight);
 }
 vec3 skylight(vec3 r,float spread){
@@ -34,28 +41,16 @@ vec3 skylight(vec3 r,float spread){
 ${earthShader}
 
 
-// At orbital scale the mountain highlight becomes the sun on Earth's limb.
-// Its growing penumbra exposes the sage paper behind the shot.
-vec3 sunrise(vec3 c,vec2 xy) {
-  vec2 q = xy-vec2(-.79,.608);
-  float phase = dawnPhase;
-  float d = length(q);
-  float area = length(q*vec2(.86,1.04));
-  float edge = smoothstep(.02,.8,phase);
-  float ray = abs(dot(q,vec2(.096,.995)));
-  float strength = smoothstep(0.,.46,phase);
-  float direct = .024 + .28*edge*edge;
-  float flare = direct/(direct+area*area);
-  float line = exp(-ray/(.004+.019*phase)) * exp(-d*.98);
-  c += strength * (.92*sun*flare + .27*vec3(.79,.91,.76)*line);
-  c += .58*strength*exp(-d*12.)*vec3(1.,.86,.63);
-  float open = smoothstep(.15,1.,phase);
-  float spread = .22+3.2*open;
-  vec3 haze = mix(vec3(.59,.746,.702),vec3(.937,.954,.91),open);
-  float sky = smoothstep(-1.,1.,spread-area);
-  c = mix(c,haze,sky*edge);
-  c += vec3(.205,.118,.037)*flare*strength;
-  return mix(c,vec3(.925,.947,.905),smoothstep(.65,1.,phase));
+// Keep the disc intact while the space around it takes on the soft green
+// of the page. No additive light: even at the limb the exposure is bounded.
+vec3 daylightTransfer(vec3 c, vec2 xy) {
+  float d = length(xy);
+  float edge = .018 + .08 * softness;
+  float outside = smoothstep(1.-edge,1.+edge,d);
+  float sky = .5 + .5 * dot(xy / (1.+d),vec2(-.69,.72));
+  vec3 air = mix(vec3(.35,.49,.45),vec3(.79,.87,.78),sky);
+  vec3 shade = mix(vec3(.16,.27,.24),vec3(.53,.64,.59),sky);
+  return mix(mix(c,shade,softness),mix(c,air,daylight),outside);
 }
 
 // Curved front element, moving diaphragm and a second smaller reflection
@@ -97,7 +92,7 @@ vec3 objective(vec3 R,vec3 V,float rim,bool primary){
     vec2 xy = uv/discRadius;
     float d = length(xy);
     float dawn = smoothstep(-.57,.85,xy.y-xy.x);
-    float haze = .017+.15*softness;
+    float haze = .017+.15*softness*(1.-through);
     if (d < 1.+haze) {
       vec3 planet = globe(xy/max(1.,d));
       float boundary = 1.-smoothstep(1.-haze,1.+haze*.45,d);
@@ -113,7 +108,7 @@ vec3 objective(vec3 R,vec3 V,float rim,bool primary){
   vec2 sight = mix(R.xy,uv,.52+.48*bend);
   vec2 valleyUV = vec2(.5,.51)+sight*vec2(.545,.351);
   valleyUV.y += (.048+.26*bend)*dot(sight,sight);
-  vec3 env = texture2D(studio,clamp(valleyUV,.001,.999)).rgb*roomLight;
+  vec3 env = texture2D(studio,reflectionUV(clamp(valleyUV,.001,.999))).rgb*roomLight;
   float coat = smoothstep(.065,.93,r);
   vec3 reflected = env*env*mix(vec3(.83,.92,.86),vec3(.52,.97,1.),coat)*(.56+.11*coat);
   reflected += skylight(R,0.)*vec3(.05,.08,.08);
@@ -122,7 +117,20 @@ vec3 objective(vec3 R,vec3 V,float rim,bool primary){
   reflected += jade*.57*bell(R,vec3(.3,-.255,.92),380.);
   reflected += .29*landscape(normalize(vec3(-R.xy*1.6,R.z)),.5)*jade*(1.-diffusion*.7);
   c += gloss*(reflected*(1.-.85*smoothstep(.78,1.,r))+rim*fill);
-  return primary && dawnPhase>0. ? sunrise(c,uv/discRadius) : c;
+  return primary && daylight>0. ? daylightTransfer(c,uv/discRadius) : c;
+}
+
+// The head is a moving capsule. Find the nearest point on its axis to
+// the daylight ray and widen the penumbra with distance to the receiver.
+float headShade(vec3 light) {
+  vec3 q=world-headCentre;
+  float angle=dot(light,headAxis);
+  float s=clamp((dot(q,headAxis)-angle*dot(q,light))/(1.-angle*angle),-.724,.724);
+  q-=s*headAxis;
+  float t=max(0.,-dot(q,light));
+  float d=length(q+t*light);
+  float softness=.046+.145*t;
+  return 1.-smoothstep(.91-softness,.91+softness,d);
 }
 
 void main(){
@@ -130,7 +138,9 @@ void main(){
   if(dot(N,V)<0.) N=-N;
   vec3 R=reflect(-V,N);
   float rim=pow(1.-clamp(dot(N,V),0.,1.),2.7);
-  float key=max(0.,dot(N,normalize(vec3(-.89,.61,.32))));
+  vec3 light=normalize(vec3(-.68,.94,.45));
+  float shadow=world.y < -.85 ? headShade(light)*(1.-smoothstep(-1.25,-.85,world.y)) : 0.;
+  float key=max(0.,dot(N,light))*(1.-.84*shadow);
   float back=max(0.,dot(N,normalize(vec3(-.91,.42,-.49))));
   float sky=dot(N,vec3(.0,.8,.29))*.5+.5;
   float m=materialIndex;
@@ -140,24 +150,57 @@ void main(){
   float glint=bell(R,vec3(-.84,.39,-.33),28.);
   float floorBounce=pow(max(-R.y,0.),4.);
   if (m<.5) {
-    vec3 ceramic = vec3(.96,.946,.895);
-    vec3 light = vec3(.13,.16,.15)+vec3(.53,.55,.51)*sky;
-    light += vec3(.964,.987,1.)*(.304*key+.36*back);
-    light += vec3(.748,.82,.62)*(.116*floorBounce+.098*max(-N.y,0.));
-    vec3 env = landscape(R,3.5);
-    c=ceramic*light+env*(.09+.25*rim)+fill*.21*rim;
-    c+=skylight(R,.16)*.079+sun*(.7*glint+.26*pow(back,3.)+.139*key*key);
-    c+=vec3(.92,.968,1.)*rim*(.12+.31*max(N.y,0.));
-    c+=grainValue*.019;
-    // The collar shades the chest; the visor lip traps very little light.
-    if(world.y < -1.5){
-      float shade = smoothstep(.08,.81,length((world.xz-vec2(.34,.065))*vec2(.59,.65)));
-      c*=.59+.41*shade;
-      c*=.43+.57*smoothstep(.52,.92,length(world.xz));
-      c*=.72+.28*smoothstep(-2.75,-1.52,world.y);
-    } else if (p.z>.57 && p.z<.672) {
-      float edge = length(vec2(max(abs(p.x)-.724,0.),p.y));
-      c*=.55+.45*smoothstep(.677,.703,edge);
+    // Pearl powder coat: broad sky fill, warm key, and a soft reflection
+    // of the same ridge as the front glass. Keep detail below white clipping.
+    vec3 ceramic=vec3(.943,.945,.923);
+    // Sample broad patches of this photograph, not a fixed studio palette.
+    // Upward-facing planes catch blue sky, the underside catches the meadow.
+    vec3 dome=textureLod(studio,reflectionUV(vec2(.5+.37*N.x,.82)),6.).rgb;
+    vec3 meadow=textureLod(studio,reflectionUV(vec2(.5+.38*N.x,.139)),6.).rgb;
+    vec3 spruce=textureLod(studio,vec2(.5+.43*N.x,.21),5.).rgb;
+    vec3 ambient=mix(vec3(.136,.144,.118)+.36*meadow+.27*spruce+vec3(.021,.012,.022),vec3(.38,.388,.373)+.262*dome,sky);
+    vec3 direct=vec3(1.,.963,.872)*(.48*key+.145*back);
+    vec3 soft=landscape(R,3.7);
+    vec3 coat=landscape(R,1.65);
+    float grazing=pow(1.-max(dot(N,V),0.),2.);
+    float strip=bell(R,vec3(-.64,.79,.16),22.);
+    c=ceramic*(ambient+direct+soft*.155);
+    c+=coat*(.069+grazing*.22)+skylight(R,.12)*.057;
+    // The rolled edges pick up local sky, rocks or foliage behind them.
+    vec2 uv=(gl_FragCoord.xy/screenSize+.045*N.xy)*plate.xy+vec2(plate.z,0.);
+    vec3 bounce=textureLod(studio,uv,4.).rgb;
+    c=mix(c,bounce,roomLight*(.37*grazing+.065*(1.-sky)));
+    c+=sun*(.38*glint+.16*strip+.105*pow(key,20.)+.12*pow(back,6.));
+    c+=vec3(.79,.884,.92)*grazing*(.052+.12*sky);
+    // Vary finish in object space. Filter the tiny flecks during motion.
+    vec2 surface=p.xy+vec2(.51,.83)*p.z;
+    float tooth=weatherNoise(surface*145.);
+    float fleck=grain(floor(surface*450.));
+    float resolved=1.-smoothstep(.002,.006,length(fwidth(surface)));
+    c+=(.029*tooth+.044*fleck*resolved)*(.68+.52*sky);
+    if (world.y < -1.5) {
+      float collar=length(world.xz);
+      float contact=1.-smoothstep(.54,.89,collar);
+      // The torso and shoulder caps rotate together, so use local coordinates
+      // for their opposing contact shadows rather than a fixed screen mask.
+      float socket=0.;
+      if (p.z < -1.54) {
+        vec3 toJoint=vec3(abs(p.x)-1.475,(p.z+2.305)*.89,p.y);
+        socket=1.-smoothstep(.67,.98,length(toJoint));
+      } else if (world.y > -3.09) {
+        socket=smoothstep(.06,.58,-sign(world.x)*p.x);
+      }
+      c*=1.-.44*contact-.47*socket;
+      c*=1.-.206*shadow;
+      c+=.08*meadow*(1.-sky);
+      float seat=length(vec2(max(0.,abs(p.x)-.478),p.z+2.64));
+      c*=1.-.34*(1.-smoothstep(.185,.26,seat))*smoothstep(.75,1.1,-p.y);
+      c*=.73+.27*smoothstep(-2.87,-1.61,world.y);
+    } else {
+      float rimDistance=length(vec2(max(abs(p.x)-.724,0.),p.y));
+      if(p.z>.57) c*=.50+.50*smoothstep(.66,.733,rimDistance);
+      // A fine change in roughness at the joint seats the steel gasket.
+      c*=1.-.18*band(p.z,.301,.004,.021);
     }
   } else if(m<1.5){
     float d=length(vec2(abs(p.x)-.647,p.y));
@@ -176,7 +219,10 @@ void main(){
     lobe += .69*skylight(R,.045)+.52*sun*floorBounce+vec3(.21)*rim;
     lobe += .55*bell(R,vec3(.7,.62,-.23),16.)+1.8*glint;
     c = metal*lobe+vec3(.41,.376,.30)*bell(R,vec3(-.55,.45,.65),105.);
-    if (world.y < -1.0) c*=.59+.41*smoothstep(.18,.67,length(world.xz));
+    if (world.y < -1.0) {
+      c*=(.71+.29*smoothstep(.18,.67,length(world.xz)))*(1.-.26*shadow);
+      if (world.y < -1.61) c*=1.-.44*smoothstep(.91,1.22,abs(world.x));
+    }
   } else if(m<3.5){
     c=vec3(.019,.024,.022)+.046*key+.037*sky+.095*rim+.039*skylight(R,.07)+.016*grainValue;
   } else if(m<4.5) {
@@ -193,12 +239,13 @@ void main(){
   vec3 excess=max(c-.76,vec3(0.));
   c = min(c,vec3(.76))+.24*(1.-exp(-4.16*excess));
   float depth = abs(v.z-focalDistance);
-  float coc = .71*smoothstep(.18,1.58,depth);
+  // Hold both objectives, the neck and the shoulders in the same focal band.
+  float coc = .25*smoothstep(1.68,3.98,depth);
   // Once the lens fills the frame, the reflected disc is our focal plane.
   float outer = smoothstep(discRadius,discRadius+.33,length(p.xy)/.389);
   float blur = (m>4.1 && m<4.5) ? outer : 1.;
-  coc = mix(coc,blur,passage)*(1.-dawnPhase);
-  gl_FragColor = vec4(mix(c,vec3(.925,.947,.905),smoothstep(.75,1.,dawnPhase)),1.);
+  coc = mix(coc,blur,passage)*(1.-daylight);
+  gl_FragColor = vec4(c,1.);
   lensData = vec4(coc,0.,0.,1.);
 }
 `;
