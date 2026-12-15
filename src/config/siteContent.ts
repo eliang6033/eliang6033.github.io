@@ -26,12 +26,11 @@ export const siteContent = {
     ],
   },
   hero: {
-    eyebrow: "Robotics · World Models",
+    eyebrow: "Embodied Intelligence",
     name: "Qifeng (Eli) Liang",
     nameParts: ["Qifeng", "(Eli)", "Liang"],
     degrees: "Mathematics–Computer Science & Cognitive Science",
     school: "University of California San Diego",
-    focus: "I’m interested in scaling world models for human-to-robot and sim-to-real transfer.",
     primaryAction: "Publications",
     secondaryAction: "Travel",
     portraitAlt: "Portrait of Qifeng (Eli) Liang.",
