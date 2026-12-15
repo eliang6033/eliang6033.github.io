@@ -16,6 +16,7 @@ export function Hero({ onTravel }: { onTravel: () => void }) {
       <div className="bio">
         <p className="degree">{hero.degrees}</p>
         <p className="school">{hero.school}</p>
+        <p className="research-focus">{hero.researchFocus}</p>
         <div className="actions">
           <a className="primary" href="#research">{hero.primaryAction}<ArrowDown size={16} aria-hidden="true" /></a>
           <button

@@ -105,6 +105,12 @@ ul {
   overscroll-behavior: none;
   font-family: var(--folio-sans);
   color: var(--atlas-paper);
+}
+
+.journey-mode::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: radial-gradient(ellipse at 43% 48%, var(--atlas-plate) 0%, var(--atlas-deep) 76%);
 }
 
@@ -704,10 +710,6 @@ ul {
   background: color-mix(in srgb, var(--atlas-deep) 68%, transparent);
   font-size: 0.55rem;
   letter-spacing: 0.045em;
-}
-
-.journey-mode--loading {
-  display: block;
 }
 
 .journey-loading-frame {

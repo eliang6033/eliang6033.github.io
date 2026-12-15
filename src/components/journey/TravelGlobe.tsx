@@ -1,4 +1,5 @@
 import {
+  type MutableRefObject,
   useCallback,
   useEffect,
   useMemo,
@@ -6,9 +7,10 @@ import {
   useState,
 } from "react";
 import Globe, { type GlobeMethods } from "react-globe.gl";
-import { MeshPhongMaterial, SRGBColorSpace, Texture, type PerspectiveCamera } from "three";
-import { atlasGlobe, atlasInks } from "../../config/atlasTheme";
-import { loadEarthSurface } from "../../data/earthSurface";
+import type { PerspectiveCamera } from "three";
+import { atlasGlobe } from "../../config/atlasTheme";
+import { defaultTravelView, globeRadiusRatio, loadTravelPoints } from "../travelDots";
+import { createLand, createSea } from "./dotAtlas";
 import {
   loadCountryFeatures,
   type CountryFeature,
@@ -25,8 +27,11 @@ import type {
   TravelLocation,
 } from "../../types/travel";
 import { GlobeLoadingState } from "./GlobeLoadingState";
+import type { MapPhase } from "./useRegionalFlight";
 
 interface TravelGlobeProps {
+  globeRef: MutableRefObject<GlobeMethods | undefined>;
+  phase: MapPhase;
   selectedLocation: TravelLocation | null;
   focusRequest: TravelFocusRequest | null;
   initialView?: { lat: number; lng: number };
@@ -39,7 +44,7 @@ interface TravelGlobeProps {
 // Fit the whole Earth on the shorter axis of a portrait or landscape viewport.
 function fittedAltitude(globe: GlobeMethods, width: number, height: number) {
   const fov = (globe.camera() as PerspectiveCamera).fov;
-  const tan = Math.tan(fov * Math.PI / 360) * Math.min(width / height, 1) * 0.86;
+  const tan = Math.tan(fov * Math.PI / 360) * Math.min(width / height, 1) * 2 * globeRadiusRatio;
   return Math.hypot(1, 1 / tan) - 1;
 }
 
@@ -89,6 +94,8 @@ function escapeHtml(value: string) {
 }
 
 export function TravelGlobe({
+  globeRef,
+  phase,
   selectedLocation,
   focusRequest,
   onSelectLocation,
@@ -99,35 +106,24 @@ export function TravelGlobe({
 }: TravelGlobeProps) {
   const reduceMotion = useReducedMotionPreference();
   const containerRef = useRef<HTMLDivElement>(null);
-  const globeRef = useRef<GlobeMethods>();
-  const entryView = useRef(initialView ?? { lat: 25, lng: 54 });
+  const hoveredFeature = useRef<CountryFeature | null>(null);
+  const tap = useRef<{ x: number; y: number } | null>(null);
+  const tapFrame = useRef(0);
+  const entryView = useRef(initialView ?? defaultTravelView);
   const [rendererConfig, setRendererConfig] = useState<{
     canvas: HTMLCanvasElement; context: WebGL2RenderingContext;
   } | null>(null);
   const [ready, setReady] = useState(false);
   const [countries, setCountries] = useState<CountryFeature[]>([]);
-  const [surface, setSurface] = useState<HTMLImageElement | null>(null);
+  const [visibleCount, setVisibleCount] = useState(0);
+  const [samples, setSamples] = useState<Awaited<ReturnType<typeof loadTravelPoints>>>();
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 640, height: 640 });
-  const globeMaterial = useMemo(() => {
-    const map = surface ? new Texture(surface) : null;
-    if (map) {
-      map.colorSpace = SRGBColorSpace;
-      map.needsUpdate = true;
-    }
-    return new MeshPhongMaterial({
-      color: surface ? atlasGlobe.daylight : atlasInks.deep,
-      map,
-      emissive: atlasGlobe.emissive,
-      specular: atlasGlobe.specular,
-      shininess: 4,
-    });
-  }, [surface]);
-  const marker = useMemo(() => selectedLocation ? [selectedLocation.coordinates] : [], [selectedLocation]);
+  const globeMaterial = useMemo(createSea, []);
+  const marker = useMemo(() => selectedLocation && phase === "globe" ? [selectedLocation.coordinates] : [], [selectedLocation, phase]);
 
   useEffect(
     () => () => {
-      globeMaterial.map?.dispose();
       globeMaterial.dispose();
     },
     [globeMaterial],
@@ -138,8 +134,8 @@ export function TravelGlobe({
 
     let context: WebGL2RenderingContext | null = null;
     let canvas: HTMLCanvasElement | undefined;
-    Promise.all([loadCountryFeatures(), loadEarthSurface()])
-      .then(([features, image]) => {
+    Promise.all([loadCountryFeatures(), loadTravelPoints()])
+      .then(([features, points]) => {
         if (!active) return;
         // Pass this very context to Three, so probing support doesn't allocate a second renderer.
         canvas = document.createElement("canvas");
@@ -147,7 +143,7 @@ export function TravelGlobe({
         if (!context) { onUnavailable(); return; }
         canvas.addEventListener("webglcontextlost", onUnavailable);
         setRendererConfig({ canvas, context });
-        setSurface(image);
+        setSamples(points);
         setCountries(features);
       })
       .catch(() => { if (active) onUnavailable(); });
@@ -182,19 +178,38 @@ export function TravelGlobe({
   useEffect(() => {
     const globe = globeRef.current;
     const el = containerRef.current;
-    if (!globe || !ready || !el) return;
-    const sunlight = globe.lights().find(light => light.type === "DirectionalLight");
-    if (sunlight) {
-      sunlight.position.set(-3, 4, 3);
-      sunlight.intensity = 2.1;
-    }
+    if (!globe || !ready || !el || !samples) return;
+    const radius = globe.getGlobeRadius();
+    const land = createLand(samples, radius);
+    const scene = globe.scene();
+    scene.add(land);
+    // A long lens matches the preview's orthographic projection to within a
+    // fraction of a pixel, while retaining globe.gl's native picking and orbit.
+    const camera = globe.camera() as PerspectiveCamera;
+    camera.fov = .16;
     const controls = globe.controls();
     controls.autoRotate = false;
-    controls.minDistance = 140;
-    controls.maxDistance = 2200;
-    const fit = () => fittedAltitude(globe, el.clientWidth, el.clientHeight);
+    const fit = () => {
+      const altitude = fittedAltitude(globe, el.clientWidth, el.clientHeight);
+      const distance = (altitude + 1) * radius;
+      controls.minDistance = distance * .27;
+      controls.maxDistance = distance * 5;
+      camera.near = distance * .18;
+      camera.far = distance * 6;
+      camera.updateProjectionMatrix();
+      return altitude;
+    };
     let oldFit = fit();
+    // The library normally scales gesture speed by absolute camera distance.
+    // Scale by on-screen magnification instead for the long lens.
+    const tuneGestures = () => {
+      const scale = camera.position.length() / (radius * (1 + oldFit));
+      controls.rotateSpeed = Math.min(1.25, scale * .75);
+      controls.zoomSpeed = .8;
+    };
+    controls.addEventListener("change", tuneGestures);
     globe.pointOfView({ ...entryView.current, altitude: oldFit }, 0);
+    tuneGestures();
     const observer = new ResizeObserver(() => {
       const next = fit();
       if (!Number.isFinite(next) || Math.abs(next - oldFit) < .001) return;
@@ -203,27 +218,50 @@ export function TravelGlobe({
       oldFit = next;
     });
     observer.observe(el);
+    return () => {
+      controls.removeEventListener("change", tuneGestures);
+      scene.remove(land);
+      land.geometry.dispose();
+      land.material.dispose();
+      observer.disconnect();
+    };
+  }, [globeRef, ready, samples]);
+
+  // Stagger tessellation behind the moving canvas. Keep the same feature
+  // references so Three can reuse each mesh as later batches arrive.
+  useEffect(() => {
+    if (!ready || !countries.length) return;
+    let count = 0;
+    let frame = requestAnimationFrame(append);
+    function append() {
+      count = Math.min(countries.length, count + 28);
+      setVisibleCount(count);
+      frame = requestAnimationFrame(count < countries.length ? append : onReady);
+    }
+    return () => cancelAnimationFrame(frame);
+  }, [countries, ready, onReady]);
+
+  const hitAreas = useMemo(() => countries.slice(0, visibleCount), [countries, visibleCount]);
+
+  const paused = phase === "map";
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!ready || !globe) return;
     const visibility = () => {
-      if (document.hidden) globe.pauseAnimation();
+      if (document.hidden || paused) globe.pauseAnimation();
       else globe.resumeAnimation();
     };
     document.addEventListener("visibilitychange", visibility);
     visibility();
-    // Let the first fitted satellite frame paint before starting the directory reveal.
-    const frame = requestAnimationFrame(onReady);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", visibility);
-    };
-  }, [onReady, ready]);
+    return () => document.removeEventListener("visibilitychange", visibility);
+  }, [globeRef, paused, ready]);
 
   useEffect(() => {
     const globe = globeRef.current;
     const location = focusRequest && travelLocationByIsoCode.get(focusRequest.isoCode);
     if (!ready || !globe || !location) return;
     globe.pointOfView({ ...location.coordinates, altitude: globe.pointOfView().altitude }, reduceMotion ? 0 : 720);
-  }, [ready, focusRequest, reduceMotion]);
+  }, [globeRef, ready, focusRequest, reduceMotion]);
 
   const polygonLabel = (object: object) => {
     const feature = asCountryFeature(object);
@@ -233,8 +271,7 @@ export function TravelGlobe({
     return `<div class="globe-label"><strong>${escapeHtml(location.name)}</strong><span>${travelMapContent.countryLabelSeparator} ${escapeHtml(location.year)}</span></div>`;
   };
 
-  const handlePolygonClick = (object: object) => {
-    const feature = asCountryFeature(object);
+  const selectCountry = (feature: CountryFeature) => {
     const location = getLocation(feature);
     if (location) {
       onSelectLocation(location);
@@ -242,6 +279,21 @@ export function TravelGlobe({
     }
     onSelectLocation(null);
     onUnavailableCountry(getFeatureName(feature));
+  };
+
+  // globe.gl samples the hovered polygon at most once per 50 ms. A quick
+  // touch has no prior hover: wait one sampling interval for its own hit.
+  // This never intercepts OrbitControls' drag or multi-touch events.
+  useEffect(() => () => cancelAnimationFrame(tapFrame.current), []);
+  const finishTap = () => {
+    if (!tap.current) return;
+    tap.current = null;
+    const after = performance.now() + 55;
+    const check = () => {
+      if (performance.now() < after) tapFrame.current = requestAnimationFrame(check);
+      else if (hoveredFeature.current) selectCountry(hoveredFeature.current);
+    };
+    tapFrame.current = requestAnimationFrame(check);
   };
 
   const createMarker = useCallback(() => {
@@ -255,17 +307,29 @@ export function TravelGlobe({
   }, []);
 
   return (
-    <div className="travel-globe" ref={containerRef} data-tier={selectedLocation && getTravelMapTier(selectedLocation)}>
+    <div className="travel-globe" ref={containerRef} data-tier={selectedLocation && getTravelMapTier(selectedLocation)}
+      onPointerDownCapture={e => {
+        cancelAnimationFrame(tapFrame.current);
+        tap.current = e.pointerType === "touch" && e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
+      }}
+      onPointerMoveCapture={e => {
+        const start = tap.current;
+        if (start && Math.hypot(start.x - e.clientX, start.y - e.clientY) > 5) tap.current = null;
+      }}
+      onPointerCancelCapture={() => { tap.current = null; }}
+      onPointerUpCapture={finishTap}
+    >
       {rendererConfig && countries.length > 0 ? (
         <Globe
           ref={globeRef}
+          enablePointerInteraction={phase === "globe"}
           rendererConfig={rendererConfig}
           onGlobeReady={() => setReady(true)}
           width={size.width}
           height={size.height}
           backgroundColor="rgba(0,0,0,0)"
           globeMaterial={globeMaterial}
-          polygonsData={countries}
+          polygonsData={hitAreas}
           polygonCapColor={(object) => {
             const feature = asCountryFeature(object);
             const location = getLocation(feature);
@@ -276,12 +340,10 @@ export function TravelGlobe({
             const color = selected || hovered
               ? brightenHexColor(baseColor, selected ? 0.17 : 0.09)
               : baseColor;
-            // The mesh remains pickable even where the imagery shows through.
-            if (!surface) return color;
             if (!visual) return hovered ? atlasGlobe.hoverWash : atlasGlobe.landWash;
-            return color + visual.textureAlpha;
+            return color + (selected ? "68" : hovered ? "45" : atlasGlobe.visitAlpha);
           }}
-          polygonSideColor={() => atlasGlobe.side}
+          polygonSideColor={() => ""}
           polygonStrokeColor={(object) => {
             const feature = asCountryFeature(object);
             const location = getLocation(feature);
@@ -293,7 +355,7 @@ export function TravelGlobe({
             if (hoveredCode === getFeatureCode(feature)) {
               return brightenHexColor(borderColor, 0.07);
             }
-            return borderColor;
+            return borderColor + "70";
           }}
           polygonAltitude={(object) => {
             const feature = asCountryFeature(object);
@@ -310,12 +372,15 @@ export function TravelGlobe({
             return baseAltitude;
           }}
           polygonLabel={polygonLabel}
-          onPolygonHover={(object) =>
-            setHoveredCode(
-              object ? getFeatureCode(asCountryFeature(object)) : null,
-            )
-          }
-          onPolygonClick={handlePolygonClick}
+          onPolygonHover={object => {
+            const feature = object ? asCountryFeature(object) : null;
+            hoveredFeature.current = feature;
+            setHoveredCode(feature ? getFeatureCode(feature) : null);
+          }}
+          onPolygonClick={(object, event) => {
+            if ("pointerType" in event && event.pointerType === "touch") return;
+            selectCountry(asCountryFeature(object));
+          }}
           polygonsTransitionDuration={reduceMotion ? 0 : 280}
           htmlElementsData={marker}
           htmlLat="lat"
@@ -324,9 +389,7 @@ export function TravelGlobe({
           htmlElement={createMarker}
           htmlElementVisibilityModifier={updateMarkerVisibility}
           htmlTransitionDuration={0}
-          showAtmosphere
-          atmosphereColor={atlasGlobe.atmosphere}
-          atmosphereAltitude={0.045}
+          showAtmosphere={false}
           animateIn={false}
         />
       ) : (

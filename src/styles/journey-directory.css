@@ -5,17 +5,65 @@
   --directory-edge: max(clamp(16px, 5.2vw, 85px), env(safe-area-inset-right));
   --note-height: 60px;
 }
-.journey-mode .journey-globe-stage {
+.journey-mode :is(.journey-globe-stage, .journey-passage) {
+  position: absolute;
   inset: max(64px, env(safe-area-inset-top)) calc(var(--directory-width) + var(--directory-edge)) var(--note-height) 0;
   display: grid;
   place-items: center;
-  transition: translate .85s cubic-bezier(.22,.78,.22,1);
+}
+/* Keep the inert portfolio in place under the ink wash, except for the
+   little globe now carried by the passage. The document stays locked. */
+html.journey-mode-active body:has(.journey-passage),
+html.journey-mode-active body:has(.journey-passage) #root { height: auto; overflow: visible }
+.portfolio-root--journey-open:has(~ .journey-mode .journey-passage) { visibility: visible }
+.portfolio-root--journey-open #travel-preview { visibility: hidden }
+.journey-passage {
+  z-index: 4;
+  container-type: size;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.journey-passage canvas, .journey-passage::before {
+  display: block;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
 }
 .journey-mode[data-leading] .journey-globe-stage {
-  translate: calc((var(--directory-width) + var(--directory-edge)) / 2) 0;
+  /* Keep the canvas composited one alpha step above transparent. Otherwise
+     the browser may defer its first upload until the exact handoff frame. */
+  opacity: .004;
+  will-change: opacity;
+  pointer-events: none;
 }
+.journey-mode:has(.journey-passage) :is(.journey-loading-frame, .globe-loading) {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .journey-mode::before { animation: ink-wash .64s cubic-bezier(.29,.08,.21,1) both }
+  .journey-passage::before {
+    position: absolute;
+    z-index: -1;
+    content: "";
+    background: radial-gradient(closest-side, var(--atlas-plate) 24%, transparent);
+    animation: atlas-horizon .76s cubic-bezier(.32,.08,.24,1) both;
+  }
+  .journey-mode .star-field { animation: ink-wash .66s .16s ease both }
+  .journey-mode__topbar { animation: ink-wash .42s .28s ease both }
+  .journey-mode:not([data-leading]) .journey-passage { animation: dot-handoff .22s cubic-bezier(.28,.1,.3,1) both }
+}
+@keyframes atlas-horizon {
+  from { scale: .85; opacity: 0 }
+  38% { opacity: .9 }
+  to { scale: 2.7; opacity: 0 }
+}
+@keyframes ink-wash { from { opacity: 0 } to { opacity: 1 } }
+@keyframes dot-handoff { to { opacity: 0 } }
 .travel-globe { min-width: 0; min-height: 0 }
 .travel-globe canvas {touch-action: none}
+/* A finger has no persistent hover point while the globe turns to a selection. */
+@media (hover: none) {
+  .journey-mode .scene-tooltip { display: none }
+}
 .journey-mode [data-tier="chapter"] { --tier: var(--atlas-chapter); --tier-edge: var(--atlas-chapter-edge) }
 .journey-mode [data-tier="visited"] { --tier: var(--atlas-travel); --tier-edge: var(--atlas-travel-edge) }
 .current-marker {
@@ -28,10 +76,17 @@
   width: var(--directory-width); display: flex; flex-direction: column; justify-content: center;
   pointer-events: none;
 }
-.journey-directory, .journey-map-key {
-  transition: visibility 0s .30s, opacity .54s ease .30s, translate .68s cubic-bezier(.2,.72,.2,1) .30s;
+@media (prefers-reduced-motion: no-preference) {
+  .journey-directory, .journey-map-key, .journey-directory__scroll section {
+    transition: opacity .39s ease, translate .52s cubic-bezier(.19,.72,.21,1);
+  }
+  .journey-directory__scroll section + section, .journey-map-key { transition-delay: .085s }
+  .journey-mode[data-leading="flying"] .journey-directory,
+  .journey-mode[data-leading] :is(.journey-directory__toggle, .journey-map-key, .journey-directory__scroll section) {
+    visibility: hidden; opacity: 0; translate: 0 8px; transition: none;
+  }
+  .journey-mode[data-leading] .journey-directory__index { pointer-events: none }
 }
-.journey-mode[data-leading] :is(.journey-directory, .journey-map-key) { visibility: hidden; opacity: 0; translate: 0 14px; transition: none }
 .journey-directory__index {
   display: flex; flex-direction: column; width: 100%; min-height: 0;
   padding-inline-start: clamp(16px, 2vw, 36px);
@@ -96,10 +151,9 @@
     --bottom-edge: max(8px, env(safe-area-inset-bottom));
     --note-height: 78px;
   }
-  .journey-mode .journey-globe-stage {
+  .journey-mode :is(.journey-globe-stage, .journey-passage) {
     inset: max(66px,env(safe-area-inset-top)) 0 calc(var(--list-height) + var(--bottom-edge) + var(--note-height));
   }
-  .journey-mode[data-leading] .journey-globe-stage {translate: 0 calc(var(--list-height) / 2 + 12px)}
   .journey-directory {
     inset: auto auto var(--bottom-edge) 50%; transform: translateX(-50%);
     width: min(90%,450px); height: var(--list-height); justify-content: flex-start;
@@ -132,7 +186,4 @@
   }
   .journey-directory[data-open=true] .journey-directory__index {display: flex}
   .journey-directory__heading {display: none}
-}
-@media (prefers-reduced-motion: reduce) {
-  .journey-mode .journey-globe-stage, .journey-directory, .journey-map-key { transition: none }
 }

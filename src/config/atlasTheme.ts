@@ -15,15 +15,11 @@ export const atlasInks = {
   "visited-edge": "#ABCCC0",
 } as const;
 
-// Keep the natural satellite relief visible through the cartographic inks.
+// Keep the individual square samples legible through the hit surfaces.
 export const atlasGlobe = {
-  daylight: "#F4F1E1",
-  emissive: "#10251E",
-  specular: "#17241D",
-  atmosphere: "#96B3A4",
   unvisited: "#354A3F",
-  landWash: atlasInks.plate + "0a",
+  visitAlpha: "22",
+  landWash: atlasInks.plate + "01",
   hoverWash: atlasInks.muted + "24",
-  boundary: atlasInks.muted + "55",
-  side: atlasInks.deep + "32",
+  boundary: atlasInks.muted + "13",
 } as const;

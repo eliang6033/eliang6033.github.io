@@ -12,7 +12,9 @@ const rad = Math.PI / 180;
 const greens = ["#627e73", "#708d7e", "#88a79b", "#9cbcaf", "#b6cfc2", "#dce5d6"];
 const golds  = ["#887650", "#ad9563", "#c6ab73", "#ddb972", "#f9cf8b", "#ffe6ab"];
 const blues  = ["#4f7991", "#5c8dad", "#79abc9", "#8fbfdb", "#a7d1ee", "#c1e4ff"];
-const palettes = [greens, golds, blues] as const;
+export const palettes = [greens, golds, blues] as const;
+export const seaColors = ["#385849", "#1c3831", "#10271f", "#2e5147"] as const;
+export const globeRadiusRatio = .43;
 
 // ISO table (count, then three ASCII bytes per country), followed by 5-byte
 // samples: longitude and latitude (int16 × 0.01°) and a 1-based country slot.
@@ -23,10 +25,13 @@ async function fetchPoints() {
   const slotCount = data.getUint8(0);
   const start = 1 + slotCount * 3;
   const slotInks = new Uint8Array(slotCount + 1);
+  const samples: Record<"CHN" | "USA", TravelView[]> = { CHN: [], USA: [] };
+  const bySlot: TravelView[][] = [];
   for (let slot = 1; slot <= slotCount; slot++) {
     const b = 1 + (slot - 1) * 3;
     const code = String.fromCharCode(data.getUint8(b), data.getUint8(b + 1), data.getUint8(b + 2));
     const location = travelLocationByIsoCode.get(code as IsoAlpha3Code);
+    if (code === "CHN" || code === "USA") bySlot[slot] = samples[code];
     if (location) slotInks[slot] = getTravelMapTier(location) === "chapter" ? 1 : 2;
   }
   const count = (data.byteLength - start) / 5;
@@ -40,12 +45,17 @@ async function fetchPoints() {
     coords[i * 3] = Math.cos(lat) * Math.sin(lon);
     coords[i * 3 + 1] = Math.sin(lat);
     coords[i * 3 + 2] = Math.cos(lat) * Math.cos(lon);
-    inks[i] = slotInks[data.getUint8(offset + 4)];
+    const slot = data.getUint8(offset + 4);
+    inks[i] = slotInks[slot];
+    bySlot[slot]?.push({ lng: lon / rad, lat: lat / rad });
   }
-  return { coords, inks };
+  return { coords, inks, samples };
 }
 
 let cached: ReturnType<typeof fetchPoints> | undefined;
+export function loadTravelPoints() {
+  return cached ??= fetchPoints().catch((error: unknown) => { cached = undefined; throw error; });
+}
 
 /** No renderer loop; only size changes and user drags request a frame. */
 export function mountTravelDots(canvas: HTMLCanvasElement, getView: () => TravelView) {
@@ -64,7 +74,7 @@ export function mountTravelDots(canvas: HTMLCanvasElement, getView: () => Travel
       canvas.width = w;
       canvas.height = h;
     }
-    const cx = w / 2, cy = h / 2, r = Math.min(w, h) * .43;
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) * globeRadiusRatio;
     const { lat, lng } = getView();
     const ca = Math.cos(lng * rad), sa = Math.sin(lng * rad);
     const cb = Math.cos(lat * rad), sb = Math.sin(lat * rad);
@@ -76,10 +86,10 @@ export function mountTravelDots(canvas: HTMLCanvasElement, getView: () => Travel
     ctx.fillStyle = glow;
     ctx.beginPath(); ctx.arc(cx, cy, r * 1.17, 0, 2 * Math.PI); ctx.fill();
     const surface = ctx.createRadialGradient(cx - r * .37, cy - r * .47, r * .03, cx + r * .08, cy + r * .08, r * 1.1);
-    surface.addColorStop(0, "#385849");
-    surface.addColorStop(.6, "#1c3831");
-    surface.addColorStop(.88, "#10271f");
-    surface.addColorStop(1, "#2e5147");
+    surface.addColorStop(0, seaColors[0]);
+    surface.addColorStop(.6, seaColors[1]);
+    surface.addColorStop(.88, seaColors[2]);
+    surface.addColorStop(1, seaColors[3]);
     ctx.fillStyle = surface;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.fill();
     ctx.strokeStyle = "#cdd2b6ab"; ctx.lineWidth = .7 * density; ctx.stroke();
@@ -122,8 +132,7 @@ export function mountTravelDots(canvas: HTMLCanvasElement, getView: () => Travel
   }
   if (ctx) {
     redraw();
-    cached ??= fetchPoints().catch((error: unknown) => { cached = undefined; throw error; });
-    cached.then(data => { if (!disposed) { points = data; redraw(); } })
+    loadTravelPoints().then(data => { if (!disposed) { points = data; redraw(); } })
       .catch(() => { /* The sphere and native Journey button work without the dot asset. */ });
   }
   const resize = new ResizeObserver(redraw);

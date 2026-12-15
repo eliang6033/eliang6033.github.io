@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { ArrowLeft } from "lucide-react";
 import { siteContent, uiStatusText } from "../../config/siteContent";
 import { GlobeLoadingState } from "./GlobeLoadingState";
-import { StarBackground } from "./StarBackground";
 
 interface JourneyLoadingShellProps {
   onClose: () => void;
@@ -27,13 +26,7 @@ export function JourneyLoadingShell({
   }, [onClose]);
 
   return (
-    <div
-      className="journey-mode journey-mode--loading"
-      role="dialog"
-      aria-modal="true"
-      aria-label={content.ariaLabel}
-    >
-      <StarBackground />
+    <>
       <div className="journey-mode__topbar">
         <button
           ref={back}
@@ -69,6 +62,6 @@ export function JourneyLoadingShell({
           <GlobeLoadingState />
         )}
       </div>
-    </div>
+    </>
   );
 }

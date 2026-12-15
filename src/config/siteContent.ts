@@ -26,7 +26,8 @@ export const siteContent = {
     ],
   },
   hero: {
-    eyebrow: "Embodied Intelligence",
+    eyebrow: "Researcher · Traveler · Student",
+    researchFocus: "Embodied Intelligence",
     name: "Qifeng (Eli) Liang",
     nameParts: ["Qifeng", "(Eli)", "Liang"],
     degrees: "Mathematics–Computer Science & Cognitive Science",

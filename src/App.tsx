@@ -1,13 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Footer } from "./components/Footer";
 import { Hero } from "./components/Hero";
 import { JourneyPreview } from "./components/JourneyPreview";
 import { Navbar } from "./components/Navbar";
 import Opening from "./components/Opening";
 import { Projects } from "./components/Projects";
-import { JourneyLoadBoundary } from "./components/journey/JourneyLoadBoundary";
-import { JourneyLoadingShell } from "./components/journey/JourneyLoadingShell";
-import { loadJourneyMode, preloadJourneyExperience } from "./utils/preloadJourney";
+import { JourneySession, type Departure } from "./components/journey/JourneySession";
+import type { TravelView } from "./components/travelDots";
+import { preloadJourneyExperience } from "./utils/preloadJourney";
 
 const introKey = "portrait-intro-seen-v1";
 const travelHash = () => ["#travel", "#journey"].includes(window.location.hash);
@@ -18,22 +18,19 @@ function shouldShowIntro() {
   try { return !sessionStorage.getItem(introKey); } catch { return false; }
 }
 
-type View = { lat: number; lng: number };
-
 export default function App() {
   const [intro, setIntro] = useState(shouldShowIntro);
   const [journeyOpen, setJourneyOpen] = useState(travelHash);
-  const [view, setView] = useState<View>();
-  const [Journey, setJourney] = useState(() => lazy(loadJourneyMode));
+  const [departure, setDeparture] = useState<Departure>();
   const site = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLElement | null>(null);
   const scrollOrigin = useRef(0);
   const closeIntro = useCallback(() => setIntro(false), []);
-  const openJourney = useCallback((pose?: View) => {
+  const openJourney = useCallback((pose?: TravelView, canvas?: HTMLCanvasElement | null) => {
     origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     scrollOrigin.current = window.scrollY;
     setIntro(false);
-    setView(pose);
+    setDeparture(pose && canvas ? { pose, canvas, bounds: canvas.getBoundingClientRect() } : undefined);
     setJourneyOpen(true);
     preloadJourneyExperience();
   }, []);
@@ -71,12 +68,12 @@ export default function App() {
     }
     const root = document.documentElement;
     const body = document.body;
-    const props = ["position", "top", "left", "right", "width", "overflow"] as const;
+    const props = ["position", "top", "left", "right", "width"] as const;
     const saved = props.map(prop => body.style[prop]);
     const page = site.current;
     if (page) page.inert = true;
     root.classList.add("journey-mode-active");
-    Object.assign(body.style, { position: "fixed", top: `-${scrollOrigin.current}px`, right: "0", left: "0", width: "100%", overflow: "hidden" });
+    Object.assign(body.style, { position: "fixed", top: `-${scrollOrigin.current}px`, right: "0", left: "0", width: "100%" });
     return () => {
       if (page) page.inert = false;
       root.classList.remove("journey-mode-active");
@@ -100,12 +97,6 @@ export default function App() {
       }} />
     </div>
     {intro && !journeyOpen && <Opening onClose={closeIntro} />}
-    {journeyOpen && (
-      <JourneyLoadBoundary onClose={closeJourney} onRetry={() => setJourney(lazy(loadJourneyMode))}>
-        <Suspense fallback={<JourneyLoadingShell onClose={closeJourney} />}>
-          <Journey onClose={closeJourney} initialView={view} />
-        </Suspense>
-      </JourneyLoadBoundary>
-    )}
+    {journeyOpen && <JourneySession onClose={closeJourney} departure={departure} />}
   </>;
 }

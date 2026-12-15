@@ -16,7 +16,9 @@ export function RegionalTerrain({ src, paths, frame }: RegionalTerrainProps) {
     <g aria-hidden="true" pointerEvents="none">
       <defs>
         <clipPath id={clipId} clipPathUnits="userSpaceOnUse">
-          {paths.map((path, index) => <path key={index} d={path} clipRule="evenodd" />)}
+          {/* A single compound clip avoids a synchronous boolean union of
+              dozens of coastline paths on the first visible frame. */}
+          <path d={paths.join(" ")} clipRule="evenodd" />
         </clipPath>
       </defs>
       <image

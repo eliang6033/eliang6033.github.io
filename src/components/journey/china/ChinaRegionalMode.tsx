@@ -1,8 +1,6 @@
-import { motion } from "framer-motion";
 import { ArrowLeft, Map } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { siteContent } from "../../../config/siteContent";
-import { useReducedMotionPreference } from "../../../hooks/useReducedMotionPreference";
 import type {
   ChinaMapData,
   ChinaRegionCode,
@@ -25,7 +23,6 @@ export default function ChinaRegionalMode({
   onBack,
 }: ChinaRegionalModeProps) {
   const content = siteContent.chinaRegionalMode;
-  const reduceMotion = useReducedMotionPreference();
   const [data, setData] = useState<ChinaMapData | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -53,16 +50,9 @@ export default function ChinaRegionalMode({
   }, []);
 
   return (
-    <motion.section
+    <section
       className="china-regional-mode"
       aria-label={content.ariaLabel}
-      initial={reduceMotion ? false : { opacity: 0, scale: 0.975 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={reduceMotion ? undefined : { opacity: 0, scale: 0.985 }}
-      transition={{
-        duration: reduceMotion ? 0 : 0.44,
-        ease: [0.22, 1, 0.36, 1],
-      }}
     >
       <div className="china-regional-mode__header">
         <button type="button" onClick={onBack} className="china-regional-back">
@@ -108,6 +98,6 @@ export default function ChinaRegionalMode({
           />
         </aside>
       </div>
-    </motion.section>
+    </section>
   );
 }

@@ -175,14 +175,12 @@ export const travelMapVisuals = {
     fill: atlasInks.chapter,
     border: atlasInks["chapter-edge"],
     altitude: 0.007,
-    textureAlpha: "b5",
   },
   visited: {
     label: "Travel",
     fill: atlasInks.travel,
     border: atlasInks["travel-edge"],
     altitude: 0.006,
-    textureAlpha: "b5",
   },
 } as const;
 

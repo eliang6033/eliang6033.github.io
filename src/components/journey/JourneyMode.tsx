@@ -4,6 +4,7 @@ import {
   Component,
   type ReactNode,
   lazy,
+  memo,
   Suspense,
   useCallback,
   useEffect,
@@ -26,24 +27,14 @@ import type {
   TravelLocation,
 } from "../../types/travel";
 import { loadTravelGlobe } from "../../utils/preloadJourney";
+import { useRegionalFlight, type MapPhase } from "./useRegionalFlight";
 import { GlobeLoadingState } from "./GlobeLoadingState";
-import { StarBackground } from "./StarBackground";
-import "../../styles/journey-directory.css";
 
 const TravelGlobe = lazy(loadTravelGlobe);
 const loadChinaRegionalMode = () => import("./china/ChinaRegionalMode");
 const ChinaRegionalMode = lazy(loadChinaRegionalMode);
 const loadUSARegionalMode = () => import("./usa/USARegionalMode");
 const USARegionalMode = lazy(loadUSARegionalMode);
-
-type JourneyView =
-  | "globe"
-  | "china-transition"
-  | "china"
-  | "usa-transition"
-  | "usa";
-const chinaIsoCode = "CHN";
-const usaIsoCode = "USA";
 
 // Keep the directory and both regional maps usable if a renderer/chunk cannot initialize.
 class GlobeBoundary extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
@@ -55,10 +46,11 @@ class GlobeBoundary extends Component<{ children: ReactNode; onFail: () => void 
 
 interface JourneyModeProps {
   onClose: () => void;
+  onReady: () => void;
   initialView?: { lat: number; lng: number };
 }
 
-export default function JourneyMode({ onClose, initialView }: JourneyModeProps) {
+export default memo(function JourneyMode({ onClose, onReady, initialView }: JourneyModeProps) {
   const content = siteContent.journeyMode;
   const reduceMotion = useReducedMotionPreference();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -66,23 +58,13 @@ export default function JourneyMode({ onClose, initialView }: JourneyModeProps) 
   const directoryToggleRef = useRef<HTMLButtonElement>(null);
   const keyboardReturnCountry = useRef<IsoAlpha3Code | null>(null);
   const [directoryOpen, setDirectoryOpen] = useState(false);
-  const [globeReady, setGlobeReady] = useState(false);
-  const [showDirectory, setShowDirectory] = useState(false);
   const [globeFailed, setGlobeFailed] = useState(false);
-  const handleReady = useCallback(() => setGlobeReady(true), []);
-  const handleFailure = useCallback(() => setGlobeFailed(true), []);
-  useEffect(() => {
-    if (!globeReady || reduceMotion) return;
-    const timer = window.setTimeout(() => setShowDirectory(true), 520);
-    return () => window.clearTimeout(timer);
-  }, [globeReady, reduceMotion]);
-  const directoryVisible = showDirectory || reduceMotion || globeFailed;
+  const handleFailure = useCallback(() => {
+    setGlobeFailed(true);
+    onReady();
+  }, [onReady]);
   const focusRequestCounterRef = useRef(0);
   const unavailableTimerRef = useRef<number>();
-  const chinaTransitionTimerRef = useRef<number>();
-  const chinaRegionalReadyRef = useRef(false);
-  const usaTransitionTimerRef = useRef<number>();
-  const usaRegionalReadyRef = useRef(false);
   const [selectedLocation, setSelectedLocation] =
     useState<TravelLocation | null>(null);
   const [focusRequest, setFocusRequest] =
@@ -90,7 +72,14 @@ export default function JourneyMode({ onClose, initialView }: JourneyModeProps) 
   const [unavailableCountry, setUnavailableCountry] = useState<string | null>(
     null,
   );
-  const [journeyView, setJourneyView] = useState<JourneyView>("globe");
+  const [phase, setPhase] = useState<MapPhase>("globe");
+  const country = selectedLocation?.isoCode === "CHN" ? "CHN"
+    : selectedLocation?.isoCode === "USA" ? "USA" : undefined;
+  const finish = useCallback((back: boolean) => {
+    if (back) setSelectedLocation(null);
+    setPhase(back ? "globe" : "map");
+  }, []);
+  const { root, globeRef } = useRegionalFlight(country, phase, reduceMotion || globeFailed, finish);
   const [selectedChinaRegionCode, setSelectedChinaRegionCode] =
     useState<ChinaRegionCode | null>(null);
   const [selectedUSAStateCode, setSelectedUSAStateCode] =
@@ -112,109 +101,35 @@ export default function JourneyMode({ onClose, initialView }: JourneyModeProps) 
     });
   }, []);
 
-  const clearChinaTransition = useCallback(() => {
-    window.clearTimeout(chinaTransitionTimerRef.current);
-    chinaTransitionTimerRef.current = undefined;
-  }, []);
-
-  const clearUSATransition = useCallback(() => {
-    window.clearTimeout(usaTransitionTimerRef.current);
-    usaTransitionTimerRef.current = undefined;
-  }, []);
-
-  const handleSelectLocation = useCallback(
-    (location: TravelLocation | null) => {
-      clearChinaTransition();
-      clearUSATransition();
-      setSelectedLocation(location);
-      setDirectoryOpen(false);
-
-      if (!location) {
-        setJourneyView("globe");
-        return;
-      }
-
-      requestCountryFocus(location.isoCode);
-      if (location.isoCode === chinaIsoCode) {
-        setSelectedChinaRegionCode(null);
-        setJourneyView("china-transition");
-        void loadChinaRegionalMode()
-          .then(({ preloadChinaRegionalMode }) => preloadChinaRegionalMode())
-          .then(() => {
-            chinaRegionalReadyRef.current = true;
-          })
-          .catch(() => undefined);
-        const transitionDelay = chinaRegionalReadyRef.current
-          ? reduceMotion
-            ? 0
-            : 140
-          : reduceMotion
-            ? 60
-            : 680;
-        chinaTransitionTimerRef.current = window.setTimeout(
-          () => setJourneyView("china"),
-          transitionDelay,
-        );
-        return;
-      }
-
-      if (location.isoCode === usaIsoCode) {
-        setSelectedUSAStateCode(null);
-        setJourneyView("usa-transition");
-        void loadUSARegionalMode()
-          .then(({ preloadUSARegionalMode }) => preloadUSARegionalMode())
-          .then(() => {
-            usaRegionalReadyRef.current = true;
-          })
-          .catch(() => undefined);
-        const transitionDelay = usaRegionalReadyRef.current
-          ? reduceMotion
-            ? 0
-            : 140
-          : reduceMotion
-            ? 60
-            : 680;
-        usaTransitionTimerRef.current = window.setTimeout(
-          () => setJourneyView("usa"),
-          transitionDelay,
-        );
-        return;
-      }
-
-      setJourneyView("globe");
-    },
-    [
-      clearChinaTransition,
-      clearUSATransition,
-      reduceMotion,
-      requestCountryFocus,
-    ],
-  );
-
-  const handleBackFromChina = useCallback(() => {
-    clearChinaTransition();
-    clearUSATransition();
+  const backToGlobe = useCallback(() => {
     setSelectedChinaRegionCode(null);
-    setSelectedLocation(null);
-    setJourneyView("globe");
-    requestCountryFocus(chinaIsoCode);
-  }, [clearChinaTransition, clearUSATransition, requestCountryFocus]);
-
-  const handleBackFromUSA = useCallback(() => {
-    clearChinaTransition();
-    clearUSATransition();
     setSelectedUSAStateCode(null);
-    setSelectedLocation(null);
-    setJourneyView("globe");
-    requestCountryFocus(usaIsoCode);
-  }, [clearChinaTransition, clearUSATransition, requestCountryFocus]);
+    setPhase("return");
+  }, []);
+
+  const handleSelectLocation = useCallback((location: TravelLocation | null) => {
+    setDirectoryOpen(false);
+    setUnavailableCountry(null);
+    if (location && location === selectedLocation && country) {
+      backToGlobe();
+      return;
+    }
+    setSelectedLocation(location);
+    if (location?.isoCode === "CHN" || location?.isoCode === "USA") {
+      setFocusRequest(null);
+      setPhase("approach");
+    } else {
+      setPhase("globe");
+      if (location) requestCountryFocus(location.isoCode);
+    }
+  }, [backToGlobe, country, selectedLocation, requestCountryFocus]);
 
   // A keyboard choice can replace the focused country button with another view.
   // Keep focus in the dialog and return to that country (or its compact menu).
   useEffect(() => {
     const iso = keyboardReturnCountry.current;
     if (!iso) return;
-    if (journeyView !== "globe") {
+    if (phase !== "globe") {
       closeButtonRef.current?.focus({ preventScroll: true });
       return;
     }
@@ -222,7 +137,7 @@ export default function JourneyMode({ onClose, initialView }: JourneyModeProps) 
     const row = directoryRef.current?.querySelector<HTMLButtonElement>(`button[data-country="${iso}"]`);
     (row?.getClientRects().length ? row : directoryToggleRef.current)?.focus();
     if (!selectedLocation) keyboardReturnCountry.current = null;
-  }, [journeyView, selectedLocation]);
+  }, [phase, selectedLocation]);
 
   useEffect(() => {
     if (!directoryOpen) return;
@@ -244,20 +159,16 @@ export default function JourneyMode({ onClose, initialView }: JourneyModeProps) 
           directoryToggleRef.current.focus();
           return;
         }
-        if (journeyView === "china" && selectedChinaRegionCode) {
+        if (selectedChinaRegionCode) {
           setSelectedChinaRegionCode(null);
           return;
         }
-        if (journeyView === "usa" && selectedUSAStateCode) {
+        if (selectedUSAStateCode) {
           setSelectedUSAStateCode(null);
           return;
         }
-        if (journeyView === "china" || journeyView === "china-transition") {
-          handleBackFromChina();
-          return;
-        }
-        if (journeyView === "usa" || journeyView === "usa-transition") {
-          handleBackFromUSA();
+        if (country) {
+          backToGlobe();
           return;
         }
         if (selectedLocation) {
@@ -294,21 +205,12 @@ export default function JourneyMode({ onClose, initialView }: JourneyModeProps) 
     directoryOpen,
     selectedLocation,
     handleSelectLocation,
-    handleBackFromChina,
-    handleBackFromUSA,
-    journeyView,
+    backToGlobe,
+    country,
     onClose,
     selectedChinaRegionCode,
     selectedUSAStateCode,
   ]);
-
-  useEffect(
-    () => () => {
-      clearChinaTransition();
-      clearUSATransition();
-    },
-    [clearChinaTransition, clearUSATransition],
-  );
 
   const showUnavailableCountry = useCallback((countryName: string) => {
     window.clearTimeout(unavailableTimerRef.current);
@@ -320,19 +222,7 @@ export default function JourneyMode({ onClose, initialView }: JourneyModeProps) 
   }, []);
 
   return (
-    <motion.div
-      className="journey-mode"
-      data-leading={!directoryVisible || undefined}
-      data-unavailable={globeFailed || undefined}
-      role="dialog"
-      aria-modal="true"
-      aria-label={content.ariaLabel}
-      initial={reduceMotion ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={reduceMotion ? undefined : { opacity: 0 }}
-      transition={{ duration: reduceMotion ? 0 : 0.42 }}
-    >
-      <StarBackground />
+    <div ref={root} className="atlas-scene" data-phase={phase}>
       <div className="journey-mode__topbar">
         <button
           className="journey-back"
@@ -346,139 +236,107 @@ export default function JourneyMode({ onClose, initialView }: JourneyModeProps) 
         </button>
       </div>
 
-      {journeyView === "globe" ? (
-        <>
-          <nav
-            ref={directoryRef}
-            className="journey-directory"
-            data-open={directoryOpen}
-            aria-label={travelMapContent.countryListLabel}
-          >
-            <button
-              type="button"
-              ref={directoryToggleRef}
-              className="journey-directory__toggle"
-              aria-label={travelMapContent.countryListLabel}
-              aria-expanded={directoryOpen}
-              aria-controls="journey-country-list"
-              onClick={() => setDirectoryOpen(!directoryOpen)}
-            >
-              {travelMapContent.countryListToggleLabel} ({travelLocations.length})
-              <ChevronDown size={16} aria-hidden="true" />
-            </button>
-            <div className="journey-directory__index" id="journey-country-list">
-              <p className="journey-directory__heading">
-                {travelMapContent.countryListLabel}
-                <span>{travelLocations.length}</span>
-              </p>
-              <div className="journey-directory__scroll">
-                {travelGroups.map(({ tier, label, locations }) => (
-                  <section key={tier} data-tier={tier} aria-labelledby={`heading-${tier}`}>
-                    <h3 id={`heading-${tier}`}>{label}<span>{locations.length}</span></h3>
-                    <ul>
-                      {locations.map(location => (
-                        <li key={location.isoCode}>
-                          <button
-                            type="button"
-                            data-country={location.isoCode}
-                            aria-pressed={selectedLocation?.isoCode === location.isoCode}
-                            onClick={event => {
-                              keyboardReturnCountry.current = event.detail === 0 ? location.isoCode : null;
-                              handleSelectLocation(selectedLocation === location ? null : location);
-                            }}
-                          >
-                            {location.name}<span className="atlas-year">{location.year}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </div>
-            </div>
-          </nav>
-
-          <div className="journey-map-key" hidden={Boolean(selectedLocation) || globeFailed}>
-            <p>{travelMapContent.rotate}<span className="zoom-text"> · {travelMapContent.zoom}</span></p>
+      <nav
+        ref={directoryRef}
+        className="journey-directory"
+        data-open={directoryOpen}
+        aria-label={travelMapContent.countryListLabel}
+      >
+        <button
+          type="button"
+          ref={directoryToggleRef}
+          className="journey-directory__toggle"
+          aria-label={travelMapContent.countryListLabel}
+          aria-expanded={directoryOpen}
+          aria-controls="journey-country-list"
+          onClick={() => setDirectoryOpen(!directoryOpen)}
+        >
+          {travelMapContent.countryListToggleLabel} ({travelLocations.length})
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+        <div className="journey-directory__index" id="journey-country-list">
+          <p className="journey-directory__heading">
+            {travelMapContent.countryListLabel}
+            <span>{travelLocations.length}</span>
+          </p>
+          <div className="journey-directory__scroll">
+            {travelGroups.map(({ tier, label, locations }) => (
+              <section key={tier} data-tier={tier} aria-labelledby={`heading-${tier}`}>
+                <h3 id={`heading-${tier}`}>{label}<span>{locations.length}</span></h3>
+                <ul>
+                  {locations.map(location => (
+                    <li key={location.isoCode}>
+                      <button
+                        type="button"
+                        data-country={location.isoCode}
+                        aria-pressed={selectedLocation?.isoCode === location.isoCode}
+                        onClick={event => {
+                          keyboardReturnCountry.current = event.detail === 0 ? location.isoCode : null;
+                          handleSelectLocation(!country && selectedLocation === location ? null : location);
+                        }}
+                      >
+                        {location.name}<span className="atlas-year">{location.year}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
-        </>
-      ) : null}
+        </div>
+      </nav>
 
-      <AnimatePresence>
-        {journeyView === "china" ? (
-          <motion.div
-            key="china-regional-mode"
-            className="china-regional-stage"
-            initial={reduceMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.36 }}
-          >
-            <Suspense
-              fallback={
-                <ChinaRegionalLoadingShell onBack={handleBackFromChina} />
-              }
-            >
+      <div className="journey-map-key" hidden={Boolean(selectedLocation) || globeFailed}>
+        <p>{travelMapContent.rotate}<span className="zoom-text"> · {travelMapContent.zoom}</span></p>
+      </div>
+
+      <div className="journey-globe-stage" aria-hidden={!!country}>
+        {globeFailed ? (
+          <p className="journey-globe-unavailable" role="status">{travelMapContent.unavailable}</p>
+        ) : (
+          <GlobeBoundary onFail={handleFailure}>
+            <Suspense fallback={<GlobeLoadingState />}>
+              <TravelGlobe
+                globeRef={globeRef}
+                phase={phase}
+                initialView={initialView}
+                selectedLocation={selectedLocation}
+                focusRequest={focusRequest}
+                onSelectLocation={handleSelectLocation}
+                onUnavailableCountry={showUnavailableCountry}
+                onReady={onReady}
+                onUnavailable={handleFailure}
+              />
+            </Suspense>
+          </GlobeBoundary>
+        )}
+      </div>
+
+      {country && (
+        <div key={country} className={country === "USA" ? "china-regional-stage usa-regional-stage" : "china-regional-stage"}
+          aria-hidden={phase !== "map"}>
+          {country === "CHN" ? (
+            <Suspense fallback={<ChinaRegionalLoadingShell onBack={backToGlobe} />}>
               <ChinaRegionalMode
                 selectedRegionCode={selectedChinaRegionCode}
                 onSelectRegion={setSelectedChinaRegionCode}
-                onBack={handleBackFromChina}
+                onBack={backToGlobe}
               />
             </Suspense>
-          </motion.div>
-        ) : journeyView === "usa" ? (
-          <motion.div
-            key="usa-regional-mode"
-            className="china-regional-stage usa-regional-stage"
-            initial={reduceMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.36 }}
-          >
-            <Suspense
-              fallback={<USARegionalLoadingShell onBack={handleBackFromUSA} />}
-            >
+          ) : (
+            <Suspense fallback={<USARegionalLoadingShell onBack={backToGlobe} />}>
               <USARegionalMode
                 selectedStateCode={selectedUSAStateCode}
                 onSelectState={setSelectedUSAStateCode}
-                onBack={handleBackFromUSA}
+                onBack={backToGlobe}
               />
             </Suspense>
-          </motion.div>
-        ) : (
-          <motion.div
-            key="journey-globe"
-            className="journey-globe-stage"
-            initial={reduceMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0 }}
-            transition={{
-              duration: reduceMotion ? 0 : 0.52,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-          >
-            {globeFailed ? (
-              <p className="journey-globe-unavailable" role="status">{travelMapContent.unavailable}</p>
-            ) : (
-              <GlobeBoundary onFail={handleFailure}>
-                <Suspense fallback={<GlobeLoadingState />}>
-                  <TravelGlobe
-                    initialView={initialView}
-                    selectedLocation={selectedLocation}
-                    focusRequest={focusRequest}
-                    onSelectLocation={handleSelectLocation}
-                    onUnavailableCountry={showUnavailableCountry}
-                    onReady={handleReady}
-                    onUnavailable={handleFailure}
-                  />
-                </Suspense>
-              </GlobeBoundary>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </div>
+      )}
+      {country && <canvas className="atlas-transfer" aria-hidden="true" />}
 
-      {journeyView === "globe" && selectedLocation ? (
+      {phase === "globe" && selectedLocation ? (
         <div className="selection-note" role="status" data-tier={getTravelMapTier(selectedLocation)}>
           <div>
             <strong>{selectedLocation.name}</strong>
@@ -509,9 +367,9 @@ export default function JourneyMode({ onClose, initialView }: JourneyModeProps) 
           </motion.div>
         ) : null}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
-}
+});
 
 function ChinaRegionalLoadingShell({ onBack }: { onBack: () => void }) {
   const content = siteContent.chinaRegionalMode;

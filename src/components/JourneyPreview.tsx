@@ -3,12 +3,12 @@ import { useEffect, useRef } from "react";
 import type { PointerEvent } from "react";
 import { visitedCountryCodes } from "../data/travel";
 import { travelPreviewContent as content } from "../data/travelPreviewContent";
-import { defaultTravelView, mountTravelDots } from "./travelDots";
+import { defaultTravelView, globeRadiusRatio, mountTravelDots } from "./travelDots";
 import type { TravelView } from "./travelDots";
 import "../styles/travel-preview.css";
 
 interface JourneyPreviewProps {
-  onOpenJourney: (view?: TravelView) => void;
+  onOpenJourney: (view: TravelView, canvas: HTMLCanvasElement | null) => void;
   onPreloadJourney?: () => void;
 }
 
@@ -55,7 +55,7 @@ export function JourneyPreview({ onOpenJourney, onPreloadJourney }: JourneyPrevi
       return;
     }
     preventClick.current = true;
-    const scale = 61 / (event.currentTarget.clientWidth * .43);
+    const scale = 61 / (event.currentTarget.clientWidth * globeRadiusRatio);
     view.current = {
       lat: Math.min(82, Math.max(-82, gesture.start.lat + dy * scale)),
       lng: (((gesture.start.lng - dx * scale) % 360) + 540) % 360 - 180,
@@ -76,7 +76,7 @@ export function JourneyPreview({ onOpenJourney, onPreloadJourney }: JourneyPrevi
           if (event.detail === 0 || !preventClick.current) {
             // Safari doesn't always focus a button on pointer activation.
             event.currentTarget.focus({ preventScroll: true });
-            onOpenJourney({ ...view.current });
+            onOpenJourney({ ...view.current }, canvas.current);
           }
           preventClick.current = false;
         }}>
