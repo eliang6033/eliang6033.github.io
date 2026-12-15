@@ -1,6 +1,7 @@
 /* Paper, typography and measures from the approved portrait edition. */
 :root {
-  --bg:#f8f7f2; --ink:#222420; --low:#535951; --accent:#983d2b; --rule:#c8c8bb;
+  --bg:#f5f7f1; --sage:#e8efe6; --ink:var(--atlas-deep,#192823); --low:#4d6156;
+  --accent:#236348; --rule:#b8c8bb; --forest:var(--atlas-plate,#23342d);
   --display:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
   --sans:"Helvetica Neue",Helvetica,Arial,sans-serif;
   --folio-serif:var(--display); --folio-sans:var(--sans);
@@ -20,10 +21,10 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) i, :where(.portfolio-root) a:hover, :where(.portfolio-root) button:hover, :where(.portfolio-root) summary:hover {color:var(--accent)}
 :where(.portfolio-root) a, :where(.portfolio-root) button {transition:color .2s,background-color .2s}
 :where(.portfolio-root) :focus-visible {outline:2px solid var(--accent);outline-offset:4px}
-:where(.portfolio-root) .line-link, :where(.portfolio-root) .social span, :where(.portfolio-root) .links a, :where(.portfolio-root) .roles a {text-decoration:underline;text-decoration-color:#838579;text-underline-offset:.26em;text-decoration-thickness:1px}
+:where(.portfolio-root) .line-link, :where(.portfolio-root) .social span, :where(.portfolio-root) .links a, :where(.portfolio-root) .roles a {text-decoration:underline;text-decoration-color:var(--atlas-rule);text-underline-offset:.26em;text-decoration-thickness:1px}
 :where(.portfolio-root) .line-link:hover, :where(.portfolio-root) .social a:hover span, :where(.portfolio-root) .links a:hover, :where(.portfolio-root) .roles a:hover {text-decoration-color:currentColor}
 :where(.portfolio-root) .wrap {width:min(90%,1176px);margin-inline:auto}
-:where(.portfolio-root) header {position:sticky;z-index:10;top:0;background:#f8f7f2f5;backdrop-filter:blur(16px)}
+:where(.portfolio-root) header {position:sticky;z-index:10;top:0;background:var(--sage);background:color-mix(in srgb,var(--sage) 96%,transparent);backdrop-filter:blur(16px)}
 :where(.portfolio-root) .mast, :where(.portfolio-root) nav, :where(.portfolio-root) .identity, :where(.portfolio-root) nav a, :where(.portfolio-root) nav button, :where(.portfolio-root) .actions, :where(.portfolio-root) .actions a, :where(.portfolio-root) .social, :where(.portfolio-root) .social a, :where(.portfolio-root) .links, :where(.portfolio-root) .sectionhead, :where(.portfolio-root) footer, :where(.portfolio-root) .credits, :where(.portfolio-root) #replay, :where(.portfolio-root) .dialog-head {display:flex;align-items:center}
 :where(.portfolio-root) .mast, :where(.portfolio-root) .sectionhead, :where(.portfolio-root) footer, :where(.portfolio-root) .credits, :where(.portfolio-root) .dialog-head {justify-content:space-between}
 :where(.portfolio-root) .mast {height:var(--header);border-bottom:1px solid var(--rule);font-size:15px}
@@ -35,9 +36,14 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) #menu {display:none}
 /* Name and portrait share one grid. The portrait always keeps its source aspect ratio. */
 :where(.portfolio-root) .intro {
+ position:relative;isolation:isolate;
  display:grid;grid-template-columns:1.08fr 1fr;grid-template-rows:auto auto;align-content:center;
  column-gap:clamp(38px,6vw,94px);padding-block:clamp(54px,6.2vw,96px) clamp(54px,6.2vw,96px);
  min-height:min(860px,calc(100svh - var(--header)));
+}
+:where(.portfolio-root) .intro::before {
+ content:"";position:absolute;inset:0 calc(50% - 50vw);z-index:-1;pointer-events:none;
+ background:linear-gradient(var(--sage),var(--bg) 96%);
 }
 :where(.portfolio-root) .title-block {grid-area:1/1;align-self:end}
 :where(.portfolio-root) .kicker {color:var(--low);font-weight:500;font-size:13px;letter-spacing:.09em;text-transform:uppercase;margin-bottom:21px}
@@ -51,7 +57,7 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) .portrait img {width:100%;height:auto;display:block}
 :where(.portfolio-root) .actions {margin-top:25px;gap:29px}
 :where(.portfolio-root) .actions :is(a,button) {display:flex;align-items:center;min-height:44px;font-size:15px;gap:12px;font-weight:550}
-:where(.portfolio-root) .actions .primary {background:var(--ink);padding:.6rem 1.1rem;border-radius:2px;color:var(--bg)}
+:where(.portfolio-root) .actions .primary {background:var(--forest);padding:.6rem 1.1rem;border-radius:2px;color:var(--bg)}
 :where(.portfolio-root) .actions .primary:hover {background:var(--accent)}
 :where(.portfolio-root) .actions .second {gap:8px}
 :where(.portfolio-root) .actions svg, :where(.portfolio-root) #replay svg {transition:transform .4s var(--ease)}

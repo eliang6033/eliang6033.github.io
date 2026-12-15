@@ -9,7 +9,10 @@ export function buildObserver(canvas: HTMLCanvasElement) {
  cam.position.z=10;
  const group=(parent: T.Object3D,x=0,y=0,z=0)=>{const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g};
  const shell=group(scene),pivot=group(shell,0,-.82,0),head=group(pivot,0,.82,0);
- const uniforms={dark:{value:0},alive:{value:0},sweep:{value:0}};
+ const surface = new T.Texture();
+ surface.wrapS = T.RepeatWrapping;
+ const uniforms={dark:{value:0},alive:{value:0},sweep:{value:0},
+   earth:{value:surface},focus:{value:0},longitude:{value:0}};
  const shader=new T.ShaderMaterial({
    side:T.DoubleSide, uniforms, vertexShader:`
    varying vec3 n,v,p; attribute float finish; varying float materialIndex;
@@ -20,9 +23,26 @@ export function buildObserver(canvas: HTMLCanvasElement) {
    }`,
    fragmentShader:`
    varying vec3 n,v,p; varying float materialIndex; uniform float dark,alive,sweep;
+   uniform sampler2D earth;
+   uniform float focus,longitude;
    float grain(vec2 q){vec3 a=fract(q.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z)-.5;}
    float bell(vec3 r,vec3 d,float k){return pow(max(dot(r,normalize(d)),0.),k);}
    float band(float x,float a,float radius,float edge){return 1.-smoothstep(radius,radius+edge,abs(x-a));}
+   // Orthographic Earth inside the objective, under its moving reflections.
+   // Rotate the visible hemisphere 23 degrees north, then turn east.
+   vec3 globe(vec2 xy) {
+     vec3 normal=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
+     vec2 yz=mat2(.921,-.391,.391,.921)*normal.yz;
+     vec2 angles=vec2(atan(normal.x,yz.y)+longitude,asin(clamp(yz.x,-1.,1.)));
+     vec3 map=texture2D(earth,.5+angles/vec2(6.283185,3.141593)).rgb;
+     float land=smoothstep(.055,.165,map.g);
+     vec3 sea=vec3(.036,.20,.16);
+     vec3 terrain=mix(vec3(.30,.60,.47),vec3(.91,.83,.58),map.r);
+     vec3 pigment=mix(sea,terrain*(.78+.22*map.g),land);
+     float day=max(0.,dot(normal,normalize(vec3(-.57,.58,.85))));
+     float air=pow(1.-normal.z,2.);
+     return pigment*(.38+.66*day)+vec3(.47,.79,.67)*air*(.38+.47*day);
+   }
    void main(){
     vec3 N=normalize(n),V=normalize(v); if(dot(N,V)<0.)N=-N;
     vec3 R=reflect(-V,N);
@@ -40,7 +60,7 @@ export function buildObserver(canvas: HTMLCanvasElement) {
     float line=band(R.y,.68,.078,.12);
     if(metal<.5){
      // Pearlescent ceramic shell with a warm lower bounce.
-     vec3 base=mix(vec3(1.,.895,.788),vec3(.76,.826,.892),dark);
+     vec3 base=mix(vec3(.983,.944,.856),vec3(.76,.826,.892),dark);
      c=base*(.48+.28*sky+.28*key+.025*noise);
      c*=1.-.54*dark;
      c+=vec3(1.,.97,.88)*(.14*bounce+.1*toplight+.125*key*key+.09*pow(key,7.));
@@ -71,18 +91,26 @@ export function buildObserver(canvas: HTMLCanvasElement) {
      vec2 uv=p.xy/.389;float r=length(uv),theta=atan(uv.y,uv.x);
      float ring=band(r,.818,.015,.014)+band(r,.882,.005,.013)+band(r,.654,.007,.009);
      float a=alive;
-     vec3 iris=mix(vec3(.085,.52,.486),vec3(.08,.53,.89),dark);
+     vec3 iris=mix(vec3(.10,.50,.37),vec3(.08,.53,.89),dark);
      float pupil=smoothstep(.29+.16*(1.-a),.55+.05*(1.-a),r);
      c=vec3(.014,.029,.037)+iris*(.098+.47*a)*pupil*(.71-.44*uv.y);
      c+=iris*(.10*ring+.075*noise+.052*sin(154.*theta)*pupil);
      c*=1.-.84*smoothstep(.69,1.045,r);
      c+=iris*.30*band(r,.606,.002,.01)*(.5-.5*uv.y);
+     float visible=metal>4.1?focus:0.;
+     if(visible>0.){
+       float size=mix(.38,.79,focus);
+       float disc=1.-smoothstep(size-.012,size+.008,r);
+       c=mix(c,globe(uv/size),visible*disc);
+       c+=vec3(.59,.82,.65)*band(r,size,.002,.019)*visible*.40;
+     }
      float windowLight=band(R.x,-.37+sweep,.24,.1)*band(R.y,.45,.17,.05);
      float strip=band(R.x,.5+sweep,.08,.028)*band(R.y,.22,.27,.065);
-     c+=vec3(.42,.68,.90)*windowLight*(.29+.29*a)+vec3(.45,.87,.95)*strip*.36;
-     c+=vec3(.48,.72,.94)*.25*smoothstep(.21,.24,R.y+.18*R.x)*(1.-smoothstep(.30,.96,r));
-     c+=vec3(.91,.99,1.)*1.27*bell(R,vec3(-.29+sweep,.42,1.),470.)*(.11+.89*a);
-     c+=vec3(.28,.65,.83)*.5*bell(R,vec3(-.29+sweep,.42,1.),52.);
+     float gloss=1.-.82*visible;
+     c+=gloss*(vec3(.50,.79,.75)*windowLight*(.29+.29*a)+vec3(.65,.92,.80)*strip*.36);
+     c+=gloss*vec3(.48,.80,.70)*.25*smoothstep(.21,.24,R.y+.18*R.x)*(1.-smoothstep(.30,.96,r));
+     c+=gloss*vec3(.91,.99,1.)*1.27*bell(R,vec3(-.29+sweep,.42,1.),470.)*(.11+.89*a);
+     c+=gloss*vec3(.34,.75,.67)*.5*bell(R,vec3(-.29+sweep,.42,1.),52.);
      c+=iris*.20*band(r,.966,.006,.01);
     }else if(metal<5.5){
      c=mix(vec3(.38,.14,.055),mix(vec3(1.,.5,.129),vec3(.55,.91,1.),dark),alive);
@@ -130,7 +158,7 @@ export function buildObserver(canvas: HTMLCanvasElement) {
   for(let k=0;k<3;k++)part(o,new T.TorusGeometry(.392+.009*k,.003,6,96),8,0,0,.745+.004*k);
   const glass=[];
   for(let k=0;k<=26;k++){const r=.389*(1-k/26);glass.push([.734+.113*(1-(r/.39)**2),r])}
-  part(o,rings(glass),4);
+  part(o,rings(glass),sign<0?4.25:4);
   spindle(head,.346,.10,1.648*sign,-.06,-.07,8,'x');
   spindle(head,.32,.105,1.705*sign,-.06,-.07,2,'x',.022);
   spindle(head,.272,.032,1.76*sign,-.06,-.07,0,'x');
@@ -169,12 +197,18 @@ export function buildObserver(canvas: HTMLCanvasElement) {
   uniforms.dark.value=0;
  }
  const project=(o:T.Object3D,x:number,y:number,z:number)=>{const v=o.localToWorld(new T.Vector3(x,y,z)).project(cam);return [(1+v.x)*w/2,(1-v.y)*h/2]};
- function frame(raise:number,tilt:number,zoom:number,glow:number){
+ function setSurface(image:HTMLImageElement) {
+  surface.image=image;
+  surface.needsUpdate=true;
+ }
+ function frame(raise:number,tilt:number,zoom:number,glow:number,focus:number,longitude:number){
   // World-space head pitch, roll and yaw. Camera zoom tracks the near lens in B.
   pivot.rotation.order='YXZ';pivot.rotation.x=.285-.323*raise+.039*tilt;
   pivot.rotation.y=.34*(1-raise)+.113*tilt; pivot.rotation.z=-.03+.16*tilt;
   shell.rotation.y=.027*(1-raise);
   uniforms.alive.value=glow;uniforms.sweep.value=(raise-.66)*.20-.12*tilt;
+  uniforms.focus.value=surface.image?focus:0;
+  uniforms.longitude.value=longitude;
   const k=scale*(1+1.27*zoom);
   cam.fov=2*Math.atan(h/(20*k))*180/Math.PI;cam.clearViewOffset();cam.updateProjectionMatrix();cam.updateMatrixWorld();scene.updateMatrixWorld(true);
   const pos=project(eyes[0],0,0,.769);
@@ -186,7 +220,7 @@ export function buildObserver(canvas: HTMLCanvasElement) {
  }
  function dispose(){
   scene.traverse(object=>{if(object instanceof T.Mesh)object.geometry.dispose()});
-  shader.dispose();renderer.dispose();renderer.forceContextLoss();scene.clear();
+  surface.dispose();shader.dispose();renderer.dispose();renderer.forceContextLoss();scene.clear();
  }
- return {resize,frame,dispose};
+ return {resize,frame,setSurface,dispose};
 }

@@ -1,4 +1,5 @@
 import { introContent } from "../../config/introContent";
+import { loadEarthSurface } from "../../data/earthSurface";
 import type { buildObserver } from "./observer";
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
@@ -10,7 +11,7 @@ const smooth = (lo: number, hi: number, t: number) => {
   const x = clamp((t - lo) / (hi - lo));
   return x ** 3 * (10 + x * (-15 + 6 * x));
 };
-type Lens = { x: number; y: number };
+type Lens = { x: number; y: number; rx: number };
 
 // Timeline state lives outside React's render cycle. The Three module is optional:
 // still-image projection, keyboard controls and Skip work before it arrives.
@@ -18,6 +19,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   const site = document.getElementById("site");
   const backdrop = stage.querySelector<HTMLElement>(".opening-backdrop")!;
   const still = stage.querySelector<HTMLElement>(".opening-still")!;
+  const stillImage = still.querySelector("img")!;
   const model = stage.querySelector<HTMLCanvasElement>(".opening-model")!;
   const glass = stage.querySelector<HTMLCanvasElement>(".opening-glass")!;
   const bar = stage.querySelector<HTMLElement>(".opening-controls")!;
@@ -29,6 +31,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   const locks = new AbortController();
   const { signal } = locks;
   let rig: ReturnType<typeof buildObserver> = null;
+  let surface: HTMLImageElement | undefined;
   let live = true, playing = true, completing = false;
   let width = 1, height = 1, position = 0, desired = 0, previous = 0;
   let frame = 0, resume = 0, touchY: number | null = null;
@@ -54,11 +57,32 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     rig?.resize(width, height);
     eyes = null;
   }
-  function fallbackEyes(): Lens[] {
-    const k = Math.min(width / 1536, height / 1024);
+  function fallbackEyes(zoom: number) {
+    // The backup photograph is 1536 × 1024. Track the glass as the image zooms.
+    const scale = 1 + 1.4 * zoom;
+    const k = Math.min(width / 1536, height / 1024) * scale;
+    const dx = 58 * k * zoom, dy = 162 * k * zoom;
+    stillImage.style.transform = `translate(${dx}px,${dy}px) scale(${scale})`;
     return [[710,350],[1047,289]].map(([x, y]) => ({
-      x: width / 2 + (x - 768) * k, y: height / 2 + (y - 512) * k,
+      x: width / 2 + dx + (x - 768) * k, y: height / 2 + dy + (y - 512) * k,
+      rx: 88 * k,
     }));
+  }
+  function reflectStill(c: CanvasRenderingContext2D, eye: Lens, image: HTMLImageElement, focus: number, longitude: number) {
+    // A small, clipped reflection if WebGL isn't available. No second renderer.
+    const r = eye.rx * (.38 + .41 * focus);
+    c.save();
+    c.translate(eye.x,eye.y); c.scale(.93,1);
+    c.globalAlpha = focus * .94;
+    c.beginPath(); c.arc(0,0,r,0,Math.PI*2); c.clip();
+    const span = image.width * .36;
+    c.drawImage(image, image.width * (.5 + longitude / (2*Math.PI)) - span/2,
+      image.height * .04, span, span, -r,-r,2*r,2*r);
+    const light = c.createRadialGradient(-.32*r,-.36*r,0,0,0,r);
+    light.addColorStop(0,"#92dcc87a"); light.addColorStop(.59,"#20654659");
+    light.addColorStop(.94,"#071e1c99"); light.addColorStop(1,"#95ddc2c4");
+    c.fillStyle = light; c.fillRect(-r,-r,r*2,r*2);
+    c.restore();
   }
   function showStill() {
     const previousRig = rig;
@@ -66,25 +90,30 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     previousRig?.dispose();
   }
   function draw(t: number) {
+    const zoom = smooth(.30,.593,t);
+    const focus = ease(t,.228,.425);
+    const longitude = -.28 + 1.82 * ease(t,.237,.715);
     if (t <= .72 || !eyes || lastRigT < .72) {
       try {
         eyes = rig?.frame(smooth(.015,.292,t), smooth(.023,.25,t)*(1-smooth(.295,.55,t)),
-          smooth(.302,.665,t), ease(t,.028,.213)) ?? fallbackEyes();
-      } catch { showStill(); eyes = fallbackEyes(); }
+          zoom, ease(t,.028,.213), focus, longitude) ?? fallbackEyes(zoom);
+      } catch { showStill(); eyes = fallbackEyes(zoom); }
       lastRigT = t;
     }
     const [a, b] = eyes;
     model.style.opacity = still.style.opacity = String(ease(t,-.06,.108));
-    const aperture = smooth(.558,.939,t);
+    const aperture = smooth(.608,.951,t);
     const radius = aperture * (Math.hypot(Math.max(a.x,width-a.x), Math.max(a.y,height-a.y)) + 80);
     const fade = clamp(radius * .23, 0, 82);
     const cut = aperture > 0 ? `radial-gradient(circle at ${a.x}px ${a.y}px, transparent ${Math.max(0,radius-fade)}px, #000 ${radius+fade}px)` : "none";
     backdrop.style.maskImage = model.style.maskImage = still.style.maskImage = cut;
-    site?.style.setProperty("--intro-reveal", String(smooth(.56,.823,t)));
+    site?.style.setProperty("--intro-reveal", String(smooth(.61,.823,t)));
     site?.style.setProperty("--intro-header", String(ease(t,.797,.977)));
     site?.style.setProperty("--intro-ink", String(ease(t,.685,.934)));
     site?.style.setProperty("--intro-lift", (1 - smooth(.665,.969,t)) * 17 + "px");
     ctx!.clearRect(0,0,width,height);
+    glass.style.maskImage = rig ? "none" : cut;
+    if (!rig && surface && focus && radius-fade < a.rx) reflectStill(ctx!,a,surface,focus,longitude);
     if (t > .154 && t < .476) {
       const length = smooth(.154,.296,t), c = ctx!;
       c.save(); c.globalAlpha = .95 * (1-ease(t,.385,.476)); c.strokeStyle = "#ffe7ae";
@@ -105,7 +134,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     if (!live || completing || document.hidden) return;
     const dt = previous ? Math.max(0, now - previous) : 0;
     previous = now;
-    if (playing) position = desired = clamp(position + dt / 2750);
+    if (playing) position = desired = clamp(position + dt / 3350);
     else {
       position += (desired-position) * (1-Math.exp(-dt/65));
       if (Math.abs(desired-position) < .00045) position = desired;
@@ -159,11 +188,19 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", e => { if (e.matches) finish(); }, { signal });
   model.addEventListener("webglcontextlost", () => { if (live) showStill(); }, { signal });
   try { measure(); draw(0); schedule(); } catch { finish(); }
+  // Share Journey's decoded map, but don't wait on it to start or reveal the page.
+  void loadEarthSurface().then(image => {
+    if (!live || completing) return;
+    surface = image;
+    rig?.setSurface(image);
+    schedule();
+  }).catch(() => { /* The original lens works without a map. */ });
   void import("./observer").then(({ buildObserver }) => {
     // Late arrivals would switch representations halfway through the reveal.
     if (!live || completing || position >= .45) return;
     rig = buildObserver(model);
     if (rig) {
+      if (surface) rig.setSurface(surface);
       rig.resize(width, height); eyes = null; draw(position);
       model.hidden = !rig; still.hidden = !!rig;
     }

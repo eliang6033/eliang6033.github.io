@@ -24,7 +24,7 @@ export const travelLocations: TravelLocation[] = [
     isoCode: "USA",
     status: "lived",
     importance: "home",
-    year: "2010–Present",
+    year: "2019–Present",
     highlight: "Education and growth",
     cities: ["San Diego", "San Jose", "Los Angeles"],
     description:

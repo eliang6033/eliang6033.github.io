@@ -14,7 +14,7 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
 }
 #opening [hidden] { display: none; }
-.opening-backdrop { background: radial-gradient(ellipse at 36% 41%,#f8efe3 0%,#ecddca 51%,#c9af98 109%); }
+.opening-backdrop { background: radial-gradient(ellipse at 36% 41%,#f6f6eb 0%,#dbe6d9 51%,#93afa1 109%); }
 .opening-still { display: grid; place-items: center; }
 .opening-still img {
   width: min(100%,150vh); width: min(100%,150dvh); height: auto; display: block;
@@ -23,7 +23,7 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
 .opening-controls {
   position: absolute; bottom: max(18px,env(safe-area-inset-bottom)); left: 50%;
   transform: translateX(-50%); display: flex; align-items: center; gap: 16px;
-  padding: 2px 8px; border-radius: 30px; background: #232a25bd; color: #f6f9f3;
+  padding: 2px 8px; border-radius: 30px; background: #192f26ce; color: #f6f9f3;
   backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px #fff2; transition: opacity .16s linear;
 }
 .opening-controls button {
