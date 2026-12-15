@@ -14,14 +14,16 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
 }
 #opening [hidden] { display: none; }
-.opening-still, .opening-model, .opening-controls { opacity: 0; }
-.opening-backdrop { background: radial-gradient(ellipse at 36% 41%,#f6f6eb 0%,#dbe6d9 51%,#93afa1 109%); }
-.opening-still { display: grid; place-items: center; }
-.opening-still img {
-  width: min(100%,150vh); width: min(100%,150dvh); height: auto; display: block;
-  mask-image: radial-gradient(ellipse closest-side,#000 48%,#000c 72%,transparent 100%);
+.opening-still { opacity: 0; }
+.opening-scene { background: radial-gradient(ellipse at 38% 25%,#c0d7dd,#64777a 48%,#192a22); }
+/* Frame from the trail up. Only the extended sides or clear sky can crop. */
+.opening-backdrop { object-fit: cover; object-position: center bottom; }
+@media (max-aspect-ratio: 3/4) {
+  .opening-backdrop { object-position: 39% bottom; }
 }
+.opening-still img { max-width: none; width: auto; height: auto; display: block; transform-origin: top left; }
 .opening-controls {
+  opacity: 0;
   position: absolute; bottom: max(18px,env(safe-area-inset-bottom)); left: 50%;
   transform: translateX(-50%); display: flex; align-items: center; gap: 16px;
   padding: 2px 8px; border-radius: 30px; background: #192f26ce; color: #f6f9f3;

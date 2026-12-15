@@ -1,7 +1,11 @@
 // Original articulated binocular model. The optical centres are projected every frame.
 import * as T from "three";
+import { studioLens } from "./studioLens";
+import { addHardware } from "./hardware";
+import { studioShader } from "./studioShader";
+
 export type LensTarget = { x: number; y: number; radius: number };
-export function buildObserver(canvas: HTMLCanvasElement) {
+export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement) {
  const context=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'low-power'});
  if(!context)return null;
  const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true,premultipliedAlpha:true});
@@ -12,120 +16,39 @@ export function buildObserver(canvas: HTMLCanvasElement) {
  const shell=group(scene),pivot=group(shell,0,-.82,0),head=group(pivot,0,.82,0);
  const surface = new T.Texture();
  surface.wrapS = T.RepeatWrapping;
- const uniforms={dark:{value:0},alive:{value:0},sweep:{value:0},
-   earth:{value:surface},focus:{value:0},longitude:{value:0},softness:{value:0}};
+ // Only the reflections need a GPU copy. Keep the full-resolution view in <picture>.
+ const reflection = document.createElement("canvas");
+ const studio = new T.Texture();
+ function updateRoom() {
+  const ctx = reflection.getContext("2d");
+  if (!ctx || !room.naturalWidth) return;
+  const width = room.naturalHeight * .75;
+  reflection.width = 768;
+  reflection.height = 1024;
+  ctx.drawImage(room, (room.naturalWidth-width)/2, 0, width, room.naturalHeight,
+    0, 0, reflection.width, reflection.height);
+  studio.image = reflection;
+  studio.needsUpdate = true;
+ }
+ updateRoom();
+ room.addEventListener("load", updateRoom);
+ const lens=studioLens(renderer,scene);
+ const uniforms={
+   focalDistance:{value:0},
+   studio:{value:studio},roomLight:{value:0},alive:{value:0},
+   earth:{value:surface},focus:{value:0},longitude:{value:0},softness:{value:0},
+   dawnPhase:{value:0},passage:{value:0},discRadius:{value:.79},
+ };
  const shader=new T.ShaderMaterial({
    side:T.DoubleSide, uniforms, vertexShader:`
-   varying vec3 n,v,p; attribute float finish; varying float materialIndex;
+   varying vec3 n,v,p,world; attribute float finish; varying float materialIndex;
    void main(){
     vec4 pos=modelViewMatrix*vec4(position,1.);v=-pos.xyz;
     n=normalize(normalMatrix*normal);p=position;materialIndex=finish;
+    world=(modelMatrix*vec4(position,1.)).xyz;
     gl_Position=projectionMatrix*pos;
    }`,
-   fragmentShader:`
-   varying vec3 n,v,p; varying float materialIndex; uniform float dark,alive,sweep;
-   uniform sampler2D earth;
-   uniform float focus,longitude,softness;
-   float grain(vec2 q){vec3 a=fract(q.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z)-.5;}
-   float bell(vec3 r,vec3 d,float k){return pow(max(dot(r,normalize(d)),0.),k);}
-   float band(float x,float a,float radius,float edge){return 1.-smoothstep(radius,radius+edge,abs(x-a));}
-   // Orthographic Earth inside the objective, under its moving reflections.
-   // Rotate the visible hemisphere 23 degrees north, then turn east.
-   vec3 globe(vec2 xy) {
-     vec3 normal=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
-     vec2 yz=mat2(.921,-.391,.391,.921)*normal.yz;
-     vec2 angles=vec2(atan(normal.x,yz.y)+longitude,asin(clamp(yz.x,-1.,1.)));
-     vec3 map=texture2D(earth,.5+angles/vec2(6.283185,3.141593),softness*5.).rgb;
-     float land=smoothstep(.055,.165+.23*softness,map.g);
-     vec3 sea=vec3(.036,.20,.16);
-     vec3 terrain=mix(vec3(.30,.60,.47),vec3(.91,.83,.58),map.r);
-     vec3 pigment=mix(sea,terrain*(.78+.22*map.g),land);
-     float day=max(0.,dot(normal,normalize(vec3(-.57,.58,.85))));
-     float air=pow(1.-normal.z,2.);
-     return pigment*(.38+.66*day)+vec3(.47,.79,.67)*air*(.38+.47*day);
-   }
-   void main(){
-    vec3 N=normalize(n),V=normalize(v); if(dot(N,V)<0.)N=-N;
-    vec3 R=reflect(-V,N);
-    float rim=pow(1.-clamp(dot(N,V),0.,1.),2.7);
-    float key=max(0.,dot(N,normalize(vec3(-.73,.88,.55))));
-    float secondary=max(dot(N,normalize(vec3(.7,.28,-.6))),0.);
-    float sky=dot(N,vec3(.0,.83,.32))*.5+.5;
-    float metal=materialIndex;vec3 c;
-    vec3 tint=mix(vec3(1.,.81,.616),vec3(.56,.84,1.),dark);
-    vec3 foil=mix(vec3(.945,.69,.44),vec3(.74,.808,.857),dark);
-    float noise=grain(gl_FragCoord.xy);
-    float bounce=bell(R,vec3(-.81,.61,-.32),8.);
-    float toplight=bell(R,vec3(.65,.82,.1),8.);
-    float panel=band(R.x,-.68,.135,.068)*band(R.y,.34,.372,.098);
-    float line=band(R.y,.68,.078,.12);
-    if(metal<.5){
-     // Pearlescent ceramic shell with a warm lower bounce.
-     vec3 base=mix(vec3(.983,.944,.856),vec3(.76,.826,.892),dark);
-     c=base*(.48+.28*sky+.28*key+.025*noise);
-     c*=1.-.54*dark;
-     c+=vec3(1.,.97,.88)*(.14*bounce+.1*toplight+.125*key*key+.09*pow(key,7.));
-     c+=tint*(.2*secondary+.24*rim+.1*pow(1.-sky,3.));
-     c+=vec3(.38,.35,.32)*(.15*panel+.09*line);
-     c+=dark*vec3(.5,.61,.75)*(.39*sky*sky+.44*secondary+.13*line);
-     if(p.y<-.78)c*=1.-.29*smoothstep(.78,.95,-p.y);
-     vec3 excess=max(c-.725,vec3(0.));
-     c=mix(min(c,vec3(.725))+.257*(1.-exp(-3.78*excess)),c,dark);
-    }else if(metal<1.5){
-     // Soft matte optical surround. Recessed shadows follow both lens seats.
-     float d=length(vec2(abs(p.x)-.647,p.y));
-     c=mix(vec3(.148,.117,.096),vec3(.041,.074,.097),dark)*(.64+sky*.42+key*.42);
-     c+=.04*noise+.07*rim+.035*bounce;c*=.35+.65*smoothstep(.493,.58,d);
-     c*=.69+.31*smoothstep(.0,.073,.683-length(vec2(max(abs(p.x)-.705,0.),p.y)));
-    }else if(metal<2.5||metal>=7.5){
-     float brush=grain(vec2(atan(p.y,p.x)*182.,length(p.xy)*1900.));
-     float lobe=.16+.28*sky+.12*key+.25*pow(abs(R.y),4.)+.29*bounce+.35*toplight;
-     lobe+=.24*line+.43*panel+.3*band(R.x,.91,.05,.09);
-     lobe+=.25*band(R.y,-.65,.10,.125)+.039*brush;
-     lobe-=.20*band(R.y,-.07,.09,.22);
-     c=foil*lobe+.22*rim*tint+vec3(.31)*pow(key,26.);
-     if(metal>7.5)c*=.30;
-    }else if(metal<3.5){
-     c=vec3(.032,.027,.027)+vec3(.038*key+.042*sky+.15*rim+.052*line+.052*panel+.021*noise);
-    }else if(metal<4.5){
-     // Convex objective, layered aperture, annular interference and a moving catchlight.
-     vec2 uv=p.xy/.389;float r=length(uv),theta=atan(uv.y,uv.x);
-     float ring=band(r,.818,.015,.014)+band(r,.882,.005,.013)+band(r,.654,.007,.009);
-     float a=alive;
-     vec3 iris=mix(vec3(.10,.50,.37),vec3(.08,.53,.89),dark);
-     float pupil=smoothstep(.29+.16*(1.-a),.55+.05*(1.-a),r);
-     c=vec3(.014,.029,.037)+iris*(.098+.47*a)*pupil*(.71-.44*uv.y);
-     c+=iris*(.10*ring+.075*noise+.052*sin(154.*theta)*pupil);
-     c*=1.-.84*smoothstep(.69,1.045,r);
-     c+=iris*.30*band(r,.606,.002,.01)*(.5-.5*uv.y);
-     float visible=metal>4.1?focus:0.;
-     if(visible>0.){
-       // Stay within the same iris from the first reflection to the rack focus.
-       float size=.79;
-       float edge=.012+.18*softness;
-       float disc=1.-smoothstep(size-edge,size+.008,r);
-       vec3 diffusion=vec3(.42,.54,.47)+.12*(uv.y-uv.x);
-       vec3 planet=mix(globe(uv/size),diffusion,.96*softness);
-       c=mix(c,planet,visible*disc);
-       c+=vec3(.59,.82,.65)*band(r,size,.002,.019)*visible*visible*.34;
-     }
-     float windowLight=band(R.x,-.37+sweep,.24,.1)*band(R.y,.45,.17,.05);
-     float strip=band(R.x,.5+sweep,.08,.028)*band(R.y,.22,.27,.065);
-     float gloss=1.-.82*visible;
-     c+=gloss*(vec3(.50,.79,.75)*windowLight*(.29+.29*a)+vec3(.65,.92,.80)*strip*.36);
-     c+=gloss*vec3(.48,.80,.70)*.25*smoothstep(.21,.24,R.y+.18*R.x)*(1.-smoothstep(.30,.96,r));
-     c+=gloss*vec3(.91,.99,1.)*1.27*bell(R,vec3(-.29+sweep,.42,1.),470.)*(.11+.89*a);
-     c+=gloss*vec3(.34,.75,.67)*.5*bell(R,vec3(-.29+sweep,.42,1.),52.);
-     c+=iris*.20*band(r,.966,.006,.01);
-    }else if(metal<5.5){
-     c=mix(vec3(.38,.14,.055),mix(vec3(1.,.5,.129),vec3(.55,.91,1.),dark),alive);
-    }else if(metal<6.5){
-     c=mix(vec3(.85,.748,.63),vec3(.21,.28,.35),dark)*(.4+.43*key+.25*sky+.07*noise+.023*sin(p.y*720.));
-    }else{
-     c=vec3(.51,.349,.259)*(.6+.51*sky+.03*noise);
-    }
-    gl_FragColor=vec4(c,1.);
-   }`
+   fragmentShader:studioShader
  });
  // Capsule rings are closed across the rear. Extra samples at each bevel preserve specular bands.
  function rings(profile: number[][],flat=0,n=96){
@@ -184,7 +107,17 @@ export function buildObserver(canvas: HTMLCanvasElement) {
  spindle(shell,.597,.08,0,-1.518,0,8);
  const torso=part(shell,rings([[-9.7,1.12],[-2.46,1.16],[-2.19,1.125],[-1.99,1.042],[-1.79,.922],[-1.64,.775],[-1.57,.66],[-1.55,.5],[-1.55,0]],.33),0);
  torso.rotation.x=-Math.PI/2;
- const chest=part(shell,rings([[-9.9,.548],[-2.75,.56],[-2.45,.5],[-2.22,.41],[-2.076,.23],[-2.05,0]],.453),6,0,0,.626);chest.rotation.x=-Math.PI/2;
+ // Inset acoustic grille with a rolled lip. The lower assembly is mostly
+ // visible on taller phones, where the shoulders stay in the opening shot.
+ part(shell,rings([[.97,.181],[1.162,.197],[1.181,.182],[1.19,.167],[1.187,.146]],.478,48),8,0,-2.64);
+ part(shell,rings([[1.18,.15],[1.191,.145],[1.191,.135]],.478,48),2,0,-2.64);
+ part(shell,rings([[1.187,.14],[1.187,0]],.478,48),6,0,-2.64);
+ for(const y of [-3.25,-3.58]){
+  const seam=part(shell,rings([[0,1.141],[.024,1.17],[.068,1.17],[.082,1.145]],.33),8,0,y);
+  seam.rotation.x=-Math.PI/2;
+ }
+ const base=part(shell,rings([[-9.72,1.15],[-3.68,1.203],[-3.54,1.19],[-3.52,1.16]],.33),0);
+ base.rotation.x=-Math.PI/2;
  for(const sign of [-1,1]){
   const ax=group(shell,sign*1.13,-2.375,0);ax.rotation.z=sign*.25;
   spindle(ax,.675,.37,0,0,0,2,'x');
@@ -193,41 +126,84 @@ export function buildObserver(canvas: HTMLCanvasElement) {
   spindle(shell,.46,5.3,sign*1.57,-5.41,0,8);
   spindle(shell,.49,4.82,sign*1.57,-5.528,0,0,'y',.13);
  }
+ addHardware({head,pivot,shell,eyes,part,rings,spindle});
  let w=1, h=1, scale=1;
  function resize(width: number,height: number){
   w=width;h=height;const density=Math.min(devicePixelRatio||1,1.65,Math.sqrt(2300000/(w*h)));
   renderer.setPixelRatio(density); renderer.setSize(w,h,false);
-  scale=Math.min(w*.238,h*.278);
+  scale=Math.min(w*.274,h*.262);
   cam.aspect=w/h;
-  uniforms.dark.value=0;
+  lens.resize(w,h);
  }
  const project=(o:T.Object3D,x:number,y:number,z:number)=>{const v=o.localToWorld(new T.Vector3(x,y,z)).project(cam);return [(1+v.x)*w/2,(1-v.y)*h/2]};
  function setSurface(image:HTMLImageElement) {
   surface.image=image;
   surface.needsUpdate=true;
  }
- function frame(raise:number,tilt:number,zoom:number,glow:number,focus:number,longitude:number,softness:number,target:LensTarget){
-  // Track the optical centre independently of magnification, right up to the portrait.
-  pivot.rotation.order='YXZ';pivot.rotation.x=.285-.323*raise+.039*tilt;
-  pivot.rotation.y=.34*(1-raise)+.113*tilt; pivot.rotation.z=-.03+.16*tilt;
-  shell.rotation.y=.027*(1-raise);
-  uniforms.alive.value=glow;uniforms.sweep.value=(raise-.66)*.20-.12*tilt;
+ function frame(t:number, zoom:number, focus:number, longitude:number, softness:number, target:LensTarget) {
+  const {smoothstep,lerp} = T.MathUtils;
+  const reveal = T.MathUtils.smootherstep(t,-.182,.127);
+  const approach = 1-reveal;
+  const pan = smoothstep(t,.016,.338);
+  const turn = smoothstep(t,.047,.301);
+  const tilt = smoothstep(t,.044,.206)*(1-smoothstep(t,.212,.47));
+  const pass = smoothstep(t,.453,.708);
+  const land = smoothstep(t,.525,.816);
+  const dolly = smoothstep(t,.09,.631);
+  const wake = smoothstep(t,.033,.229);
+  pivot.rotation.order='YXZ';
+  pivot.rotation.x=.235*(1-turn)-.077*tilt;
+  pivot.rotation.y=.485*(1-pan)-.1*tilt+.322*approach;
+  pivot.rotation.z=-.056*(1-turn)+.147*tilt;
+  shell.rotation.y=.135*(1-pan)+.16*approach;
+  // The front barrel moves forward a fraction as focus comes in.
+  eyes[0].position.z=.046*focus;
+  eyes[1].position.z=.023*wake;
+  uniforms.alive.value=wake;
+  uniforms.roomLight.value=studio.image?1:0;
   uniforms.focus.value=surface.image?focus:0;
   uniforms.longitude.value=longitude;
   uniforms.softness.value=softness;
-  const k=T.MathUtils.lerp(scale,target.radius / (.389*.79*10/(10-.77)),zoom);
-  cam.fov=2*Math.atan(h/(20*k))*180/Math.PI;cam.clearViewOffset();cam.updateProjectionMatrix();cam.updateMatrixWorld();scene.updateMatrixWorld(true);
-  const [x,y]=project(eyes[0],0,0,.769);
-  const cx=w*.5+(x-w*.5)*scale/k;
-  const cy=h*(w/h<.85?.425:.405)+(y-h*.5)*scale/k;
-  cam.setViewOffset(w,h,x-T.MathUtils.lerp(cx,target.x,zoom),y-T.MathUtils.lerp(cy,target.y,zoom),w,h);
-  renderer.render(scene,cam);
-  return eyes.map(o=>{const [x,y]=project(o,0,0,.753),r=project(o,.382,0,.753),t=project(o,0,.382,.753);
-   return {x,y,rx:Math.hypot(r[0]-x,r[1]-y),ry:Math.hypot(t[0]-x,t[1]-y),rot:Math.atan2(r[1]-y,r[0]-x)}});
+  uniforms.passage.value=smoothstep(t,.466,.653);
+  uniforms.dawnPhase.value=smoothstep(t,.556,.765);
+
+  // Truck left past the near foreground while the distant peaks barely shift.
+  cam.position.set(-.647-.84*(1-pan)+.51*tilt+1.22*approach,
+    .32*(1-turn)-.115*tilt+.19*approach,8.15-4.58*dolly-1.31*pass-1.28*approach);
+  scene.updateMatrixWorld(true);
+  const eye=eyes[0];
+  const centre=eye.localToWorld(new T.Vector3(0,0,.847));
+  const distance=cam.position.z-centre.z;
+  // Keep the reflected planet on its own, deeper focal plane. As the camera
+  // crosses the outer ring it sweeps out of frame, but Earth is still in focus.
+  const opening=scale*(1+.094*pan+.216*approach);
+  const heroRadius=Math.min(w*.359,h*.302);
+  const planet=lerp(lerp(opening*.307,heroRadius,zoom),target.radius,land);
+  const barrel=lerp(planet/.79,Math.hypot(w,h)*1.04,pass);
+  const fraction=planet/barrel;
+  const focal=barrel*(distance+.113*fraction*fraction)/.389;
+  uniforms.discRadius.value=fraction;
+
+  cam.fov=2*Math.atan(h/(2*focal))*180/Math.PI;
+  cam.clearViewOffset();cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  const [x,y]=project(eye,0,0,.847);
+  const [axisX,axisY]=project(head,0,0,.25);
+  const track=smoothstep(t,.204,.539);
+  const startX=w*(.5+.051*(1-pan))+(x-axisX)*opening*.389/barrel
+    -approach*(.54*w+2.36*opening);
+  const startY=h*(w/h<.85?.405:.397)+(y-axisY)+.168*h*approach;
+  const cx=lerp(lerp(startX,w*.492,track),target.x,land);
+  const cy=lerp(lerp(startY,h*.466,track),target.y,land);
+  cam.setViewOffset(w,h,x-cx,y-cy,w,h);
+  uniforms.focalDistance.value=distance+.05+4.2*(1-smoothstep(t,-.079,.104));
+  lens.shoot(cam,t);
+  return {x:cx,y:cy,rx:planet/.8};
  }
  function dispose(){
+  lens.dispose();
   scene.traverse(object=>{if(object instanceof T.Mesh)object.geometry.dispose()});
-  surface.dispose();shader.dispose();renderer.dispose();renderer.forceContextLoss();scene.clear();
+  room.removeEventListener("load",updateRoom);
+  studio.dispose();surface.dispose();shader.dispose();renderer.dispose();renderer.forceContextLoss();scene.clear();
  }
  return {resize,frame,setSurface,dispose};
 }
