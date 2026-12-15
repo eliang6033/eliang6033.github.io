@@ -1,5 +1,6 @@
 // Original articulated binocular model. The optical centres are projected every frame.
 import * as T from "three";
+export type LensTarget = { x: number; y: number; radius: number };
 export function buildObserver(canvas: HTMLCanvasElement) {
  const context=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'low-power'});
  if(!context)return null;
@@ -12,7 +13,7 @@ export function buildObserver(canvas: HTMLCanvasElement) {
  const surface = new T.Texture();
  surface.wrapS = T.RepeatWrapping;
  const uniforms={dark:{value:0},alive:{value:0},sweep:{value:0},
-   earth:{value:surface},focus:{value:0},longitude:{value:0}};
+   earth:{value:surface},focus:{value:0},longitude:{value:0},softness:{value:0}};
  const shader=new T.ShaderMaterial({
    side:T.DoubleSide, uniforms, vertexShader:`
    varying vec3 n,v,p; attribute float finish; varying float materialIndex;
@@ -24,7 +25,7 @@ export function buildObserver(canvas: HTMLCanvasElement) {
    fragmentShader:`
    varying vec3 n,v,p; varying float materialIndex; uniform float dark,alive,sweep;
    uniform sampler2D earth;
-   uniform float focus,longitude;
+   uniform float focus,longitude,softness;
    float grain(vec2 q){vec3 a=fract(q.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z)-.5;}
    float bell(vec3 r,vec3 d,float k){return pow(max(dot(r,normalize(d)),0.),k);}
    float band(float x,float a,float radius,float edge){return 1.-smoothstep(radius,radius+edge,abs(x-a));}
@@ -34,8 +35,8 @@ export function buildObserver(canvas: HTMLCanvasElement) {
      vec3 normal=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
      vec2 yz=mat2(.921,-.391,.391,.921)*normal.yz;
      vec2 angles=vec2(atan(normal.x,yz.y)+longitude,asin(clamp(yz.x,-1.,1.)));
-     vec3 map=texture2D(earth,.5+angles/vec2(6.283185,3.141593)).rgb;
-     float land=smoothstep(.055,.165,map.g);
+     vec3 map=texture2D(earth,.5+angles/vec2(6.283185,3.141593),softness*5.).rgb;
+     float land=smoothstep(.055,.165+.23*softness,map.g);
      vec3 sea=vec3(.036,.20,.16);
      vec3 terrain=mix(vec3(.30,.60,.47),vec3(.91,.83,.58),map.r);
      vec3 pigment=mix(sea,terrain*(.78+.22*map.g),land);
@@ -99,10 +100,14 @@ export function buildObserver(canvas: HTMLCanvasElement) {
      c+=iris*.30*band(r,.606,.002,.01)*(.5-.5*uv.y);
      float visible=metal>4.1?focus:0.;
      if(visible>0.){
-       float size=mix(.38,.79,focus);
-       float disc=1.-smoothstep(size-.012,size+.008,r);
-       c=mix(c,globe(uv/size),visible*disc);
-       c+=vec3(.59,.82,.65)*band(r,size,.002,.019)*visible*.40;
+       // Stay within the same iris from the first reflection to the rack focus.
+       float size=.79;
+       float edge=.012+.18*softness;
+       float disc=1.-smoothstep(size-edge,size+.008,r);
+       vec3 diffusion=vec3(.42,.54,.47)+.12*(uv.y-uv.x);
+       vec3 planet=mix(globe(uv/size),diffusion,.96*softness);
+       c=mix(c,planet,visible*disc);
+       c+=vec3(.59,.82,.65)*band(r,size,.002,.019)*visible*visible*.34;
      }
      float windowLight=band(R.x,-.37+sweep,.24,.1)*band(R.y,.45,.17,.05);
      float strip=band(R.x,.5+sweep,.08,.028)*band(R.y,.22,.27,.065);
@@ -201,19 +206,21 @@ export function buildObserver(canvas: HTMLCanvasElement) {
   surface.image=image;
   surface.needsUpdate=true;
  }
- function frame(raise:number,tilt:number,zoom:number,glow:number,focus:number,longitude:number){
-  // World-space head pitch, roll and yaw. Camera zoom tracks the near lens in B.
+ function frame(raise:number,tilt:number,zoom:number,glow:number,focus:number,longitude:number,softness:number,target:LensTarget){
+  // Track the optical centre independently of magnification, right up to the portrait.
   pivot.rotation.order='YXZ';pivot.rotation.x=.285-.323*raise+.039*tilt;
   pivot.rotation.y=.34*(1-raise)+.113*tilt; pivot.rotation.z=-.03+.16*tilt;
   shell.rotation.y=.027*(1-raise);
   uniforms.alive.value=glow;uniforms.sweep.value=(raise-.66)*.20-.12*tilt;
   uniforms.focus.value=surface.image?focus:0;
   uniforms.longitude.value=longitude;
-  const k=scale*(1+1.27*zoom);
+  uniforms.softness.value=softness;
+  const k=T.MathUtils.lerp(scale,target.radius / (.389*.79*10/(10-.77)),zoom);
   cam.fov=2*Math.atan(h/(20*k))*180/Math.PI;cam.clearViewOffset();cam.updateProjectionMatrix();cam.updateMatrixWorld();scene.updateMatrixWorld(true);
-  const pos=project(eyes[0],0,0,.769);
-  const cy=h*(w/h<.85?.425:.405);
-  cam.setViewOffset(w,h, (pos[0]-w*.5)*zoom, h*.5-cy+(pos[1]-h*.5+(cy-h*.5)) * zoom,w,h);
+  const [x,y]=project(eyes[0],0,0,.769);
+  const cx=w*.5+(x-w*.5)*scale/k;
+  const cy=h*(w/h<.85?.425:.405)+(y-h*.5)*scale/k;
+  cam.setViewOffset(w,h,x-T.MathUtils.lerp(cx,target.x,zoom),y-T.MathUtils.lerp(cy,target.y,zoom),w,h);
   renderer.render(scene,cam);
   return eyes.map(o=>{const [x,y]=project(o,0,0,.753),r=project(o,.382,0,.753),t=project(o,0,.382,.753);
    return {x,y,rx:Math.hypot(r[0]-x,r[1]-y),ry:Math.hypot(t[0]-x,t[1]-y),rot:Math.atan2(r[1]-y,r[0]-x)}});

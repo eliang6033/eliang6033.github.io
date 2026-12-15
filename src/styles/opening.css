@@ -1,5 +1,5 @@
 html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behavior: none; }
-.intro-playing #site { opacity: var(--intro-reveal, 0); pointer-events: none; }
+.intro-playing #site { pointer-events: none; }
 .intro-playing #site :is(.title-block,.bio) {
   opacity: var(--intro-ink, 0);
   transform: translateY(var(--intro-lift, 0));
@@ -10,10 +10,11 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
   isolation: isolate; touch-action: none; user-select: none; overscroll-behavior: none;
   color: #222420; outline: none;
 }
-#opening :is(canvas,.opening-still,.opening-backdrop) {
+#opening :is(canvas,.opening-scene,.opening-still,.opening-backdrop) {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
 }
 #opening [hidden] { display: none; }
+.opening-still, .opening-model, .opening-controls { opacity: 0; }
 .opening-backdrop { background: radial-gradient(ellipse at 36% 41%,#f6f6eb 0%,#dbe6d9 51%,#93afa1 109%); }
 .opening-still { display: grid; place-items: center; }
 .opening-still img {
