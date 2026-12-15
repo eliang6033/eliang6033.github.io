@@ -29,7 +29,7 @@ export function SocialLinks({
 }: SocialLinksProps) {
   return (
     <div
-      className={`social-links social-links--${variant}`}
+      className={`social social-links--${variant}`}
       aria-label={ariaLabel}
     >
       {socialLinks.map((link) => {

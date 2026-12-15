@@ -14,7 +14,7 @@ export const travelLocations: TravelLocation[] = [
     importance: "home",
     year: "2007–2019",
     highlight: "Where the journey began",
-    cities: ["Hainan", "Placeholder City"],
+    cities: ["Hainan"],
     description:
       "The starting point of my story and an important part of how I understand home, culture, and change.",
     coordinates: { lat: 35.86, lng: 104.2 },
@@ -140,7 +140,7 @@ export const visitedCountryCodes = travelLocations.map(
 );
 
 export const travelStats: TravelStat[] = [
-  { label: "Countries Visited", value: "13" },
+  { label: "Countries Visited", value: String(visitedCountryCodes.length) },
   { label: "Places Lived", value: "3" },
 ];
 
@@ -153,46 +153,43 @@ export const travelStatusLabels: Record<TravelStatus, string> = {
 export const travelMapContent = {
   unknownCountryName: "Unknown country",
   countryLabelSeparator: "·",
-  importanceLegendAriaLabel: "Map legend",
   countryListLabel: "Visited countries",
   countryListToggleLabel: "Countries",
-  singaporeBeaconLabel: "Singapore",
-  singaporeBeaconAriaLabel: "Open Singapore travel details",
+  rotate: "Drag to rotate",
+  zoom: "Scroll or pinch to zoom",
+  unavailable: "The interactive globe is unavailable. Select a country to explore its travel record.",
 } as const;
 
 export const travelLocationByIsoCode = new Map<string, TravelLocation>(
   travelLocations.map((location) => [location.isoCode, location]),
 );
 
-/** Home and internship chapters keep their distinct stories, but share one map color. */
+/** Home and internship chapters share an ink, without losing their original metadata. */
 export function getTravelMapTier(location: Pick<TravelLocation, "importance">): TravelMapTier {
   return location.importance === "visited" ? "visited" : "chapter";
 }
 
 export const travelMapVisuals = {
   chapter: {
-    label: "Key chapters",
+    label: "Home & internships",
     fill: atlasInks.chapter,
     border: atlasInks["chapter-edge"],
     altitude: 0.007,
     textureAlpha: "b5",
   },
   visited: {
-    label: "Travel visits",
-    fill: atlasInks.visited,
-    border: atlasInks["visited-edge"],
+    label: "Travel",
+    fill: atlasInks.travel,
+    border: atlasInks["travel-edge"],
     altitude: 0.006,
-    textureAlpha: "a8",
+    textureAlpha: "b5",
   },
-} as const satisfies Record<
-  TravelMapTier,
-  { label: string; fill: string; border: string; altitude: number; textureAlpha: string }
->;
-
-export const travelMapTierOrder = ["chapter", "visited"] as const satisfies readonly TravelMapTier[];
-
-export const singaporeBeacon = {
-  isoCode: "SGP",
-  latitude: 1.3521,
-  longitude: 103.8198,
 } as const;
+
+export const travelGroups = (["chapter", "visited"] as const).map(tier => ({
+  tier,
+  label: travelMapVisuals[tier].label,
+  locations: travelLocations
+    .filter(location => getTravelMapTier(location) === tier)
+    .sort((a, b) => a.name.localeCompare(b.name, "en")),
+}));

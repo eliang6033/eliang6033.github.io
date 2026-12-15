@@ -26,6 +26,9 @@ export interface ResearchAuthor {
 }
 
 export interface ResearchEntry {
+  id: string;
+  credit: string;
+  status: string;
   year?: string;
   title: string;
   authors?: ResearchAuthor[];

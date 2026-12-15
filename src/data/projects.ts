@@ -19,6 +19,9 @@ export const internshipCategory: InternshipCategoryContent = {
 
 export const researchEntries: ResearchEntry[] = [
   {
+    id: "w0",
+    credit: "Co-first author",
+    status: "Preprint · 2026",
     title:
       "Ropedia W0: Scaling Loco-Manipulation World Models across Embodiments with Human Experience",
     authors: [
@@ -40,11 +43,14 @@ export const researchEntries: ResearchEntry[] = [
     ],
     authorNote: "* Equal contribution",
     links: [
-      { label: "Preprint", url: "https://arxiv.org/abs/2610.26855" },
-      { label: "Project page", url: "https://ropedia.github.io/ropedia-w0/" },
+      { label: "Paper", url: "https://arxiv.org/abs/2610.26855" },
+      { label: "Project", url: "https://ropedia.github.io/ropedia-w0/" },
     ],
   },
   {
+    id: "nex",
+    credit: "Co-author",
+    status: "TPAMI revision · Under review",
     title: "4DNeX: Feed-Forward 4D Generative Modeling Made Easy",
     authors: [
       { name: "Zhaoxi Chen" },
@@ -59,30 +65,33 @@ export const researchEntries: ResearchEntry[] = [
       { name: "Liang Pan" },
       { name: "Ziwei Liu" },
     ],
-    description: "Authors shown for the IEEE TPAMI revision, currently under review. Contributed to the rebuttal.",
+    authorNote: "Authors shown for the TPAMI revision. The linked preprint is the original 2025 version.",
     links: [
-      { label: "Preprint", url: "https://arxiv.org/abs/2508.13154" },
-      { label: "Project page", url: "https://4dnex.github.io/" },
+      { label: "2025 preprint", url: "https://arxiv.org/abs/2508.13154" },
+      { label: "Project", url: "https://4dnex.github.io/" },
     ],
+  },
+  {
+    id: "csd",
+    credit: "Co-author",
+    status: "Under review",
+    title: "Certified Self-Distillation for Safe Execution of Generated Plans",
+    authors: [
+      { name: "Azra Begzadić", marker: "*" },
+      { name: "Boyang Li", marker: "*" },
+      { name: "Shengfan Cao", marker: "*" },
+      { name: "Qifeng Liang", highlight: true },
+      { name: "Sylvia Herbert" },
+      { name: "Jorge Cortés" },
+    ],
+    authorNote: "* Equal contribution",
   },
 ];
 
 export const internshipEntries: InternshipEntry[] = [
   {
-    role: "Full Stack Development",
-    year: "2025",
-    institution: "The Centre for Entrepreneurship, TU Berlin",
-    tags: ["Full Stack"],
-    links: [
-      {
-        label: "Leapsome",
-        url: "https://www.leapsome.com/",
-      },
-    ],
-  },
-  {
     role: "AI Research Intern",
-    year: "2026",
+    year: "Jun – Sep 2026",
     institution: "Ropedia",
     tags: ["World Models"],
     links: [
@@ -93,10 +102,17 @@ export const internshipEntries: InternshipEntry[] = [
     ],
   },
   {
-    year: "2026",
+    year: "Jan – Oct 2026",
     role: "Undergraduate Researcher",
     institution: "Safe Autonomous Systems Lab, UC San Diego",
     tags: ["Safe Generative Planning"],
     links: [{ label: "SAS Lab", url: "https://sylviaherbert.com/" }],
+  },
+  {
+    year: "Summer 2025",
+    role: "Full-Stack Development Intern",
+    institution: "Centre for Entrepreneurship, TU Berlin",
+    tags: ["Full Stack"],
+    links: [{ label: "Leapsome", url: "https://www.leapsome.com/" }],
   },
 ];

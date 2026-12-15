@@ -1,284 +1,54 @@
-# Qifeng(Eli) Liang Personal Website
+# Qifeng (Eli) Liang · eliliang.com
 
-这是 Qifeng(Eli) Liang 个人网站的第一版。网站把专业、明亮的学术主页和沉浸式旅行地球结合在一个响应式单页应用中。
+这是 eliliang.com 的 React / TypeScript / Vite 项目。主页、点阵球和全屏地图都是网站自身的组件，不依赖外部地图服务或嵌入的原型网页。此分支是 `editorial-portfolio-study`；`main` 是独立的 GitHub Pages 旧版。**本地预览不需要推送。**
 
-## Live Site
+## 本地查看
 
-- Website: <https://eliang6033.github.io/>
-- Version: `v0.1 Preview`
+在包含 `package.json` 的目录下运行：
 
-## 已实现内容
-
-- Sticky 导航、Hero、About、Projects、Journey Preview、Hobbies、Contact 和 Footer
-- 使用 `react-globe.gl` 与 Three.js 的全屏 3D 旅行地球
-- 右侧国家目录列出全部 13 个国家，可直接点选；右下角图例用浅黄铜色表示重要经历、鼠尾草绿表示旅行到访。
-- 拖动旋转、滚轮或双指缩放、自动旋转与交互后恢复
-- Escape 和返回按钮退出旅行模式，并恢复原来的页面位置
-- 桌面端右侧国家详情面板、移动端底部抽屉
-- 在浏览器空闲、Journey Preview 接近视口或入口获得 hover/focus 时预加载旅行资源，但不会提前创建 WebGL 场景
-- 键盘焦点、清晰焦点样式、语义化结构和减少动画偏好支持
-- 本地国家边界数据，不依赖运行时第三方接口或 API Key
-
-## 技术栈
-
-- React 18
-- Vite 5
-- TypeScript
-- Tailwind CSS
-- Framer Motion
-- react-globe.gl
-- Three.js
-- Lucide React
-
-当前项目使用 Vite 5，以兼容本机的 Node.js 18。
-
-## 安装与运行
-
-```bash
-npm install
-npm run dev
-```
-
-开发服务器默认地址：
-
-```text
-http://127.0.0.1:5173/
-```
-
-构建与代码检查：
-
-```bash
+```sh
+npm ci                 # 第一次安装
+npm run dev            # 日常编辑
 npm run lint
 npm run build
+npm run preview        # 查看刚构建的生产版，使用终端显示的地址
 ```
 
-预览 production build：
+首访会播放约 2.75 秒的双目机器人开场。同一标签页刷新不会重播，页脚的 **Replay intro** 可再次播放。直接访问锚点或启用系统的“减少动态效果”会跳过自动播放。
 
-```bash
-npm run preview
-```
+## 改个人文字、照片或简历
 
-## 最常修改的文件
-
-所有主要可见文字都集中在 `src/config` 或 `src/data`。通常不需要修改组件。
-
-| 需要修改的内容 | 文件 |
+| 修改内容 | 位置 |
 | --- | --- |
-| 页面标题、导航、姓名、介绍、按钮、About、Contact、Footer、状态提示 | `src/config/siteContent.ts` |
-| GitHub、LinkedIn、Email、Resume 链接 | `src/config/siteContent.ts` 中的 `socialLinks` |
-| Projects 标题、类别、介绍和 tags | `src/data/projects.ts` |
-| Hobbies 标题和介绍 | `src/data/hobbies.ts` |
-| 旅行统计、国家、城市、年份和详情 | `src/data/travel.ts` |
-| 网站主色 | `src/config/siteContent.ts` 中的 `themeTokens` |
-| 布局、间距和响应式样式 | `src/styles/globals.css` |
-| 社交分享预览图 | `public/og-v2.png` |
+| 姓名、学校、研究句、导航、页脚 | `src/config/siteContent.ts` 的 `hero`、`navigation`、`footer` |
+| LinkedIn、Email、Resume、Google Scholar | 同一文件的 `socialLinks`，数组顺序就是首屏排列顺序 |
+| Beyond Research 的文字与其他爱好 | `src/data/travelPreviewContent.ts` |
+| 开场控件文案 | `src/config/introContent.ts` |
+| 首页布局与颜色 | `src/styles/portrait-edition.css` |
+| 肖像 | `src/assets/folio/eli-portrait.jpg`，建议保留 4:5 左右的竖图，如 1122 × 1402；页面等比显示，不裁剪 |
+| 简历 | `public/resume.pdf`；保持文件名，所有 CV 入口都沿用 `/resume.pdf` |
+| 地球和区域纹理来源 | `src/assets/journey/CREDITS.md` 与页脚的 **Image credits & sources** |
 
-### 需要优先替换的占位内容
+照片优先用 JPG 或 WebP；分享图通常用 1200 × 630 的 JPG/PNG。文件名建议用小写英文和连字符，如 `berlin-campus-01.webp`。普通可选媒体可放在 `public/images/`，路径从 `/images/` 开始；需随组件打包的纹理、肖像放在 `src/assets/`。不要把图片直接编码进 HTML。
 
-打开 `src/config/siteContent.ts`，替换：
+## 加论文或实习
 
-```text
-YOUR_RESUME_URL
-```
+打开 `src/data/projects.ts`，按页面展示顺序修改：
 
-在替换前，这些项目会显示为明确的占位状态，不会伪装成真实可用链接。
+- **论文**：复制 `researchEntries` 的一项，设置唯一的 `id`、完整 `title`、作者身份 `credit` 和状态 `status`。按公开署名顺序填 `authors`；本人设 `highlight: true`，共一作者用 `marker: "*"` 和 `authorNote` 说明。没有公开链接时省略 `links`。如果预印本和修订稿署名不同，明确标出链接对应的版本。
+- **实习 / 科研经历**：在 `internshipEntries` 里填 `institution`、`role`、`year`（显示完整时段）和 `links`。没有链接就用空数组。
+- **进行中的研究**：改 `src/config/siteContent.ts` 中的 `projects.ongoing`。它独立于正式论文列表。
 
-## 如何修改个人文字
+## 增加旅行国家、城市或地区
 
-网站的主要文字已经集中到 `src/config` 和 `src/data`，通常不需要修改组件文件。
+1. 在 `src/data/travel.ts` 的 `travelLocations` 添加对象。参考相邻国家填写英文名、唯一的大写三字母 `isoCode`、`year`、`coordinates`、`status` 和 `importance`。居住过（`home`）和实习过（`extended-stay`）的国家用金色，旅行到访（`visited`）的国家用蓝色。总数和分组计数自动生成，组内按英文名排序。
+2. 城市可以直接写入该国家的 `cities`，如 `["Tokyo", "Kyoto"]`。州和省不要当作城市填写。地图选中后的短记录不要求照片。
+3. 新增国家时，在 `scripts/generate-country-data.mjs` 的 `visitedIsoByNumericCode` 中补上该国的 ISO 数字码和三字母代码，运行 `npm run data:countries`，再运行 `python3 scripts/generate-travel-dots.py`。新加坡等小国如果未被网格采到，会在境内补一个点。只改分类、年份或城市无需重生成。
+4. **中国省级地区 / 美国州**：分别在 `src/data/chinaRegions.ts` 和 `src/data/usaStates.ts` 更新记录，并同步 `src/types/chinaRegion.ts` 或 `src/types/usaState.ts` 的代码类型。新增边界时，同步对应生成脚本的地区清单，运行 `npm run data:china` 或 `npm run data:usa` 并检查生成的地图及标签；不要手绘边界。
 
-1. 打开 `src/config/siteContent.ts`。
-2. 按区域修改对应内容：
-   - `seo`：浏览器标题和社交分享文字
-   - `navigation`：品牌名称和导航名称
-   - `hero`：姓名、学位、学校、个人介绍和按钮
-   - `about`：个人介绍段落和统计信息
-   - `projects`、`journeyPreview`、`hobbies`、`contact`：各区块标题与介绍
-   - `footer`：Footer 文字
-   - `journeyMode`：旅行模式中的按钮、提示和状态文字
-3. 联系方式和个人主页链接在同一文件的 `socialLinks` 中修改。
-4. 项目、爱好和旅行内容分别在以下文件中修改：
-   - `src/data/projects.ts`
-   - `src/data/hobbies.ts`
-   - `src/data/travel.ts`
+## 预览时可以直接打开
 
-修改字符串时保留引号、逗号和对象结构。保存文件后，开发页面会自动刷新。
-
-## 如何增加项目
-
-打开 `src/data/projects.ts`，在 `projects` 数组中增加一个对象：
-
-```ts
-{
-  title: "New Research Project",
-  category: "Research",
-  description: "A short description of the question, method, or goal.",
-  tags: ["AI", "Robotics", "Planning"],
-  detailLabel: "View research direction",
-},
-```
-
-字段说明：
-
-- `title`：项目名称
-- `category`：项目类别
-- `description`：一到两句话的项目介绍
-- `tags`：建议填写 2–4 个简短关键词
-- `detailLabel`：项目卡片的无障碍说明文字
-
-项目卡片会根据数组内容自动生成，不需要修改 `Projects.tsx`。建议每个项目使用不同的 `title`。
-
-## 如何增加一个国家
-
-在 `src/data/travel.ts` 的 `travelLocations` 数组中增加一个对象：
-
-```ts
-{
-  name: "Japan",
-  isoCode: "JPN",
-  status: "visited",
-  importance: "visited",
-  year: "2025",
-  highlight: "A short highlight",
-  cities: ["Tokyo"],
-  description: "A short description.",
-  image: "/images/travel/japan/tokyo-01.webp",
-  coordinates: { lat: 36.2, lng: 138.25 },
-}
-```
-
-注意：
-
-1. `isoCode` 使用大写的 ISO 3166-1 三字母代码，地球依靠这个字段匹配国家。
-2. `status` 可选 `visited`、`lived` 或 `current`，用于详情中的文字状态。
-3. `importance` 保留三种经历含义，但地图只用两种标色：`home`（居住）和 `extended-stay`（长期停留）都是浅黄铜色；`visited`（旅行到访）是鼠尾草绿。右侧国家目录从同一份数据生成，不必另外维护名单。首页地图预览和互动地球的共用配色在 `src/config/atlasTheme.ts` 中。
-4. `year` 是必填字段；暂时不确定时可以填写 `Year to be added`。
-5. `highlight`、`cities`、`description` 和 `image` 都是可选字段，不需要时可以省略。
-6. `coordinates` 是点击国家后地球移动到的中心位置。
-7. 如果国家总数或居住地数量发生变化，同时更新同一文件中的 `travelStats`。
-
-只增加旅行内容时不需要修改组件。国家名称和代码正确后，地球会使用现有边界数据匹配并高亮该国家。
-
-国家边界来自 `world-atlas` 中的 Natural Earth 数据，并已生成到：
-
-```text
-public/data/countries.geojson
-```
-
-需要重新生成时运行：
-
-```bash
-npm run data:countries
-```
-
-## 如何增加城市
-
-城市直接写在国家对象的可选 `cities` 数组中。例如：
-
-```ts
-{
-  name: "Japan",
-  // 其他国家字段……
-  cities: ["Tokyo", "Kyoto", "Osaka"],
-}
-```
-
-城市名称只在详情中显示。中国和美国另有独立的省级、州级地图：点击国家即可进入，地表底图上方的高亮区域与 Places 列表联动。已访问省份和州分别维护在 `src/data/chinaRegions.ts` 和 `src/data/usaStates.ts`。
-
-## 图片应该放在哪里
-
-网站图片统一放在 `public/images` 中。需要时可以按用途新建以下目录：
-
-```text
-public/
-├── images/
-│   ├── profile/       头像和个人照片
-│   ├── projects/      项目封面和研究图片
-│   ├── travel/        国家、州、省和城市照片
-│   └── hobbies/       爱好照片
-├── og-v2.png          当前社交分享预览图
-└── data/              地图边界数据，不放普通照片
-```
-
-`public` 中的文件在代码里从 `/` 开始引用。例如：
-
-```ts
-const imagePath = "/images/travel/japan/tokyo-shibuya-01.webp";
-```
-
-旅行详情已经支持可选 `image` 字段。把图片放入 `public/images/travel` 后，只需在 `src/data/travel.ts` 的国家对象中加入路径；没有 `image` 时不会显示图片区域。项目卡片和爱好卡片目前仍没有图片字段。不要把个人内容图片放进 `src/components`。
-
-## 推荐的图片格式、尺寸和文件命名方法
-
-### 推荐格式
-
-- 普通照片优先使用 `WebP`，画质和文件大小比较平衡。
-- 需要透明背景的图片使用 `PNG`。
-- 社交分享图优先使用 `PNG` 或高质量 `JPG`。
-- 不建议直接使用 `HEIC`、`TIFF` 或未经压缩的超大原图。
-- 建议单张网页图片控制在 500 KB 以内；大幅背景图尽量控制在 1 MB 以内。
-
-### 推荐尺寸
-
-| 用途 | 推荐尺寸 | 推荐比例 |
-| --- | --- | --- |
-| 头像或个人照片 | `1200 × 1500` | `4:5` |
-| 项目封面 | `1600 × 1000` | `8:5` |
-| 旅行照片 | `1600 × 1200` | `4:3` |
-| 爱好照片 | `1200 × 800` | `3:2` |
-| 社交分享预览图 | `1200 × 630` | 约 `1.91:1` |
-
-同一类图片尽量保持一致的宽高比，避免卡片高度和裁切位置变化过大。
-
-### 文件命名
-
-使用小写英文、数字和连字符，不使用空格、括号或特殊符号。建议格式为：
-
-```text
-主题-地点或内容-序号.格式
-```
-
-示例：
-
-```text
-qifeng-profile-01.webp
-safe-autonomous-systems-cover.webp
-japan-tokyo-shibuya-01.webp
-china-hainan-sanya-01.webp
-mountain-biking-trail-01.webp
-```
-
-同一张图片替换时尽量保持文件名不变；如果需要保留多个版本，在末尾使用 `-01`、`-02` 或明确版本号。
-
-## 主要目录
-
-```text
-src/
-├── components/          页面区块
-│   └── journey/         旅行模式与 3D 地球
-├── config/              全站主要文案、链接、状态文字与颜色
-├── data/                Projects、Hobbies、Travel 内容
-├── hooks/               减少动画偏好
-├── styles/              全局与响应式样式
-├── types/               内容与旅行数据类型
-└── utils/               链接占位判断
-public/
-└── data/
-    └── countries.geojson
-```
-
-## 第一版暂未实现
-
-- 州、省和城市级地图钻取
-- 飞行轨迹、年份滑块
-- 真实旅行照片与照片上传
-- CMS、后端、数据库、登录
-- 联系表单
-- 音效和复杂粒子效果
-- 独立项目详情页
-
-## GitHub Pages deployment
-
-公开网站：<https://eliang6033.github.io/>
-
-仓库使用用户根域名，因此 Vite 的 `base` 设置为 `/`。每次向 `main` 分支推送后，`.github/workflows/deploy-pages.yml` 会自动执行 `npm ci`、lint 和 production build，再把 `dist` 构建结果发布到 GitHub Pages。`dist` 和 `node_modules` 都不会提交到仓库。
+- `/#research`：论文；旧链接 `/#projects` 也有效。
+- `/#experience`：科研与实习。
+- `/#interests`：可拖动的小地球；旧链接 `/#hobbies` 也有效。
+- `/#travel` 或 `/#journey`：直接进入全屏地球。Esc 逐级返回。禁用 WebGL 时仍能查看国家名单。

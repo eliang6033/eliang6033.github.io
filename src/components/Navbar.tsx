@@ -1,80 +1,46 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { siteContent } from "../config/siteContent";
-import { useReducedMotionPreference } from "../hooks/useReducedMotionPreference";
 
-export function Navbar() {
-  const [menuOpen, setMenuOpen] = useState(false);
+export function Navbar({ onTravel }: { onTravel: () => void }) {
+  const [open, setOpen] = useState(false);
+  const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const reduceMotion = useReducedMotionPreference();
-  const content = siteContent.navigation;
-
+  const nav = siteContent.navigation;
   useEffect(() => {
-    if (!menuOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setMenuOpen(false);
-      toggle.current?.focus();
+    if (!open) return;
+    const outside = (e: Event) => {
+      if (e.target instanceof Node && !header.current?.contains(e.target)) setOpen(false);
     };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [menuOpen]);
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setOpen(false); toggle.current?.focus(); }
+    };
+    document.addEventListener("keydown", escape);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("keydown", escape);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [open]);
 
-  return (
-    <header className="site-nav">
-      <div className="nav-inner">
-        <a className="nav-brand" href="#top" onClick={() => setMenuOpen(false)}>
-          <span className="nav-brand__mark" aria-hidden="true">
-            {content.brandMark}
-          </span>
-          <span>{content.brand}</span>
-        </a>
-
-        <nav className="nav-links nav-links--desktop" aria-label={content.menuLabel}>
-          {content.items.map((item) => (
-            <a href={item.href} key={item.href}>
-              {item.label}
-            </a>
-          ))}
-        </nav>
-
-        <button
-          ref={toggle}
-          className="nav-toggle"
-          type="button"
-          aria-label={menuOpen ? content.closeMenuLabel : content.openMenuLabel}
-          aria-expanded={menuOpen}
-          aria-controls="mobile-navigation"
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
-        </button>
-      </div>
-
-      <AnimatePresence>
-        {menuOpen ? (
-          <motion.nav
-            id="mobile-navigation"
-            className="nav-links nav-links--mobile"
-            aria-label={content.menuLabel}
-            initial={reduceMotion ? false : { opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
-          >
-            {content.items.map((item) => (
-              <a
-                href={item.href}
-                key={item.href}
-                onClick={() => setMenuOpen(false)}
-              >
-                {item.label}
-              </a>
-            ))}
-          </motion.nav>
-        ) : null}
-      </AnimatePresence>
-    </header>
-  );
+  return <header ref={header}>
+    <div className="wrap mast">
+      <a href="#home" className="identity" onClick={() => setOpen(false)}>
+        <i aria-hidden="true">{nav.brandMark}</i><span>{nav.brand}</span>
+      </a>
+      <button ref={toggle} id="menu" type="button" aria-controls="menu-links"
+        aria-label={open ? nav.closeMenuLabel : nav.openMenuLabel} aria-expanded={open}
+        onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
+      <nav id="menu-links" aria-label={nav.menuLabel}>
+        {nav.items.map(item => item.href === "#travel"
+          ? <button key={item.href} type="button" aria-haspopup="dialog" onClick={e => {
+              (open ? toggle.current : e.currentTarget)?.focus({preventScroll:true});
+              setOpen(false); onTravel();
+            }}>{item.label}</button>
+          : <a key={item.href} href={item.href} onClick={() => setOpen(false)}>{item.label}</a>)}
+      </nav>
+    </div>
+  </header>;
 }

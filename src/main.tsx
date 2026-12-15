@@ -4,9 +4,7 @@ import App from "./App";
 import { siteContent, themeTokens } from "./config/siteContent";
 import { atlasInks } from "./config/atlasTheme";
 import "./styles/globals.css";
-import "./styles/portfolio.css";
-import "./styles/portfolio-sections.css";
-import "./styles/portfolio-atlas.css";
+import "./styles/portrait-edition.css";
 
 document.title = siteContent.seo.title;
 Object.entries(themeTokens.colors).forEach(([name, value]) => {

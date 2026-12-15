@@ -1,37 +1,42 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { siteContent } from "../config/siteContent";
 import portrait from "../assets/folio/eli-portrait.jpg";
 import { SocialLinks } from "./SocialLinks";
+import { preloadJourneyExperience } from "../utils/preloadJourney";
 
-export function Hero() {
-  const content = siteContent.hero;
-  const parts = content.name.match(/^([^()]+)(\([^()]+\))(.*)$/);
-
+export function Hero({ onTravel }: { onTravel: () => void }) {
+  const { hero } = siteContent;
+  const [first, preferred, last] = hero.nameParts;
   return (
-    <section className="hero shell" id="top" aria-labelledby="hero-title">
-      <div className="hero-copy">
-        <p className="hero-eyebrow">{content.eyebrow}</p>
-        <h1 id="hero-title" aria-label={content.name}>
-          {parts ? <>
-            <span className="hero-name-line">{parts[1]}</span>
-            <span className="hero-name-line"><em>{parts[2]}</em>{parts[3]}</span>
-          </> : content.name}
-        </h1>
-        <p className="hero-degree">{content.degrees}</p>
-        <p className="hero-school">{content.school}</p>
-        <div className="hero-actions">
-          <a className="folio-action" href="#projects">
-            {content.primaryAction}<ArrowRight size={16} aria-hidden="true" />
-          </a>
+    <section className="intro wrap" aria-labelledby="name">
+      <div className="title-block">
+        <p className="kicker">{hero.eyebrow}</p>
+        <h1 id="name" aria-label={hero.name}><span>{first}</span> <span><i>{preferred}</i> {last}</span></h1>
+      </div>
+      <div className="bio">
+        <p className="degree">{hero.degrees}</p>
+        <p className="school">{hero.school}</p>
+        <p className="focus">{hero.focus}</p>
+        <div className="actions">
+          <a className="primary" href="#research">{hero.primaryAction}<ArrowDown size={16} aria-hidden="true" /></a>
+          <button
+            type="button"
+            className="second"
+            aria-haspopup="dialog"
+            onPointerEnter={preloadJourneyExperience}
+            onFocus={preloadJourneyExperience}
+            onClick={event => {
+              event.currentTarget.focus({ preventScroll: true });
+              onTravel();
+            }}
+          >
+            {hero.secondaryAction}<ArrowUpRight size={16} aria-hidden="true" />
+          </button>
         </div>
         <SocialLinks />
       </div>
-      <figure className="folio-plate">
-        <img className="folio-plate__portrait" src={portrait} width="1122" height="1402" alt={content.portraitAlt} />
-        <figcaption>
-          <span className="folio-plate__title">{content.visualCenterLabel}</span>
-          <ul role="list">{content.visualNodes.map(label => <li key={label}>{label}</li>)}</ul>
-        </figcaption>
+      <figure className="portrait">
+        <img width="1122" height="1402" src={portrait} alt={hero.portraitAlt} />
       </figure>
     </section>
   );

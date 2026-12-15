@@ -1,4 +1,4 @@
-// Shared inks for the printed hemispheres, interactive globe and regional maps.
+// The travel blue is independent of the regional maps' existing green inks.
 // The DOM uses --atlas-*; Three.js receives the same colors directly.
 export const atlasInks = {
   plate: "#23342D",
@@ -9,6 +9,8 @@ export const atlasInks = {
   rule: "#687C6E",
   chapter: "#BC9C63",
   "chapter-edge": "#E5CCA0",
+  travel: "#4F96C4",
+  "travel-edge": "#A2D6F5",
   visited: "#72988D",
   "visited-edge": "#ABCCC0",
 } as const;

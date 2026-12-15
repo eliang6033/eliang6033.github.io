@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import Globe, { type GlobeMethods } from "react-globe.gl";
-import { MeshPhongMaterial, SRGBColorSpace, Texture } from "three";
+import { MeshPhongMaterial, SRGBColorSpace, Texture, type PerspectiveCamera } from "three";
 import { atlasGlobe, atlasInks } from "../../config/atlasTheme";
 import { loadEarthSurface } from "../../data/earthSurface";
 import {
@@ -15,7 +15,6 @@ import {
 } from "../../data/countryGeometry";
 import {
   getTravelMapTier,
-  singaporeBeacon,
   travelMapVisuals,
   travelLocationByIsoCode,
   travelMapContent,
@@ -30,17 +29,18 @@ import { GlobeLoadingState } from "./GlobeLoadingState";
 interface TravelGlobeProps {
   selectedLocation: TravelLocation | null;
   focusRequest: TravelFocusRequest | null;
+  initialView?: { lat: number; lng: number };
+  onReady: () => void;
+  onUnavailable: () => void;
   onSelectLocation: (location: TravelLocation | null) => void;
   onUnavailableCountry: (countryName: string) => void;
 }
 
-interface GlobeControls {
-  autoRotate: boolean;
-  autoRotateSpeed: number;
-  minDistance: number;
-  maxDistance: number;
-  addEventListener: (event: string, listener: () => void) => void;
-  removeEventListener: (event: string, listener: () => void) => void;
+// Fit the whole Earth on the shorter axis of a portrait or landscape viewport.
+function fittedAltitude(globe: GlobeMethods, width: number, height: number) {
+  const fov = (globe.camera() as PerspectiveCamera).fov;
+  const tan = Math.tan(fov * Math.PI / 360) * Math.min(width / height, 1) * 0.86;
+  return Math.hypot(1, 1 / tan) - 1;
 }
 
 function asCountryFeature(value: object): CountryFeature {
@@ -93,16 +93,20 @@ export function TravelGlobe({
   focusRequest,
   onSelectLocation,
   onUnavailableCountry,
+  onReady,
+  onUnavailable,
+  initialView,
 }: TravelGlobeProps) {
   const reduceMotion = useReducedMotionPreference();
   const containerRef = useRef<HTMLDivElement>(null);
   const globeRef = useRef<GlobeMethods>();
-  const controlsRef = useRef<GlobeControls | null>(null);
-  const resumeTimerRef = useRef<number>();
+  const entryView = useRef(initialView ?? { lat: 25, lng: 54 });
+  const [rendererConfig, setRendererConfig] = useState<{
+    canvas: HTMLCanvasElement; context: WebGL2RenderingContext;
+  } | null>(null);
+  const [ready, setReady] = useState(false);
   const [countries, setCountries] = useState<CountryFeature[]>([]);
   const [surface, setSurface] = useState<HTMLImageElement | null>(null);
-  const [loadError, setLoadError] = useState(false);
-  const [loadAttempt, setLoadAttempt] = useState(0);
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 640, height: 640 });
   const globeMaterial = useMemo(() => {
@@ -119,28 +123,7 @@ export function TravelGlobe({
       shininess: 4,
     });
   }, [surface]);
-  const beaconData = useMemo(() => [singaporeBeacon], []);
-
-  const clearResumeTimer = useCallback(() => {
-    window.clearTimeout(resumeTimerRef.current);
-    resumeTimerRef.current = undefined;
-  }, []);
-
-  const resumeRotationLater = useCallback(() => {
-    clearResumeTimer();
-    resumeTimerRef.current = window.setTimeout(() => {
-      if (controlsRef.current) controlsRef.current.autoRotate = true;
-    }, 7000);
-  }, [clearResumeTimer]);
-
-  const pauseRotation = useCallback(
-    (resumeLater: boolean) => {
-      if (controlsRef.current) controlsRef.current.autoRotate = false;
-      clearResumeTimer();
-      if (resumeLater) resumeRotationLater();
-    },
-    [clearResumeTimer, resumeRotationLater],
-  );
+  const marker = useMemo(() => selectedLocation ? [selectedLocation.coordinates] : [], [selectedLocation]);
 
   useEffect(
     () => () => {
@@ -152,27 +135,29 @@ export function TravelGlobe({
 
   useEffect(() => {
     let active = true;
-    setLoadError(false);
 
-    Promise.all([loadCountryFeatures(), loadEarthSurface().catch(() => null)])
+    let context: WebGL2RenderingContext | null = null;
+    let canvas: HTMLCanvasElement | undefined;
+    Promise.all([loadCountryFeatures(), loadEarthSurface()])
       .then(([features, image]) => {
-        if (active) {
-          setSurface(image);
-          setCountries(features);
-        }
+        if (!active) return;
+        // Pass this very context to Three, so probing support doesn't allocate a second renderer.
+        canvas = document.createElement("canvas");
+        context = canvas.getContext("webgl2", { antialias: true, alpha: true });
+        if (!context) { onUnavailable(); return; }
+        canvas.addEventListener("webglcontextlost", onUnavailable);
+        setRendererConfig({ canvas, context });
+        setSurface(image);
+        setCountries(features);
       })
-      .catch(() => {
-        if (active) setLoadError(true);
-      });
+      .catch(() => { if (active) onUnavailable(); });
 
     return () => {
       active = false;
+      canvas?.removeEventListener("webglcontextlost", onUnavailable);
+      context?.getExtension("WEBGL_lose_context")?.loseContext();
     };
-  }, [loadAttempt]);
-
-  const retryCountryData = useCallback(() => {
-    setLoadAttempt((attempt) => attempt + 1);
-  }, []);
+  }, [onUnavailable]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -195,89 +180,57 @@ export function TravelGlobe({
   }, []);
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const handleBeaconClick = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      const beacon = target.closest<HTMLElement>("[data-country-beacon]");
-      if (!beacon) return;
-
-      event.preventDefault();
-      event.stopPropagation();
-      const location = travelLocationByIsoCode.get(
-        beacon.dataset.countryBeacon ?? "",
-      );
-      if (location) onSelectLocation(location);
-    };
-
-    container.addEventListener("click", handleBeaconClick, true);
-    return () => container.removeEventListener("click", handleBeaconClick, true);
-  }, [onSelectLocation]);
-
-  useEffect(() => {
     const globe = globeRef.current;
-    if (!globe || countries.length === 0) return;
-
-    const controls = globe.controls() as unknown as GlobeControls;
+    const el = containerRef.current;
+    if (!globe || !ready || !el) return;
     const sunlight = globe.lights().find(light => light.type === "DirectionalLight");
     if (sunlight) {
       sunlight.position.set(-3, 4, 3);
       sunlight.intensity = 2.1;
     }
-    controlsRef.current = controls;
-    controls.autoRotate = true;
-    controls.autoRotateSpeed = 0.36;
+    const controls = globe.controls();
+    controls.autoRotate = false;
     controls.minDistance = 140;
-    controls.maxDistance = 420;
-
-    const handleInteractionStart = () => pauseRotation(false);
-    const handleInteractionEnd = () => resumeRotationLater();
-
-    controls.addEventListener("start", handleInteractionStart);
-    controls.addEventListener("end", handleInteractionEnd);
-
-    return () => {
-      clearResumeTimer();
-      controls.removeEventListener("start", handleInteractionStart);
-      controls.removeEventListener("end", handleInteractionEnd);
-      if (controlsRef.current === controls) controlsRef.current = null;
+    controls.maxDistance = 2200;
+    const fit = () => fittedAltitude(globe, el.clientWidth, el.clientHeight);
+    let oldFit = fit();
+    globe.pointOfView({ ...entryView.current, altitude: oldFit }, 0);
+    const observer = new ResizeObserver(() => {
+      const next = fit();
+      if (!Number.isFinite(next) || Math.abs(next - oldFit) < .001) return;
+      const view = globe.pointOfView();
+      globe.pointOfView({ ...view, altitude: (view.altitude + 1) * (next + 1) / (oldFit + 1) - 1 }, 0);
+      oldFit = next;
+    });
+    observer.observe(el);
+    const visibility = () => {
+      if (document.hidden) globe.pauseAnimation();
+      else globe.resumeAnimation();
     };
-  }, [clearResumeTimer, countries.length, pauseRotation, resumeRotationLater]);
+    document.addEventListener("visibilitychange", visibility);
+    visibility();
+    // Let the first fitted satellite frame paint before starting the directory reveal.
+    const frame = requestAnimationFrame(onReady);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [onReady, ready]);
 
   useEffect(() => {
-    if (!focusRequest || !globeRef.current || countries.length === 0) return;
-    const location = travelLocationByIsoCode.get(focusRequest.isoCode);
-    if (!location) return;
-
-    pauseRotation(true);
-    globeRef.current.pointOfView(
-      {
-        lat: location.coordinates.lat,
-        lng: location.coordinates.lng,
-        altitude:
-          location.isoCode === "CHN"
-            ? 1.42
-            : location.isoCode === "USA"
-              ? 1.5
-            : location.isoCode === singaporeBeacon.isoCode
-              ? 1.62
-              : 1.78,
-      },
-      reduceMotion ? 0 : 720,
-    );
-  }, [countries.length, focusRequest, pauseRotation, reduceMotion]);
+    const globe = globeRef.current;
+    const location = focusRequest && travelLocationByIsoCode.get(focusRequest.isoCode);
+    if (!ready || !globe || !location) return;
+    globe.pointOfView({ ...location.coordinates, altitude: globe.pointOfView().altitude }, reduceMotion ? 0 : 720);
+  }, [ready, focusRequest, reduceMotion]);
 
   const polygonLabel = (object: object) => {
     const feature = asCountryFeature(object);
     const location = getLocation(feature);
     if (!location) return "";
 
-    const highlight = location.highlight
-      ? `<small>${escapeHtml(location.highlight)}</small>`
-      : "";
-    return `<div class="globe-label"><strong>${escapeHtml(location.name)}</strong><span>${travelMapContent.countryLabelSeparator} ${escapeHtml(location.year)}</span>${highlight}</div>`;
+    return `<div class="globe-label"><strong>${escapeHtml(location.name)}</strong><span>${travelMapContent.countryLabelSeparator} ${escapeHtml(location.year)}</span></div>`;
   };
 
   const handlePolygonClick = (object: object) => {
@@ -291,44 +244,23 @@ export function TravelGlobe({
     onUnavailableCountry(getFeatureName(feature));
   };
 
-  const createSingaporeBeacon = useCallback(() => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `singapore-beacon${reduceMotion ? " singapore-beacon--static" : ""}`;
-    button.setAttribute("aria-label", travelMapContent.singaporeBeaconAriaLabel);
-    button.dataset.countryBeacon = singaporeBeacon.isoCode;
-
-    const target = document.createElement("span");
-    target.className = "singapore-beacon__target";
-    target.setAttribute("aria-hidden", "true");
-
-    const pulse = document.createElement("span");
-    pulse.className = "singapore-beacon__pulse";
-    target.append(pulse);
-
-    const label = document.createElement("span");
-    label.className = "singapore-beacon__label";
-    label.textContent = travelMapContent.singaporeBeaconLabel;
-
-    button.append(target, label);
-    return button;
-  }, [reduceMotion]);
-
-  const updateBeaconVisibility = useCallback(
-    (element: HTMLElement, isVisible: boolean) => {
-      element.style.opacity = isVisible ? "1" : "0";
-      element.style.pointerEvents = isVisible ? "auto" : "none";
-      element.setAttribute("aria-hidden", isVisible ? "false" : "true");
-      element.tabIndex = isVisible ? 0 : -1;
-    },
-    [],
-  );
+  const createMarker = useCallback(() => {
+    const point = document.createElement("span");
+    point.className = "current-marker";
+    point.setAttribute("aria-hidden", "true");
+    return point;
+  }, []);
+  const updateMarkerVisibility = useCallback((element: HTMLElement, visible: boolean) => {
+    element.style.visibility = visible ? "visible" : "hidden";
+  }, []);
 
   return (
-    <div className="travel-globe" ref={containerRef}>
-      {countries.length > 0 ? (
+    <div className="travel-globe" ref={containerRef} data-tier={selectedLocation && getTravelMapTier(selectedLocation)}>
+      {rendererConfig && countries.length > 0 ? (
         <Globe
           ref={globeRef}
+          rendererConfig={rendererConfig}
+          onGlobeReady={() => setReady(true)}
           width={size.width}
           height={size.height}
           backgroundColor="rgba(0,0,0,0)"
@@ -384,13 +316,13 @@ export function TravelGlobe({
             )
           }
           onPolygonClick={handlePolygonClick}
-          polygonsTransitionDuration={280}
-          htmlElementsData={beaconData}
-          htmlLat="latitude"
-          htmlLng="longitude"
+          polygonsTransitionDuration={reduceMotion ? 0 : 280}
+          htmlElementsData={marker}
+          htmlLat="lat"
+          htmlLng="lng"
           htmlAltitude={() => 0.018}
-          htmlElement={createSingaporeBeacon}
-          htmlElementVisibilityModifier={updateBeaconVisibility}
+          htmlElement={createMarker}
+          htmlElementVisibilityModifier={updateMarkerVisibility}
           htmlTransitionDuration={0}
           showAtmosphere
           atmosphereColor={atlasGlobe.atmosphere}
@@ -398,10 +330,7 @@ export function TravelGlobe({
           animateIn={false}
         />
       ) : (
-        <GlobeLoadingState
-          error={loadError}
-          onRetry={loadError ? retryCountryData : undefined}
-        />
+        <GlobeLoadingState />
       )}
     </div>
   );

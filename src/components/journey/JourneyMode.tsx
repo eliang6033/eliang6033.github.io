@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import {
+  Component,
+  type ReactNode,
   lazy,
   Suspense,
   useCallback,
@@ -11,9 +13,8 @@ import {
 import { siteContent, uiStatusText } from "../../config/siteContent";
 import {
   getTravelMapTier,
+  travelGroups,
   travelLocations,
-  travelMapTierOrder,
-  travelMapVisuals,
   travelMapContent,
 } from "../../data/travel";
 import { useReducedMotionPreference } from "../../hooks/useReducedMotionPreference";
@@ -25,7 +26,6 @@ import type {
   TravelLocation,
 } from "../../types/travel";
 import { loadTravelGlobe } from "../../utils/preloadJourney";
-import { CountryDetailsPanel } from "./CountryDetailsPanel";
 import { GlobeLoadingState } from "./GlobeLoadingState";
 import { StarBackground } from "./StarBackground";
 import "../../styles/journey-directory.css";
@@ -44,15 +44,21 @@ type JourneyView =
   | "usa";
 const chinaIsoCode = "CHN";
 const usaIsoCode = "USA";
-const directoryLocations = travelMapTierOrder.flatMap(tier =>
-  travelLocations.filter(location => getTravelMapTier(location) === tier),
-);
+
+// Keep the directory and both regional maps usable if a renderer/chunk cannot initialize.
+class GlobeBoundary extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFail(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
 
 interface JourneyModeProps {
   onClose: () => void;
+  initialView?: { lat: number; lng: number };
 }
 
-export default function JourneyMode({ onClose }: JourneyModeProps) {
+export default function JourneyMode({ onClose, initialView }: JourneyModeProps) {
   const content = siteContent.journeyMode;
   const reduceMotion = useReducedMotionPreference();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -60,7 +66,17 @@ export default function JourneyMode({ onClose }: JourneyModeProps) {
   const directoryToggleRef = useRef<HTMLButtonElement>(null);
   const keyboardReturnCountry = useRef<IsoAlpha3Code | null>(null);
   const [directoryOpen, setDirectoryOpen] = useState(false);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const [globeReady, setGlobeReady] = useState(false);
+  const [showDirectory, setShowDirectory] = useState(false);
+  const [globeFailed, setGlobeFailed] = useState(false);
+  const handleReady = useCallback(() => setGlobeReady(true), []);
+  const handleFailure = useCallback(() => setGlobeFailed(true), []);
+  useEffect(() => {
+    if (!globeReady || reduceMotion) return;
+    const timer = window.setTimeout(() => setShowDirectory(true), 520);
+    return () => window.clearTimeout(timer);
+  }, [globeReady, reduceMotion]);
+  const directoryVisible = showDirectory || reduceMotion || globeFailed;
   const focusRequestCounterRef = useRef(0);
   const unavailableTimerRef = useRef<number>();
   const chinaTransitionTimerRef = useRef<number>();
@@ -81,11 +97,9 @@ export default function JourneyMode({ onClose }: JourneyModeProps) {
     useState<USAStateCode | null>(null);
 
   useEffect(() => {
-    previousFocusRef.current = document.activeElement as HTMLElement | null;
-    closeButtonRef.current?.focus();
+    closeButtonRef.current?.focus({ preventScroll: true });
 
     return () => {
-      previousFocusRef.current?.focus();
       window.clearTimeout(unavailableTimerRef.current);
     };
   }, [onClose]);
@@ -204,14 +218,10 @@ export default function JourneyMode({ onClose }: JourneyModeProps) {
       closeButtonRef.current?.focus({ preventScroll: true });
       return;
     }
-    if (selectedLocation) {
-      const close = document.querySelector<HTMLButtonElement>(".journey-mode .country-panel__close");
-      (close ?? directoryToggleRef.current)?.focus({ preventScroll: true });
-      return;
-    }
+
     const row = directoryRef.current?.querySelector<HTMLButtonElement>(`button[data-country="${iso}"]`);
     (row?.getClientRects().length ? row : directoryToggleRef.current)?.focus();
-    keyboardReturnCountry.current = null;
+    if (!selectedLocation) keyboardReturnCountry.current = null;
   }, [journeyView, selectedLocation]);
 
   useEffect(() => {
@@ -250,6 +260,11 @@ export default function JourneyMode({ onClose }: JourneyModeProps) {
           handleBackFromUSA();
           return;
         }
+        if (selectedLocation) {
+          keyboardReturnCountry.current = selectedLocation.isoCode;
+          handleSelectLocation(null);
+          return;
+        }
         onClose();
         return;
       }
@@ -259,7 +274,7 @@ export default function JourneyMode({ onClose }: JourneyModeProps) {
         document.querySelectorAll<HTMLElement>(
           ".journey-mode button:not([disabled]):not([tabindex='-1']), .journey-mode a[href], .journey-mode [role='button'][tabindex='0']",
         ),
-      ).filter(element => element.getClientRects().length > 0 && !element.closest("[inert]"));
+      ).filter(element => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden" && !element.closest("[inert]"));
       if (focusable.length === 0) return;
 
       const first = focusable[0];
@@ -277,6 +292,8 @@ export default function JourneyMode({ onClose }: JourneyModeProps) {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [
     directoryOpen,
+    selectedLocation,
+    handleSelectLocation,
     handleBackFromChina,
     handleBackFromUSA,
     journeyView,
@@ -305,6 +322,8 @@ export default function JourneyMode({ onClose }: JourneyModeProps) {
   return (
     <motion.div
       className="journey-mode"
+      data-leading={!directoryVisible || undefined}
+      data-unavailable={globeFailed || undefined}
       role="dialog"
       aria-modal="true"
       aria-label={content.ariaLabel}
@@ -333,7 +352,6 @@ export default function JourneyMode({ onClose }: JourneyModeProps) {
             ref={directoryRef}
             className="journey-directory"
             data-open={directoryOpen}
-            data-detail={Boolean(selectedLocation)}
             aria-label={travelMapContent.countryListLabel}
           >
             <button
@@ -343,63 +361,45 @@ export default function JourneyMode({ onClose }: JourneyModeProps) {
               aria-label={travelMapContent.countryListLabel}
               aria-expanded={directoryOpen}
               aria-controls="journey-country-list"
-              onClick={() => {
-                if (selectedLocation) {
-                  keyboardReturnCountry.current = selectedLocation.isoCode;
-                  handleSelectLocation(null);
-                }
-                setDirectoryOpen(!directoryOpen);
-              }}
+              onClick={() => setDirectoryOpen(!directoryOpen)}
             >
-              {travelMapContent.countryListToggleLabel}
+              {travelMapContent.countryListToggleLabel} ({travelLocations.length})
               <ChevronDown size={16} aria-hidden="true" />
             </button>
             <div className="journey-directory__index" id="journey-country-list">
               <p className="journey-directory__heading">
                 {travelMapContent.countryListLabel}
-                <span>{directoryLocations.length}</span>
+                <span>{travelLocations.length}</span>
               </p>
-              <ul>
-                {directoryLocations.map(location => {
-                  const tier = getTravelMapTier(location);
-                  return (
-                    <li key={location.isoCode} data-tier={tier}>
-                      <button
-                        type="button"
-                        data-country={location.isoCode}
-                        style={{ color: travelMapVisuals[tier].border }}
-                        onClick={event => {
-                          keyboardReturnCountry.current = event.detail === 0 ? location.isoCode : null;
-                          handleSelectLocation(location);
-                        }}
-                      >
-                        <i aria-hidden="true" />
-                        {location.name}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <div className="journey-directory__scroll">
+                {travelGroups.map(({ tier, label, locations }) => (
+                  <section key={tier} data-tier={tier} aria-labelledby={`heading-${tier}`}>
+                    <h3 id={`heading-${tier}`}>{label}<span>{locations.length}</span></h3>
+                    <ul>
+                      {locations.map(location => (
+                        <li key={location.isoCode}>
+                          <button
+                            type="button"
+                            data-country={location.isoCode}
+                            aria-pressed={selectedLocation?.isoCode === location.isoCode}
+                            onClick={event => {
+                              keyboardReturnCountry.current = event.detail === 0 ? location.isoCode : null;
+                              handleSelectLocation(selectedLocation === location ? null : location);
+                            }}
+                          >
+                            {location.name}<span className="atlas-year">{location.year}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
             </div>
           </nav>
 
-          <div className="journey-map-key">
-            <div
-              className="journey-map-key__tiers"
-              role="list"
-              aria-label={travelMapContent.importanceLegendAriaLabel}
-            >
-              {travelMapTierOrder.map(tier => {
-                const visual = travelMapVisuals[tier];
-                return (
-                  <span key={tier} role="listitem">
-                    <i aria-hidden="true" style={{ backgroundColor: visual.border }} />
-                    {visual.label}
-                  </span>
-                );
-              })}
-            </div>
-            <p>{content.instructions}</p>
+          <div className="journey-map-key" hidden={Boolean(selectedLocation) || globeFailed}>
+            <p>{travelMapContent.rotate}<span className="zoom-text"> · {travelMapContent.zoom}</span></p>
           </div>
         </>
       ) : null}
@@ -448,48 +448,52 @@ export default function JourneyMode({ onClose }: JourneyModeProps) {
         ) : (
           <motion.div
             key="journey-globe"
-            className={`journey-globe-stage ${
-              selectedLocation && selectedLocation.isoCode !== chinaIsoCode
-                ? "journey-globe-stage--with-panel"
-                : ""
-            }`}
-            initial={reduceMotion ? false : { opacity: 0, scale: 0.84 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96 }}
+            className="journey-globe-stage"
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduceMotion ? undefined : { opacity: 0 }}
             transition={{
-              duration: reduceMotion ? 0 : 0.9,
-              delay: reduceMotion ? 0 : 0.12,
+              duration: reduceMotion ? 0 : 0.52,
               ease: [0.22, 1, 0.36, 1],
             }}
           >
-            <Suspense fallback={<GlobeLoadingState />}>
-              <TravelGlobe
-                selectedLocation={selectedLocation}
-                focusRequest={focusRequest}
-                onSelectLocation={handleSelectLocation}
-                onUnavailableCountry={showUnavailableCountry}
-              />
-            </Suspense>
+            {globeFailed ? (
+              <p className="journey-globe-unavailable" role="status">{travelMapContent.unavailable}</p>
+            ) : (
+              <GlobeBoundary onFail={handleFailure}>
+                <Suspense fallback={<GlobeLoadingState />}>
+                  <TravelGlobe
+                    initialView={initialView}
+                    selectedLocation={selectedLocation}
+                    focusRequest={focusRequest}
+                    onSelectLocation={handleSelectLocation}
+                    onUnavailableCountry={showUnavailableCountry}
+                    onReady={handleReady}
+                    onUnavailable={handleFailure}
+                  />
+                </Suspense>
+              </GlobeBoundary>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
 
-      <AnimatePresence mode="wait">
-        {journeyView === "globe" &&
-        selectedLocation &&
-        selectedLocation.isoCode !== chinaIsoCode ? (
-          <CountryDetailsPanel
-            key={selectedLocation.isoCode}
-            location={selectedLocation}
-            onClose={() => {
-              if (document.activeElement?.closest(".country-panel")) {
-                keyboardReturnCountry.current = selectedLocation.isoCode;
-              }
+      {journeyView === "globe" && selectedLocation ? (
+        <div className="selection-note" role="status" data-tier={getTravelMapTier(selectedLocation)}>
+          <div>
+            <strong>{selectedLocation.name}</strong>
+            <span>{selectedLocation.year}</span>
+            <button type="button" aria-label={content.closeDetails} onClick={() => {
+              keyboardReturnCountry.current = selectedLocation.isoCode;
               handleSelectLocation(null);
-            }}
-          />
-        ) : null}
-      </AnimatePresence>
+            }}>×</button>
+          </div>
+          {selectedLocation.cities?.length ? (
+            <p>{selectedLocation.cities.filter(place => typeof place === "string" || place.layout !== "wide")
+              .map(place => typeof place === "string" ? place : place.name).join(" · ")}</p>
+          ) : null}
+        </div>
+      ) : null}
 
       <AnimatePresence>
         {unavailableCountry ? (

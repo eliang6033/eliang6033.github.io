@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { ArrowLeft } from "lucide-react";
 import { siteContent, uiStatusText } from "../../config/siteContent";
 import { GlobeLoadingState } from "./GlobeLoadingState";
@@ -15,6 +16,15 @@ export function JourneyLoadingShell({
   onRetry,
 }: JourneyLoadingShellProps) {
   const content = siteContent.journeyMode;
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    back.current?.focus({ preventScroll: true });
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); onClose(); }
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [onClose]);
 
   return (
     <div
@@ -26,6 +36,7 @@ export function JourneyLoadingShell({
       <StarBackground />
       <div className="journey-mode__topbar">
         <button
+          ref={back}
           className="journey-back"
           type="button"
           onClick={onClose}
