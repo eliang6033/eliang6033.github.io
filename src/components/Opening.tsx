@@ -53,10 +53,6 @@ export default function Opening({ onClose }: { onClose: () => void }) {
           <i aria-hidden="true" />
         </span>
       </button>
-      <div className="opening-controls">
-        <button type="button" className="opening-pause" aria-label={copy.pause}>Ⅱ</button>
-        <input className="opening-seek" aria-label={copy.progress} type="range" min="0" max="1000" step="1" defaultValue="0" />
-      </div>
     </section>
   );
 }

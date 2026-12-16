@@ -1,6 +1,5 @@
 import widePoster from "../../assets/folio/valley-fallback-wide.webp";
 import tallPoster from "../../assets/folio/valley-fallback-tall.webp";
-import { introContent } from "../../config/introContent";
 import { loadEarthSurface } from "../../data/earthSurface";
 import type { buildObserver, LensTarget } from "./observer";
 import { createPortraitReveal } from "./portraitReveal";
@@ -42,10 +41,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   const room = stage.querySelector<HTMLImageElement>(".opening-backdrop")!;
   const model = stage.querySelector<HTMLCanvasElement>(".opening-model")!;
   const glass = stage.querySelector<HTMLCanvasElement>(".opening-glass")!;
-  const bar = stage.querySelector<HTMLElement>(".opening-controls")!;
-  const pause = stage.querySelector<HTMLButtonElement>(".opening-pause")!;
   const skip = stage.querySelector<HTMLButtonElement>(".opening-skip")!;
-  const seek = stage.querySelector<HTMLInputElement>(".opening-seek")!;
   const ctx = glass.getContext("2d");
   if (!ctx) { onClose(); return; }
   const locks = new AbortController();
@@ -54,10 +50,10 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   let surface: HTMLImageElement | undefined;
   let target: LensTarget = { x: 0, y: 0, radius: 1 };
   let portraitBox: DOMRect | undefined;
-  let live = true, playing = true, completing = false, started = false;
+  let live = true, completing = false, started = false;
   let reflectionStart = 0;
-  let width = 1, height = 1, position = 0, desired = 0, previous = 0;
-  let frame = 0, resume = 0, touchY: number | null = null;
+  let width = 1, height = 1, position = 0, previous = 0;
+  let frame = 0;
   let eye: Lens | null = null, lastRigT = -1;
   let glassPainted = false;
   const priorFocus = document.activeElement;
@@ -72,13 +68,12 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   function finish() {
     if (!live || completing) return;
     completing = true;
-    window.clearTimeout(resume);
     onClose();
   }
   function measure() {
     width = Math.max(1, stage.clientWidth); height = Math.max(1, stage.clientHeight);
     // Only the child image moves. The figure gives a stable landing position,
-    // even when the layout switches columns in the middle of a scrub.
+    // even when the layout switches columns during the opening.
     portraitBox = portrait?.getBoundingClientRect();
     target = portraitBox?.width ? {
       x: portraitBox.left + portraitBox.width * .5,
@@ -153,11 +148,11 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     region.style.opacity = String(ease(valleyMs, 930, 1630));
     month.style.opacity = String(ease(valleyMs, 1060, 1740));
 
-    // Tie Skip to the landscape, not to pointer activity or a timeout.
-    skip.hidden = valleyMs <= 1900 || ms >= pullbackMs;
-    if (!skip.hidden) {
-      skip.style.opacity = String(ease(valleyMs, 1900, 2320) * (1 - ease(ms, pullbackMs - 450, pullbackMs)));
-    }
+    // Fade in with the first light on the trail, before the location caption.
+    const skipOpacity = ease(valleyMs, 300, 720) * (1 - ease(ms, pullbackMs - 450, pullbackMs));
+    if (!skipOpacity && document.activeElement === skip) stage.focus({ preventScroll: true });
+    skip.hidden = skipOpacity === 0;
+    if (!skip.hidden) skip.style.opacity = String(skipOpacity);
 
     const t = shotTime(progress);
     const zoom = smooth(.196,.552,t);
@@ -179,60 +174,23 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     const reflection = !rig && t < .828 && focus > 0 ? surface : null;
     glassPainted = !!reflection;
     if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude);
-    seek.value = String(Math.round(progress * 1000)); seek.style.setProperty("--fill", progress * 100 + "%");
   }
   function tick(now: number) {
     frame = 0;
     if (!live || completing || document.hidden) return;
     const dt = previous ? clamp(now - previous,0,100) : 0;
     previous = now;
-    if (playing) position = desired = clamp(position + dt / durationMs);
-    else {
-      position += (desired-position) * (1-Math.exp(-dt/65));
-      if (Math.abs(desired-position) < .00045) position = desired;
-    }
+    position += dt / durationMs;
     if (position >= 1) { finish(); return; }
     try { draw(position); } catch { finish(); return; }
-    if (playing || position !== desired) schedule();
+    schedule();
   }
   function schedule() { if (!frame && live && !completing) frame = requestAnimationFrame(tick); }
-  function play(next: boolean) {
-    clearTimeout(resume); playing = next; previous = 0;
-    stage.toggleAttribute("data-paused", !next);
-    pause.textContent = next ? "Ⅱ" : "▷";
-    pause.setAttribute("aria-label", next ? introContent.pause : introContent.resume);
-  }
-  function toggle() { desired = position; play(!playing); schedule(); }
-  function drive(delta: number) {
-    if (playing) { play(false); desired = position; }
-    clearTimeout(resume);
-    resume = window.setTimeout(() => { play(true); schedule(); }, 700);
-    desired = clamp(desired + delta / clamp(height * .88, 480, 800)); schedule();
-  }
   skip.addEventListener("click", finish, { signal });
-  pause.addEventListener("click", toggle, { signal });
-  seek.addEventListener("pointerdown", () => { play(false); desired = position; }, { signal });
-  seek.addEventListener("input", () => { play(false); desired = position = Number(seek.value)/1000; draw(position); }, { signal });
-  seek.addEventListener("change", () => { if (position === 1) finish(); }, { signal });
-  stage.addEventListener("wheel", e => {
-    if (e.ctrlKey || !e.deltaY) return;
-    e.preventDefault(); drive(e.deltaY * (e.deltaMode === 1 ? 22 : e.deltaMode === 2 ? height : 1));
-  }, { signal, passive: false });
-  stage.addEventListener("touchstart", e => {
-    touchY = e.touches.length === 1 && !bar.contains(e.target as Node) && !skip.contains(e.target as Node) ? e.touches[0].clientY : null;
-  }, { signal, passive: true });
-  stage.addEventListener("touchmove", e => {
-    if (touchY === null || e.touches.length !== 1) return;
-    const y = e.touches[0].clientY; drive((touchY-y)*1.85); touchY = y;
-  }, { signal, passive: true });
-  for (const event of ["touchend","touchcancel"]) stage.addEventListener(event, () => { touchY = null; }, { signal });
   document.addEventListener("keydown", e => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key === "Escape") { e.preventDefault(); finish(); return; }
-    if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); toggle(); return; }
-    if (e.target === seek) return;
-    if (["ArrowDown","ArrowRight","ArrowUp","ArrowLeft","PageDown","PageUp"].includes(e.key)) {
-      e.preventDefault(); drive((e.key.endsWith("Up") || e.key === "ArrowLeft" ? -1 : 1) * (e.key.startsWith("Page") ? 355 : 60));
+    if (e.key === "Escape" && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      finish();
     }
   }, { signal });
   photo?.addEventListener("load", () => {
@@ -276,7 +234,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     }
   }).catch(() => { if (live) showStill(); }).finally(begin);
   return () => {
-    live = false; locks.abort(); clearTimeout(startup); clearTimeout(resume); cancelAnimationFrame(frame);
+    live = false; locks.abort(); clearTimeout(startup); cancelAnimationFrame(frame);
     rig?.dispose(); rig = null;
     lettering?.dispose();
     document.documentElement.classList.remove("intro-playing");

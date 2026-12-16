@@ -9,8 +9,5 @@ export const introContent = {
     date: "2025-07",
     month: "July 2025",
   },
-  pause: "Pause introduction",
-  resume: "Resume introduction",
-  progress: "Introduction progress",
   skip: "Skip",
 } as const;
