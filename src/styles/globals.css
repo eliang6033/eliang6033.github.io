@@ -130,6 +130,23 @@ ul {
   pointer-events: none;
 }
 
+/* Keep the charcoal wash behind the globe only. The regional maps retain
+   the forest backdrop underneath, including during their camera handoff. */
+.star-field::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: radial-gradient(ellipse at 43% 48%, var(--atlas-globe-center), var(--atlas-globe-rim) 70%);
+}
+
+.journey-mode:has(.atlas-scene[data-phase="map"]) .star-field::before {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .star-field::before { transition: opacity .32s ease }
+}
+
 .star-field::after {
   position: absolute;
   inset: 0;
@@ -137,8 +154,12 @@ ul {
   background: radial-gradient(
     circle at center,
     transparent 20%,
-    color-mix(in srgb, var(--atlas-deep) 54%, transparent) 78%
+    color-mix(in srgb, var(--atlas-globe-rim) 54%, transparent) 78%
   );
+}
+
+.journey-mode:has(.atlas-scene[data-phase="map"]) .star-field::after {
+  --atlas-globe-rim: var(--atlas-deep);
 }
 
 .star-field span {

@@ -9,10 +9,10 @@ export interface TravelView {
 
 export const defaultTravelView: TravelView = { lat: 25, lng: 54 };
 const rad = Math.PI / 180;
-const greens = ["#627e73", "#708d7e", "#88a79b", "#9cbcaf", "#b6cfc2", "#dce5d6"];
-const golds  = ["#887650", "#ad9563", "#c6ab73", "#ddb972", "#f9cf8b", "#ffe6ab"];
-const blues  = ["#4f7991", "#5c8dad", "#79abc9", "#8fbfdb", "#a7d1ee", "#c1e4ff"];
-export const palettes = [greens, golds, blues] as const;
+const greens = ["#455d53", "#4d655c", "#5a7267", "#637f72", "#779487", "#85a194"];
+const golds  = ["#90754e", "#ac9061", "#be9d69", "#d3b47c", "#e5c995", "#f5d6a2"];
+const ivory  = ["#adac99", "#c8c5ad", "#d9d6be", "#ece7d7", "#f2efe4", "#fffded"];
+export const palettes = [greens, golds, ivory] as const;
 export const seaColors = ["#385849", "#1c3831", "#10271f", "#2e5147"] as const;
 export const globeRadiusRatio = .43;
 

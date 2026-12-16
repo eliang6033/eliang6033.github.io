@@ -72,13 +72,13 @@
 .journey-mode .travel-globe::before {
   content:""; position:absolute; inset:0; pointer-events:none;
   transform: scale(var(--globe-scale, 1));
-  background: radial-gradient(circle closest-side, transparent 84%, #abc9ad31 86%, #45644e0c 91%, transparent 100%);
+  background: radial-gradient(circle closest-side, transparent 84%, #abc9ad23 86%, #45644e11 92%, transparent 100%);
 }
 /* A finger has no persistent hover point while the globe turns to a selection. */
 @media (hover: none) {
   .journey-mode .scene-tooltip { display: none }
 }
-.journey-mode [data-tier="chapter"] { --tier: var(--atlas-chapter); --tier-edge: var(--atlas-chapter-edge) }
+.journey-mode [data-tier="chapter"] { --tier: var(--atlas-chapter); --tier-edge: var(--atlas-globe-gold) }
 .journey-mode [data-tier="visited"] { --tier: var(--atlas-travel); --tier-edge: var(--atlas-travel-edge) }
 .current-marker {
   display: block; height: 9px; width: 9px; border-radius: 50%; background: var(--tier-edge);
