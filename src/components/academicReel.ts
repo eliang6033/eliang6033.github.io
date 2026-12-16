@@ -163,14 +163,15 @@ export function academicReel(root: HTMLElement) {
   function rule(p: number) {
     return mix(last, middle, smooth(.02, .425, p)) + (next - middle) * smooth(.56, 1, p);
   }
+  const ruleShift = (p: number) => rule(p) - next;
   function bridge(p: number) {
     root.toggleAttribute("data-bridge", p > 0 && p < 1);
     if (p <= 0 || p >= 1) return;
-    const arrive = smooth(.213, .435, p);
-    const leave = smooth(.56, .742, p);
+    const arrive = smooth(.247, .405, p);
+    const leave = smooth(.56, .707, p);
     // The quiet beat at the center is a short, inked rule. Its ends
     // unfold to the width of the real section, independently of row count.
-    const tuck = smooth(.085, .413, p) * (1 - smooth(.559, .913, p));
+    const tuck = smooth(.037, .413, p) * (1 - smooth(.559, .913, p));
     const full = Math.min(1176, width * .9);
     const short = Math.min(112, Math.max(52, width * .091));
     experience.style.setProperty("--line-y", rule(p) + "px");
@@ -182,7 +183,7 @@ export function academicReel(root: HTMLElement) {
     experience.style.setProperty("--drift", `${(1 - arrive) * .055 * h - leave * .075 * h}px`);
   }
 
-  function position(name: string, plane: HTMLElement, enter: number, exit: number, offset: number) {
+  function position(name: string, plane: HTMLElement, enter: number, exit: number, offset: number, viewport: number) {
     let opacity: number, y: number;
     let scale = 1;
     if (name === "home" && exit > 0) {
@@ -203,7 +204,12 @@ export function academicReel(root: HTMLElement) {
       opacity = smooth(.675, .929, enter);
       plane.style.setProperty("--heading", String(smooth(.718, .843, enter)));
       plane.style.setProperty("--unfold", String(1 - smooth(.69, .97, enter)));
-      y = rule(enter) - next - h * (1 - enter);
+      y = ruleShift(enter) - h * (1 - enter);
+    } else if (name === "experience" && root.dataset.handoff === "explore") {
+      // Keep the heading still while its initial separates from the line.
+      opacity = 1 - smooth(.042, .239, exit);
+      plane.style.setProperty("--release", String(1 - smooth(.023, .132, exit)));
+      y = exit * viewport;
     } else return false;
 
     plane.style.transform = opacity ? `translate3d(0,${y + offset}px,0) scale(${scale})` : "";
@@ -214,5 +220,5 @@ export function academicReel(root: HTMLElement) {
     return true;
   }
 
-  return { measure, match, bridge, reset, position, get height() { return h; } };
+  return { measure, match, bridge, ruleShift, reset, position, get height() { return h; } };
 }

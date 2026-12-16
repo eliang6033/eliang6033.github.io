@@ -43,6 +43,7 @@
 }
 .chapter-line > * { display: inline-block; }
 .chapter-line i { color: var(--accent); letter-spacing: -.055em; }
+.initial-reel { display: none; }
 /* Carry the title's two inks from the portrait through the moving words. */
 :is(.statement, .signature-echo) [data-match="world"] { color: var(--accent); }
 :is(.statement, .signature-echo) [data-match="machines"] { color: var(--ink); }
@@ -158,6 +159,33 @@
   [data-bridge] .writing .current { opacity: var(--tail); }
   [data-bridge] .experience .sectionhead { opacity: var(--heading); }
   [data-bridge] .experience .roles { translate: 0 calc(32px * var(--unfold)); }
+  /* A single moving letter stays sharp above the dissolving lines. The
+     native, selectable glyph takes over at both ends of each shot. */
+  .initial-reel {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    user-select: none;
+    visibility: hidden;
+    clip-path: inset(var(--header) 0 0);
+  }
+  .initial-reel > span {
+    position: absolute;
+    top: 0; left: 0;
+    transform-origin: 0 0;
+  }
+  [data-handoff] .initial-reel { visibility: visible; }
+  [data-handoff] [data-initial="internships"],
+  [data-handoff="build"] :is([data-initial="progress"],[data-initial="learn"]),
+  [data-handoff="explore"] [data-initial="explore"] { opacity: 0; }
+  [data-handoff="explore"] .experience .sectionhead { opacity: var(--release); }
+  [data-handoff="build"] .chapter--experience .chapter-line,
+  [data-handoff="explore"] .chapter--travel .chapter-line {
+    transform: translate3d(var(--follow-x),var(--follow-y),0);
+    filter: none;
+  }
   .chapter--experience::after {
     content: "";
     position: absolute;

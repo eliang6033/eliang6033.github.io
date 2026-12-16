@@ -1,6 +1,7 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { siteContent } from "../config/siteContent";
 import { academicReel } from "./academicReel";
+import { initialReel } from "./initialReel";
 import { coastReel } from "./coastReel";
 import { globeEnding } from "./globeEnding";
 import { mobilePlayback } from "./mobilePlayback";
@@ -24,6 +25,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       name: step.dataset.scene!, last: NaN, extra: 0,
     }));
     const academic = academicReel(root);
+    const initial = initialReel(root, smooth);
     const coast = coastReel(frames[3].title!, frames[3].plane, smooth);
     const ending = globeEnding(frames[3].plane, frames[4].plane, smooth);
     const heightFor = (name: string, h: number) =>
@@ -43,8 +45,10 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         for (const frame of frames) {
           frame.extra = parseFloat(getComputedStyle(frame.step).marginTop) || 0;
         }
+        initial.reset();
         academic.measure(top);
         coast.measure();
+        initial.measure(top, academic.height);
         measure = false;
       }
       const progress = frames.map(({ step, name, extra }) => {
@@ -52,6 +56,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         return Math.max(0, Math.min(1, 1 - (step.getBoundingClientRect().top - top) / (height + extra)));
       });
       const folding = ending.draw(progress[4], top, h + frames[4].extra);
+      initial.draw(progress[2], progress[3], h, academic.ruleShift);
       frames.forEach(({ name, title, plane, last, extra }, i) => {
         const enter = progress[i], exit = progress[i + 1] ?? 0;
         const pos = enter + exit;
@@ -63,7 +68,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         // Cancel only the extra distance the document has moved. Both sides
         // of a cut now share one reversible playhead, including on a fling.
         const offset = (enter - 1) * extra + exit * (frames[i + 1]?.extra ?? 0);
-        if (academic.position(name, plane, enter, exit, offset)) return;
+        if (academic.position(name, plane, enter, exit, offset, h)) return;
         const travel = name === "travel";
         const closing = name === "contact";
         const arrive = travel ? smooth(.435, .49, enter)
@@ -105,6 +110,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
     const reset = () => {
       academic.reset();
+      initial.reset();
       coast.reset();
       ending.reset();
       measure = true;
@@ -184,6 +190,14 @@ export function matchWords(text: string) {
   return parts.map((part, i) => <span key={i} data-match={i % 2 ? part : undefined}>{part}</span>);
 }
 
+// Leave the letter inline so wrapping, selection and screen readers still
+// get the original words. Only its ink is borrowed during the three cuts.
+export function initialI(text: string, anchor: "progress" | "learn" | "internships" | "explore") {
+  const index = text.search(/\bI/);
+  if (index < 0) return text;
+  return <>{text.slice(0, index)}<span data-initial={anchor}>{text[index]}</span>{text.slice(index + 1)}</>;
+}
+
 export function Chapter({ name }: { name: keyof typeof siteContent.chapters }) {
   const { lead, emphasis } = siteContent.chapters[name];
   const text = name === "publications" ? matchWords : (value: string) => value;
@@ -201,13 +215,13 @@ export function Chapter({ name }: { name: keyof typeof siteContent.chapters }) {
         <rect width="100%" height="100%" fill="var(--mist)" opacity="var(--paper-veil)" mask="url(#coast-type)" />
       </svg>
       <p className="chapter-line"><span><span className="coast-prefix">{lead.slice(0, split)}</span><span
-        className="coast-word">{world}<span /></span></span>{" "}<i>{emphasis}</i></p>
+        className="coast-word">{world}<span /></span></span>{" "}<i>{initialI(emphasis, "explore")}</i></p>
     </div>;
   }
   return <div className={`chapter chapter--${name}`}>
     {name === "publications" &&
       <p className="signature-echo" aria-hidden="true">{matchWords(siteContent.hero.statement)}</p>}
-    <p className="chapter-line"><span>{text(lead)}</span>{" "}<i>{ending
+    <p className="chapter-line"><span>{name === "experience" ? initialI(lead, "learn") : text(lead)}</span>{" "}<i>{ending
       ? <><span>{emphasis.slice(0, -1)}</span><span className="chapter-stop">{emphasis.slice(-1)}<span /></span></>
       : text(emphasis)}</i></p>
   </div>;

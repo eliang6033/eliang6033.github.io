@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { siteContent, socialLinks } from "../config/siteContent";
 import { internshipEntries, researchEntries } from "../data/projects";
 import type { EntryLink } from "../types/content";
-import { Chapter } from "./Chapter";
+import { Chapter, initialI } from "./Chapter";
 import "../styles/paper-word.css";
 
 // Keep the paper's original capitalization and spacing. A different lead
@@ -45,14 +45,15 @@ export function Projects() {
           </div>
           <EntryLinks links={entry.links} />
         </article>)}
-        <div className="current"><span>{copy.ongoing.status}</span><span>{copy.ongoing.title}</span></div>
+        <div className="current"><span>{initialI(copy.ongoing.status, "progress")}</span><span>{copy.ongoing.title}</span></div>
       </section>
     </div>
+    <div className="initial-reel" aria-hidden="true" />
     <Chapter name="experience" />
     <div id="experience" className="reel-step portfolio-root" data-scene="experience">
       <section className="reel-plane wrap experience" aria-labelledby="roles-title">
         <div className="sectionhead">
-          <h2 id="roles-title">{copy.experienceHeading[0]} <i>{copy.experienceHeading[1]}</i> {copy.experienceHeading[2]}</h2>
+          <h2 id="roles-title">{copy.experienceHeading[0]} <i>{copy.experienceHeading[1]}</i> {initialI(copy.experienceHeading[2], "internships")}</h2>
           {resume && <a className="line-link" href={resume.href} target="_blank" rel="noreferrer">{copy.cv} ↗</a>}
         </div>
         <ul className="roles">{internshipEntries.map(job =>
