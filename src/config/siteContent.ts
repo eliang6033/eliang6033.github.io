@@ -2,10 +2,10 @@ import type { SocialLink } from "../types/content";
 
 export const siteContent = {
   seo: {
-    title: "Qifeng (Eli) Liang — Robot Learning",
+    title: "Eli Liang - Homepage",
     description:
       "Qifeng (Eli) Liang studies Mathematics–Computer Science and Cognitive Science at UC San Diego. His research focuses on robot learning and world models.",
-    socialTitle: "Qifeng (Eli) Liang — Robot Learning",
+    socialTitle: "Eli Liang - Homepage",
     socialDescription:
       "A researcher exploring intelligent systems and the real world—one project and one journey at a time.",
     socialImage: "/og-v2.png",

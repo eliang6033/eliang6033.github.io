@@ -5,6 +5,7 @@ import { loadJourneyMode } from "../../utils/preloadJourney";
 import { defaultTravelView, mountTravelDots, type TravelView } from "../travelDots";
 import { JourneyLoadBoundary } from "./JourneyLoadBoundary";
 import { JourneyLoadingShell } from "./JourneyLoadingShell";
+import { HainanPassage, landingView } from "./HainanPassage";
 import { StarBackground } from "./StarBackground";
 import "../../styles/journey-directory.css";
 
@@ -82,22 +83,36 @@ function Passage({ departure, onPhase }: {
   );
 }
 
+let visitedAtlas = false;
+
 export function JourneySession({ departure, onClose }: { departure?: Departure; onClose: () => void }) {
   const [Journey, setJourney] = useState(() => lazy(loadJourneyMode));
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<Phase>("flying");
   const reduced = useReducedMotionPreference();
+  const [firstVisit] = useState(() => !visitedAtlas && !reduced);
+  const cinematic = firstVisit && !reduced && phase !== "finished";
+  const finish = useCallback(() => {
+    visitedAtlas = true;
+    setPhase("finished");
+  }, []);
   const onReady = useCallback(() => setReady(true), []);
   const leading = !ready || phase === "flying" || phase === "approaching";
 
   return (
     <div className="journey-mode" role="dialog" aria-modal="true" aria-label={siteContent.journeyMode.ariaLabel}
-      data-leading={!reduced && leading ? (ready ? phase : "flying") : undefined}>
+      data-ready={ready}
+      data-leading={!reduced && leading && phase !== "finished" ? (ready ? phase : "flying") : undefined}
+      onPointerDownCapture={event => {
+        if (cinematic && (event.target as Element).closest(".travel-globe")) finish();
+      }}
+      onWheelCapture={cinematic ? finish : undefined}>
       <StarBackground />
       <JourneyLoadBoundary onClose={onClose} onRetry={() => setJourney(lazy(loadJourneyMode))}>
-        {!reduced && phase !== "finished" && <Passage departure={departure} onPhase={setPhase} />}
+        {cinematic && <HainanPassage departure={departure} ready={ready} finish={finish} />}
+        {!firstVisit && !reduced && phase !== "finished" && <Passage departure={departure} onPhase={setPhase} />}
         <Suspense fallback={<JourneyLoadingShell onClose={onClose} />}>
-          <Journey onClose={onClose} initialView={departure?.pose} onReady={onReady} />
+          <Journey onClose={onClose} initialView={firstVisit ? landingView : departure?.pose} onReady={onReady} />
         </Suspense>
       </JourneyLoadBoundary>
     </div>

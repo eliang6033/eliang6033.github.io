@@ -11,6 +11,7 @@ import type { PerspectiveCamera } from "three";
 import { atlasGlobe } from "../../config/atlasTheme";
 import { defaultTravelView, globeRadiusRatio, loadTravelPoints } from "../travelDots";
 import { createLand, createSea } from "./dotAtlas";
+import { loadAtlas, orbitalMaterial, type Atlas } from "./earthAtlas";
 import {
   loadCountryFeatures,
   type CountryFeature,
@@ -119,7 +120,8 @@ export function TravelGlobe({
   const [samples, setSamples] = useState<Awaited<ReturnType<typeof loadTravelPoints>>>();
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 640, height: 640 });
-  const globeMaterial = useMemo(createSea, []);
+  const [atlas, setAtlas] = useState<Atlas>();
+  const globeMaterial = useMemo(() => atlas ? orbitalMaterial(atlas) : createSea(), [atlas]);
   const marker = useMemo(() => selectedLocation && phase === "globe" ? [selectedLocation.coordinates] : [], [selectedLocation, phase]);
 
   useEffect(
@@ -134,6 +136,9 @@ export function TravelGlobe({
 
     let context: WebGL2RenderingContext | null = null;
     let canvas: HTMLCanvasElement | undefined;
+    // Interaction never waits for photography. Keep the original dot layer
+    // as an immediately usable globe on slow or offline image requests.
+    void loadAtlas().then(photos => { if (active) setAtlas(photos); }).catch(() => {});
     Promise.all([loadCountryFeatures(), loadTravelPoints()])
       .then(([features, points]) => {
         if (!active) return;
@@ -178,11 +183,8 @@ export function TravelGlobe({
   useEffect(() => {
     const globe = globeRef.current;
     const el = containerRef.current;
-    if (!globe || !ready || !el || !samples) return;
+    if (!globe || !ready || !el) return;
     const radius = globe.getGlobeRadius();
-    const land = createLand(samples, radius);
-    const scene = globe.scene();
-    scene.add(land);
     // A long lens matches the preview's orthographic projection to within a
     // fraction of a pixel, while retaining globe.gl's native picking and orbit.
     const camera = globe.camera() as PerspectiveCamera;
@@ -204,6 +206,7 @@ export function TravelGlobe({
     // Scale by on-screen magnification instead for the long lens.
     const tuneGestures = () => {
       const scale = camera.position.length() / (radius * (1 + oldFit));
+      el.style.setProperty("--globe-scale", String(1 / scale));
       controls.rotateSpeed = Math.min(1.25, scale * .75);
       controls.zoomSpeed = .8;
     };
@@ -220,12 +223,23 @@ export function TravelGlobe({
     observer.observe(el);
     return () => {
       controls.removeEventListener("change", tuneGestures);
+      el.style.removeProperty("--globe-scale");
+      observer.disconnect();
+    };
+  }, [globeRef, ready]);
+
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!globe || !ready || !samples || atlas) return;
+    const scene = globe.scene();
+    const land = createLand(samples, globe.getGlobeRadius());
+    scene.add(land);
+    return () => {
       scene.remove(land);
       land.geometry.dispose();
       land.material.dispose();
-      observer.disconnect();
     };
-  }, [globeRef, ready, samples]);
+  }, [globeRef, ready, samples, atlas]);
 
   // Stagger tessellation behind the moving canvas. Keep the same feature
   // references so Three can reuse each mesh as later batches arrive.
@@ -341,7 +355,7 @@ export function TravelGlobe({
               ? brightenHexColor(baseColor, selected ? 0.17 : 0.09)
               : baseColor;
             if (!visual) return hovered ? atlasGlobe.hoverWash : atlasGlobe.landWash;
-            return color + (selected ? "68" : hovered ? "45" : atlasGlobe.visitAlpha);
+            return color + (selected ? "c8" : hovered ? "b5" : atlas ? "89" : atlasGlobe.visitAlpha);
           }}
           polygonSideColor={() => ""}
           polygonStrokeColor={(object) => {
@@ -355,7 +369,7 @@ export function TravelGlobe({
             if (hoveredCode === getFeatureCode(feature)) {
               return brightenHexColor(borderColor, 0.07);
             }
-            return borderColor + "70";
+            return borderColor + (atlas ? "dd" : "70");
           }}
           polygonAltitude={(object) => {
             const feature = asCountryFeature(object);

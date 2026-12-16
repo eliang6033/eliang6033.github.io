@@ -5,6 +5,13 @@ let journeyModePromise: ReturnType<typeof importJourneyMode> | null = null;
 let travelGlobePromise: ReturnType<typeof importTravelGlobe> | null = null;
 let preloadStarted = false;
 
+// The portfolio itself needs neither Three's film renderer nor decoded photos.
+export function prepareAscent() {
+  return import("../components/journey/hainanAscent").then(async film => ({
+    create: film.createAscent, photos: await film.loadPhotographs(),
+  }));
+}
+
 function importJourneyMode() {
   return import("../components/journey/JourneyMode");
 }
@@ -44,5 +51,6 @@ export function preloadJourneyExperience() {
     loadTravelGlobe(),
     preloadCountryFeatures(),
     loadTravelPoints(),
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches && prepareAscent(),
   ]);
 }

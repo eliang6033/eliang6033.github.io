@@ -60,6 +60,54 @@ html.journey-mode-active body:has(.journey-passage) #root { height: auto; overfl
 @keyframes dot-handoff { to { opacity: 0 } }
 .travel-globe { min-width: 0; min-height: 0 }
 .travel-globe canvas {touch-action: none}
+.ascent {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  --caption: 0;
+}
+.ascent > canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+}
+.ascent .journey-passage { z-index: auto; will-change: auto; }
+.ascent .journey-passage::before { content: none; }
+.ascent .ascent-film { opacity: 0; }
+.ascent-skip {
+  position: absolute; z-index: 8;
+  top: max(22px,env(safe-area-inset-top));
+  right: max(24px,env(safe-area-inset-right));
+}
+.ascent-location {
+  position:absolute; inset: 0;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  padding: 0 7vw max(10vh,env(safe-area-inset-bottom));
+  background: linear-gradient(18deg, #08251ff2, #061d1847 34%, transparent 61%);
+  color: #fffcf2;
+  opacity: var(--caption);
+  transition: none;
+}
+.ascent-location p {
+  font: 400 clamp(43px,5.8vw,96px)/1.05 var(--folio-serif);
+  letter-spacing: -.048em;
+  transform: translateY(calc(12px * (1 - var(--caption))));
+}
+.ascent-location span {
+  margin-top: .65em;
+  font: italic 400 clamp(20px,2vw,32px)/1.15 var(--folio-serif);
+}
+.journey-mode[data-leading]:has(.ascent) .journey-globe-stage {
+  opacity: var(--landing, .004);
+  pointer-events: auto;
+}
+.journey-mode[data-leading] .scene-tooltip { display: none; }
+.journey-mode .travel-globe::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  transform: scale(var(--globe-scale, 1));
+  background: radial-gradient(circle closest-side, transparent 84%, #75cdd536 86%, #469fbb0c 91%, transparent 100%);
+}
 /* A finger has no persistent hover point while the globe turns to a selection. */
 @media (hover: none) {
   .journey-mode .scene-tooltip { display: none }

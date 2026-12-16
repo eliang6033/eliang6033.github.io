@@ -1,4 +1,5 @@
 export const travelPreviewContent = {
+  origin: "Hainan, China",
   heading: "Beyond Research",
   title: "Travel",
   countLabel: "countries visited",
