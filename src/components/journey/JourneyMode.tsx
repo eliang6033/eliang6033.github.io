@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ChevronDown } from "lucide-react";
+import { ArrowLeft, ChevronDown, RotateCcw } from "lucide-react";
 import {
   Component,
   type ReactNode,
@@ -8,10 +8,12 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { siteContent, uiStatusText } from "../../config/siteContent";
+import { travelPreviewContent } from "../../data/travelPreviewContent";
 import {
   getTravelMapTier,
   travelGroups,
@@ -29,6 +31,7 @@ import type {
 import { loadTravelGlobe } from "../../utils/preloadJourney";
 import { useRegionalFlight, type MapPhase } from "./useRegionalFlight";
 import { GlobeLoadingState } from "./GlobeLoadingState";
+import type { PassageStage } from "./HainanPassage";
 
 const TravelGlobe = lazy(loadTravelGlobe);
 const loadChinaRegionalMode = () => import("./china/ChinaRegionalMode");
@@ -46,11 +49,13 @@ class GlobeBoundary extends Component<{ children: ReactNode; onFail: () => void 
 
 interface JourneyModeProps {
   onClose: () => void;
+  onReplay?: () => void;
+  passageStage: PassageStage;
   onReady: () => void;
   initialView?: { lat: number; lng: number };
 }
 
-export default memo(function JourneyMode({ onClose, onReady, initialView }: JourneyModeProps) {
+export default memo(function JourneyMode({ onClose, onReplay, onReady, initialView, passageStage }: JourneyModeProps) {
   const content = siteContent.journeyMode;
   const reduceMotion = useReducedMotionPreference();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -80,18 +85,15 @@ export default memo(function JourneyMode({ onClose, onReady, initialView }: Jour
     setPhase(back ? "globe" : "map");
   }, []);
   const { root, globeRef } = useRegionalFlight(country, phase, reduceMotion || globeFailed, finish);
+  useLayoutEffect(() => {
+    if (root.current) root.current.inert = passageStage !== "globe";
+  }, [root, passageStage]);
   const [selectedChinaRegionCode, setSelectedChinaRegionCode] =
     useState<ChinaRegionCode | null>(null);
   const [selectedUSAStateCode, setSelectedUSAStateCode] =
     useState<USAStateCode | null>(null);
 
-  useEffect(() => {
-    closeButtonRef.current?.focus({ preventScroll: true });
-
-    return () => {
-      window.clearTimeout(unavailableTimerRef.current);
-    };
-  }, [onClose]);
+  useEffect(() => () => window.clearTimeout(unavailableTimerRef.current), []);
 
   const requestCountryFocus = useCallback((isoCode: IsoAlpha3Code) => {
     focusRequestCounterRef.current += 1;
@@ -125,7 +127,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView }: Jour
   }, [backToGlobe, country, selectedLocation, requestCountryFocus]);
 
   // A keyboard choice can replace the focused country button with another view.
-  // Keep focus in the dialog and return to that country (or its compact menu).
+  // Return to that country (or its compact menu) after a keyboard selection.
   useEffect(() => {
     const iso = keyboardReturnCountry.current;
     if (!iso) return;
@@ -135,7 +137,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView }: Jour
     }
 
     const row = directoryRef.current?.querySelector<HTMLButtonElement>(`button[data-country="${iso}"]`);
-    (row?.getClientRects().length ? row : directoryToggleRef.current)?.focus();
+    (row?.getClientRects().length ? row : directoryToggleRef.current)?.focus({ preventScroll: true });
     if (!selectedLocation) keyboardReturnCountry.current = null;
   }, [phase, selectedLocation]);
 
@@ -152,7 +154,11 @@ export default memo(function JourneyMode({ onClose, onReady, initialView }: Jour
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        const bounds = root.current?.getBoundingClientRect();
+        if (!bounds || root.current?.inert || root.current?.closest("[data-passing]") ||
+          bounds.top > innerHeight / 2 || bounds.bottom < innerHeight / 2 ||
+          document.querySelector("dialog[open], #menu[aria-expanded=true]")) return;
         event.preventDefault();
         if (directoryOpen && directoryToggleRef.current?.getClientRects().length) {
           setDirectoryOpen(false);
@@ -177,31 +183,13 @@ export default memo(function JourneyMode({ onClose, onReady, initialView }: Jour
           return;
         }
         onClose();
-        return;
-      }
-
-      if (event.key !== "Tab") return;
-      const focusable = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          ".journey-mode button:not([disabled]):not([tabindex='-1']), .journey-mode a[href], .journey-mode [role='button'][tabindex='0']",
-        ),
-      ).filter(element => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden" && !element.closest("[inert]"));
-      if (focusable.length === 0) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
       }
     };
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [
+    root,
     directoryOpen,
     selectedLocation,
     handleSelectLocation,
@@ -234,6 +222,10 @@ export default memo(function JourneyMode({ onClose, onReady, initialView }: Jour
           <ArrowLeft aria-hidden="true" size={18} />
           <span>{content.backButton}</span>
         </button>
+        {onReplay && phase === "globe" &&
+          <button type="button" className="journey-back journey-replay" onClick={onReplay}>
+            <RotateCcw aria-hidden="true" size={15} />{travelPreviewContent.replay}
+          </button>}
       </div>
 
       <nav
@@ -287,7 +279,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView }: Jour
       </nav>
 
       <div className="journey-map-key" hidden={Boolean(selectedLocation) || globeFailed}>
-        <p>{travelMapContent.rotate}<span className="zoom-text"> · {travelMapContent.zoom}</span></p>
+        <p>{content.instructions}</p>
       </div>
 
       <div className="journey-globe-stage" aria-hidden={!!country}>
@@ -298,6 +290,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView }: Jour
             <Suspense fallback={<GlobeLoadingState />}>
               <TravelGlobe
                 globeRef={globeRef}
+                behindPassage={passageStage === "shore"}
                 phase={phase}
                 initialView={initialView}
                 selectedLocation={selectedLocation}

@@ -18,9 +18,7 @@ body:has(#guide[open]) { overflow:hidden; }
   --footer-inset:clamp(27.5px,3.5vw,47.5px);
   color:var(--ink);background:var(--sage);font:var(--body-size)/1.5 var(--sans);font-synthesis:style;
 }
-:where(.portfolio-root) main {background:var(--paper);padding-bottom:var(--footer-inset)}
 .portfolio-root ::selection { background:var(--accent);color:white; }
-.portfolio-root--journey-open { visibility:hidden; }
 :where(.portfolio-root) h1, :where(.portfolio-root) h2, :where(.portfolio-root) h3, :where(.portfolio-root) p, :where(.portfolio-root) ul, :where(.portfolio-root) figure {margin:0}
 :where(.portfolio-root) h1, :where(.portfolio-root) h2, :where(.portfolio-root) h3 {font:400 1em/1.1 var(--display);letter-spacing:-.047em}
 :where(.portfolio-root) a, :where(.portfolio-root) button, :where(.portfolio-root) summary {color:inherit;text-decoration:none;cursor:pointer;touch-action:manipulation}

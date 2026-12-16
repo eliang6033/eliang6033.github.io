@@ -1,69 +1,59 @@
-.travel-feature__door {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 25% minmax(0, 1fr) 39%;
-  column-gap: 2%;
+/* Each pixel of the extra section height advances the Hainan shot. Sticky
+   ends exactly at the live map, so the next wheel delta scrolls it away. */
+.travel-dock {
+  height: var(--frame);
+}
+.travel-dock .reel-plane {
+  height: 100%;
+  overflow: clip;
+  background: var(--atlas-globe-rim);
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-scene="travel"]:not(:has([data-no-passage], [role=alert])) {
+    min-height: calc(var(--frame) + clamp(1000px, 210svh, 2360px));
+  }
+  .travel-dock {
+    position: sticky;
+    top: var(--header);
+  }
+  .travel-dock .reel-plane {
+    box-shadow: 0 60svh var(--atlas-globe-rim), 0 -60svh var(--atlas-globe-rim);
+  }
+}
+.travel-dock .reel-plane {
+  translate: 0 var(--shore-inset, 0px);
+}
+.travel-dock .journey-mode {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  overscroll-behavior: auto;
+}
+.travel-shore {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  margin: 23px 0 16px;
-  padding: 8px 0;
-  background: transparent;
-  border: none;
-  border-block: 1px solid var(--rule, #c8c8bb);
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  touch-action: pan-y pinch-zoom;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.25);
+  z-index: 1;
+  pointer-events: none;
 }
-.travel-feature__copy { display: flex; flex-direction: column; align-items: flex-start; }
-.travel-feature__title {
-  font: italic 400 clamp(34px, 3.5vw, 46px)/1.05 var(--display, Georgia, serif);
-  color: var(--accent, #983d2b);
-  letter-spacing: -.05em;
+.travel-dock:has(.ascent:not([data-waiting]), .journey-mode:not([data-leading]), [role=alert]) .travel-shore { visibility: hidden; }
+.travel-dock .journey-mode__topbar { justify-content: flex-start; gap: 8px; }
+.travel-dock .ascent-shore { transform: scale(1.25); }
+.travel-dock :is(.journey-directory__scroll, .china-regional-mode__places) { overscroll-behavior-y: auto; }
+@media(max-width:760px) {
+  .travel-dock .journey-mode__topbar { left: max(12px,env(safe-area-inset-left)); top: 12px; }
+  .travel-dock .journey-back { padding-inline: 9px; gap: 5px; font-size: .71rem; }
 }
-.travel-feature__count, .travel-feature__other { color: var(--low, #535951); font-size: 16px; }
-.travel-feature__count { margin-top: 10px; }
-.travel-feature__action {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 22px;
-  padding-bottom: 2px;
-  border-bottom: 1px solid var(--rule, #c8c8bb);
-  font-size: 15px;
-  font-weight: 500;
+@media(max-height:500px) {
+  .travel-dock .journey-mode__topbar { top: 8px; }
+  .travel-dock .journey-replay { display: none; }
 }
-.travel-feature__flight { display: flex; align-items: center; min-width: 0; pointer-events: none; }
-.travel-feature__route { height: 64px; width: 0; flex: 1; color: #a5947a; }
-.travel-feature__plane { flex: none; margin-left: -2px; color: var(--accent, #983d2b); transform: translateY(-12px) rotate(16deg); }
-.travel-feature__door:hover .travel-feature__action { color: var(--accent, #983d2b); border-color: currentColor; }
-#travel-preview {
-  display: block;
-  justify-self: center;
-  width: min(100%, clamp(262px, 28vw, 346px));
-  height: auto;
-  aspect-ratio: 1;
-  cursor: grab;
-  touch-action: pan-y pinch-zoom;
-  user-select: none;
-  border-radius: 50%;
-}
-#travel-preview:active { cursor: grabbing; }
-@media (prefers-reduced-motion: no-preference) {
-  .travel-feature__plane { transition: transform .6s cubic-bezier(.2,.78,.2,1); }
-  .travel-feature__action svg { transition: transform .4s cubic-bezier(.2,.78,.2,1); }
-  .travel-feature__door:hover .travel-feature__plane { transform: translate(5px,-15px) rotate(10deg); }
-  .travel-feature__door:hover .travel-feature__action svg { transform: translate(2px,-2px); }
-}
-@media (max-width: 720px) {
-  .travel-feature__door { grid-template-columns: minmax(0,1fr) 49%; gap: 0; margin-top: 18px; padding-block: 13px; }
-  .travel-feature__title { font-size: 31px; }
-  .travel-feature__count { margin-top: 6px; font-size: 14px; }
-  .travel-feature__action { gap: 5px; margin-top: 14px; font-size: 14px; }
-  .travel-feature__flight { display: none; }
-  #travel-preview { width: min(100%, 248px); justify-self: end; }
-  .travel-feature__other { font-size: 15px; }
-}
-@media (max-width: 359px) {
-  .travel-feature__action, .travel-feature__count { font-size: 13px; }
+@media (prefers-reduced-motion:reduce) {
+  .travel-shore { display: none; }
 }

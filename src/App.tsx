@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Chapter } from "./components/Chapter";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Chapter, useChapterReel } from "./components/Chapter";
 import { Footer } from "./components/Footer";
 import { Hero } from "./components/Hero";
 import { JourneyPreview } from "./components/JourneyPreview";
 import { Navbar } from "./components/Navbar";
 import Opening from "./components/Opening";
 import { Projects } from "./components/Projects";
-import { JourneySession } from "./components/journey/JourneySession";
-import type { TravelView } from "./components/travelDots";
-import { preloadJourneyExperience } from "./utils/preloadJourney";
+import { travelPreviewContent } from "./data/travelPreviewContent";
 
 const introKey = "portrait-intro-seen-v1";
-const travelHash = () => ["#travel", "#journey"].includes(window.location.hash);
-const legacyAnchors: Record<string, string> = { "#top": "home", "#about": "home", "#projects": "research", "#hobbies": "interests" };
+const legacyAnchors: Record<string, string> = {
+  "#top": "home", "#about": "home", "#projects": "research",
+  "#hobbies": "interests", "#travel": "interests", "#journey": "interests",
+};
 
 function shouldShowIntro() {
   if (location.hash || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
@@ -21,85 +21,50 @@ function shouldShowIntro() {
 
 export default function App() {
   const [intro, setIntro] = useState(shouldShowIntro);
-  const [journeyOpen, setJourneyOpen] = useState(travelHash);
-  const [departure, setDeparture] = useState<TravelView>();
   const site = useRef<HTMLDivElement>(null);
-  const origin = useRef<HTMLElement | null>(null);
-  const scrollOrigin = useRef(0);
-  const closeIntro = useCallback(() => setIntro(false), []);
-  const openJourney = useCallback((pose?: TravelView) => {
-    origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    scrollOrigin.current = window.scrollY;
-    setIntro(false);
-    setDeparture(pose);
-    setJourneyOpen(true);
-    preloadJourneyExperience();
-  }, []);
-  const closeJourney = useCallback(() => {
-    if (travelHash()) window.history.replaceState(window.history.state, "", location.pathname + location.search);
-    setJourneyOpen(false);
-  }, []);
   useEffect(() => {
     if (intro) {
       try { sessionStorage.setItem(introKey, "1"); } catch { /* Storage may be unavailable in private browsing. */ }
     }
   }, [intro]);
 
+  useChapterReel(site);
   useLayoutEffect(() => {
     function syncHash() {
-      if (travelHash()) { openJourney(); return; }
-      setJourneyOpen(false);
       if (!location.hash) return;
       setIntro(false);
       const target = legacyAnchors[location.hash] ?? location.hash.slice(1);
-      document.getElementById(target)?.scrollIntoView({behavior:"instant"});
+      document.getElementById(target)?.scrollIntoView({ behavior: "instant" });
     }
     syncHash();
     window.addEventListener("hashchange", syncHash);
     return () => window.removeEventListener("hashchange", syncHash);
-  }, [openJourney]);
-
-  useLayoutEffect(() => {
-    if (!journeyOpen) {
-      // Restore focus after React has made the portfolio visible again.
-      const focus = origin.current;
-      origin.current = null;
-      if (focus?.isConnected && focus !== document.body) focus.focus({ preventScroll: true });
-      return;
-    }
-    const root = document.documentElement;
-    const body = document.body;
-    const props = ["position", "top", "left", "right", "width"] as const;
-    const saved = props.map(prop => body.style[prop]);
-    const page = site.current;
-    if (page) page.inert = true;
-    root.classList.add("journey-mode-active");
-    Object.assign(body.style, { position: "fixed", top: `-${scrollOrigin.current}px`, right: "0", left: "0", width: "100%" });
-    return () => {
-      if (page) page.inert = false;
-      root.classList.remove("journey-mode-active");
-      props.forEach((prop, i) => { body.style[prop] = saved[i]; });
-      window.scrollTo({top:scrollOrigin.current, behavior:"instant"});
-    };
-  }, [journeyOpen]);
-
+  }, []);
   return <>
-    <div id="site" ref={site} className={`portfolio-root${journeyOpen ? " portfolio-root--journey-open" : ""}`}>
-      <div id="home" />
-      <Navbar />
+    <div id="site" ref={site}>
+      <div className="portfolio-root">
+        <div id="home" />
+        <Navbar />
+      </div>
       <main>
-        <Hero onTravel={() => openJourney()} />
+        <div className="reel-step portfolio-root" data-scene="home">
+          <div className="reel-plane"><Hero /></div>
+        </div>
         <Projects />
         <Chapter name="travel" />
-        <JourneyPreview onOpenJourney={openJourney} onPreloadJourney={preloadJourneyExperience} />
+        <JourneyPreview />
       </main>
-      <Chapter name="contact" />
-      <Footer onReplay={() => {
-        window.scrollTo({top:0, behavior:"instant"});
-        setIntro(true);
-      }} />
+      <div className="reel-step portfolio-root" data-scene="contact">
+        <div className="reel-plane">
+          <p className="wrap travel-feature__other">{travelPreviewContent.other}</p>
+          <Chapter name="contact" />
+          <Footer onReplay={() => {
+            window.scrollTo({ top: 0, behavior: "instant" });
+            setIntro(true);
+          }} />
+        </div>
+      </div>
     </div>
-    {intro && !journeyOpen && <Opening onClose={closeIntro} />}
-    {journeyOpen && <JourneySession onClose={closeJourney} departure={departure} />}
+    {intro && <Opening onClose={() => setIntro(false)} />}
   </>;
 }

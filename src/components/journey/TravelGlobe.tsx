@@ -28,8 +28,10 @@ import type {
 } from "../../types/travel";
 import { GlobeLoadingState } from "./GlobeLoadingState";
 import type { MapPhase } from "./useRegionalFlight";
+import { observePlayback } from "./observePlayback";
 
 interface TravelGlobeProps {
+  behindPassage: boolean;
   globeRef: MutableRefObject<GlobeMethods | undefined>;
   phase: MapPhase;
   selectedLocation: TravelLocation | null;
@@ -94,6 +96,7 @@ function escapeHtml(value: string) {
 }
 
 export function TravelGlobe({
+  behindPassage,
   globeRef,
   phase,
   selectedLocation,
@@ -186,6 +189,15 @@ export function TravelGlobe({
     camera.fov = .16;
     const controls = globe.controls();
     controls.autoRotate = false;
+    // Keep wheel and pinch with the browser. Regional flights still drive
+    // the camera programmatically, independently of manual zoom.
+    controls.enableZoom = false;
+    // OrbitControls still registers a non-passive wheel listener even with
+    // zoom disabled. Drop only its bound handler so the compositor can scroll
+    // without waiting for a WebGL frame. Newer versions may not expose it.
+    if ("_onMouseWheel" in controls && typeof controls._onMouseWheel === "function") {
+      controls.domElement?.removeEventListener("wheel", controls._onMouseWheel as EventListener);
+    }
     const fit = () => {
       const altitude = fittedAltitude(globe, el.clientWidth, el.clientHeight);
       const distance = (altitude + 1) * radius;
@@ -203,7 +215,6 @@ export function TravelGlobe({
       const scale = camera.position.length() / (radius * (1 + oldFit));
       el.style.setProperty("--globe-scale", String(1 / scale));
       controls.rotateSpeed = Math.min(1.25, scale * .75);
-      controls.zoomSpeed = .8;
     };
     controls.addEventListener("change", tuneGestures);
     globe.pointOfView({ ...entryView.current, altitude: oldFit }, 0);
@@ -214,6 +225,7 @@ export function TravelGlobe({
       const view = globe.pointOfView();
       globe.pointOfView({ ...view, altitude: (view.altitude + 1) * (next + 1) / (oldFit + 1) - 1 }, 0);
       oldFit = next;
+      tuneGestures();
     });
     observer.observe(el);
     return () => {
@@ -252,17 +264,14 @@ export function TravelGlobe({
 
   const hitAreas = useMemo(() => countries.slice(0, visibleCount), [countries, visibleCount]);
 
-  const paused = phase === "map";
+  const paused = behindPassage || phase === "map";
   useEffect(() => {
     const globe = globeRef.current;
-    if (!ready || !globe) return;
-    const visibility = () => {
-      if (document.hidden || paused) globe.pauseAnimation();
+    if (!ready || !globe || !containerRef.current) return;
+    return observePlayback(containerRef.current, visible => {
+      if (!visible || paused) globe.pauseAnimation();
       else globe.resumeAnimation();
-    };
-    document.addEventListener("visibilitychange", visibility);
-    visibility();
-    return () => document.removeEventListener("visibilitychange", visibility);
+    });
   }, [globeRef, paused, ready]);
 
   useEffect(() => {

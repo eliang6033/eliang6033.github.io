@@ -4,7 +4,7 @@ import portrait from "../assets/folio/eli-portrait-sage.webp";
 import { SocialLinks } from "./SocialLinks";
 import { preloadJourneyExperience } from "../utils/preloadJourney";
 
-export function Hero({ onTravel }: { onTravel: () => void }) {
+export function Hero() {
   const { hero } = siteContent;
   const [first, preferred, last] = hero.nameParts;
   return (
@@ -20,19 +20,14 @@ export function Hero({ onTravel }: { onTravel: () => void }) {
         <p className="research-focus">{hero.researchFocus}</p>
         <div className="actions">
           <a className="primary" href="#research">{hero.primaryAction}<ArrowDown size={16} aria-hidden="true" /></a>
-          <button
-            type="button"
+          <a
+            href="#interests"
             className="second"
-            aria-haspopup="dialog"
             onPointerEnter={preloadJourneyExperience}
             onFocus={preloadJourneyExperience}
-            onClick={event => {
-              event.currentTarget.focus({ preventScroll: true });
-              onTravel();
-            }}
           >
             {hero.secondaryAction}<ArrowUpRight size={16} aria-hidden="true" />
-          </button>
+          </a>
         </div>
         <SocialLinks />
       </div>

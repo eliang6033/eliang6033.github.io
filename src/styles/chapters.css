@@ -1,107 +1,123 @@
-/* Intertitles occupy scrolling distance, not a stop on the navigation path. */
-.chapter { display: none; }
+/* A single full-bleed backdrop for the whole reel. The ink and type stay
+   on separate planes, so no rectangular section edges cross the picture. */
+#site {
+  --frame: calc(100dvh - var(--header));
+  isolation: isolate;
+  background: var(--sage);
+}
+#site::before, #site > main::before, #site > main::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+#site::before { background: linear-gradient(var(--sage),var(--sage-light)); }
+#site > main::before {
+  background: color-mix(in srgb, var(--mist) calc(100% * var(--page-mist,0)), var(--paper));
+  opacity: calc(var(--page-light,0) * (1 - var(--page-end,0)));
+}
+#site > main::after { background: var(--atlas-globe-rim); opacity: var(--page-night,0); }
+#site .reel-step { position: relative; scroll-margin-top: -18px; background: none; }
+.reel-plane { position: relative; }
+.reel-plane[data-passing], .reel-plane[data-passing] * { pointer-events: none !important; }
+.chapter {
+  position: fixed;
+  z-index: 2;
+  inset: var(--header) 0 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  color: var(--ink);
+}
+.chapter-line {
+  width: 96%;
+  font: 400 min(7.15vw,12svh,112px)/1.08 var(--display);
+  text-align: center;
+  letter-spacing: -.049em;
+  transform: translate3d(0,var(--rise,0),0) scale(var(--size,1));
+  filter: blur(var(--focus,0));
+}
+.chapter-line > * { display: inline-block; }
+.chapter-line i { color: var(--accent); letter-spacing: -.055em; }
+.chapter--experience .chapter-line { font-size: min(6.3vw,10svh,96px); }
+.chapter--contact {
+  position: static; opacity: 1; flex: 1;
+  min-height: max(132px, .32 * var(--frame));
+}
+.chapter--contact .chapter-line { font-size: min(5.6vw,9svh,88px); }
+[data-scene=contact] .reel-plane { display: flex; flex-direction: column; }
+[data-scene=contact] .reel-plane > :not(.chapter,dialog) { opacity: var(--details,1); }
+[data-scene=contact] .travel-feature__other {
+  margin-inline: auto;
+  padding-top: var(--footer-inset);
+  text-align: center;
+  color: var(--low);
+}
 @media screen and (prefers-reduced-motion: no-preference) {
-  .chapter {
-    --frame: calc(100svh - var(--header));
-    display: grid;
-    place-items: center;
-    height: calc(.9 * var(--frame));
-    overflow: clip;
-    view-timeline: --chapter block;
-    view-timeline-inset: var(--header) 0;
+  /* Match the actual signature, independent of the receding portrait. */
+  .chapter--publications, .chapter--experience { overflow: clip; }
+  [data-match-cut] .chapter--publications, [data-bridge] .chapter--experience { opacity: 1; }
+  [data-match-cut] .intro .statement { opacity: 0; }
+  [data-match-cut] .bio { translate: 0 var(--part); }
+  .signature-echo {
+    position: absolute;
+    top: 0; left: 0;
+    white-space: pre-line;
+    font: 400 1em/1.26 var(--display);
+    color: var(--forest);
+    letter-spacing: -.015em;
+    transform-origin: top left;
   }
-  .chapter--experience {
-    height: calc(.56 * var(--frame));
-    margin-top: clamp(20px, 2.5vw, 40px);
-    background: var(--mist);
-  }
-  .chapter + .experience { margin-top: 0; }
-  .chapter--travel { height: calc(.8 * var(--frame)); }
-  .chapter--contact { height: max(132px, .45 * var(--frame)); }
+  .chapter--publications [data-match] { display: inline-block; line-height: 1; }
+  .signature-echo > span:not([data-match]),
+  .chapter--publications .chapter-line > * > span:not([data-match]) { opacity: var(--rest); }
 
-  .chapter-line {
-    width: 96%;
-    text-align: center;
-    font: 400 min(7.15vw, 12svh, 112px)/1.08 var(--display);
-    letter-spacing: -.049em;
-    animation-name: chapter-glide;
+  /* Keep one rule across the cut; the real borders take over at rest. */
+  [data-bridge] :is(.writing .pub:last-of-type, .experience .sectionhead) { border-bottom-color: transparent; }
+  [data-bridge] .writing :is(.pub, .sectionhead) { translate: 0 var(--recede); }
+  [data-bridge] .writing .current { opacity: var(--tail); }
+  [data-bridge] .experience .sectionhead { opacity: var(--heading); }
+  .chapter--experience::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    width: min(90%, 1176px);
+    height: 1px;
+    background: color-mix(in srgb, var(--ink) calc(100% * var(--weight)), var(--rule));
+    transform: translate3d(0, var(--line-y), 0) scaleX(var(--line-width));
   }
   .chapter--experience .chapter-line {
-    font-size: min(6.3vw, 10svh, 96px);
-    animation-name: chapter-pass;
+    opacity: var(--words);
+    transform: translate3d(0, calc(var(--line-y) - var(--frame) * .55 - 50% + var(--drift)), 0)
+      scale(var(--size));
+    transform-origin: center bottom;
   }
-  .chapter--contact .chapter-line {
-    font-size: min(5.6vw, 9svh, 88px);
-    animation-name: chapter-close;
+  .reel-step .reel-plane { min-height: var(--frame); }
+  .reel-step .intro::before, .reel-step .experience::before { content: none; }
+  .reel-step :is(.experience,.writing) {
+    margin-block: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-block: clamp(28px,6svh,80px);
   }
-  .chapter-line > * { display: inline-block; }
-  .chapter-line i { letter-spacing: -.055em; }
-  :is(.chapter--publications, .chapter--travel) .chapter-line span { animation-name: chapter-lead; }
-  :is(.chapter--publications, .chapter--travel) .chapter-line i { animation-name: chapter-answer; }
-  .chapter-line, .chapter-line > * {
-    animation-duration: 1s;
-    animation-fill-mode: both;
-    animation-timing-function: linear;
-    animation-play-state: paused;
-    animation-delay: var(--seek, 0s);
-  }
-  @supports (view-timeline-inset: 1px) {
-    .chapter-line, .chapter-line > * {
-      animation-duration: auto;
-      animation-play-state: running;
-      animation-timeline: --chapter;
-    }
-  }
-  /* Move the page underneath the title as one sheet. Anchor targets stay
-     stationary so clicking the menu bypasses the entire transition. */
-  @supports (animation-range: cover 0% cover 50svh) and (view-timeline-inset: 1px) {
-    .writing, .experience { view-timeline: --sheet block; }
-    .writing > *, .experience > * {
-      animation: chapter-sheet linear both;
-      animation-timeline: --sheet;
-      animation-range: cover 0% cover 52svh;
-    }
-    .writing { --rise: 14svh; }
-    .experience { --rise: 23svh; }
-  }
-  @media (max-width: 720px) {
-    .chapter-line { font-size: min(13.8vw, 10svh); }
-    .chapter--experience .chapter-line { font-size: min(11.8vw, 9svh); }
-    .chapter-line > * { display: block; }
-    .chapter--contact .chapter-line { font-size: min(11.5vw, 10svh); }
-    .chapter--contact .chapter-line > * { display: inline-block; }
+  /* Leave room to bring the last links of tall phone layouts into reach
+     before the next title starts to take focus. */
+  @media (max-width:720px) {
+    #site .reel-step .intro { padding-bottom: max(61px, .34 * var(--frame)); }
+    #site .reel-step .writing { padding-bottom: max(28px, .2 * var(--frame)); }
   }
 }
-
-/* Counter the moving page briefly at centre, then let it carry
-   the line up and away. The second title travels through without pausing. */
-@keyframes chapter-glide {
-  0%, 12% { transform: translateY(calc(-.26 * var(--frame))) scale(.91); }
-  34% { transform: translateY(calc(-.19 * var(--frame))) scale(.98); animation-timing-function: cubic-bezier(.37,.15,.7,.34); }
-  45% { transform: translateY(calc(-.095 * var(--frame))); }
-  54% { transform: translateY(calc(.076 * var(--frame))); opacity: 1; animation-timing-function: ease-out; }
-  76%, 100% { transform: translateY(calc(.16 * var(--frame))) scale(.68); opacity: 0; }
+@media(max-width:720px) {
+  .chapter-line { font-size: min(13.8vw,10svh); }
+  .chapter--experience .chapter-line { font-size: min(11.8vw,9svh); }
+  .chapter:not(.chapter--contact) .chapter-line > * { display: block; }
+  .chapter--contact .chapter-line { font-size: min(11.5vw,10svh); }
 }
-@keyframes chapter-pass {
-  0%, 24% { transform: translateY(calc(-.06 * var(--frame))) scale(.94); opacity: 0; }
-  40% { opacity: 1; }
-  50% { transform: none; opacity: 1; }
-  68%, 100% { transform: translateY(calc(.055 * var(--frame))) scale(.83); opacity: 0; }
-}
-/* There may be no more scroll distance after the footer. Hold the final line. */
-@keyframes chapter-close {
-  0%, 12% { transform: translateY(.5em) scale(.96); opacity: 0; }
-  31%, 100% { transform: none; opacity: 1; }
-}
-@keyframes chapter-lead {
-  0%, 13% { opacity: 0; transform: translateY(.36em); animation-timing-function: ease-out; }
-  34%, 100% { opacity: 1; transform: none; }
-}
-@keyframes chapter-answer {
-  0%, 20% { opacity: 0; transform: translateY(.56em); animation-timing-function: ease-out; }
-  42%, 100% { opacity: 1; transform: none; }
-}
-@keyframes chapter-sheet {
-  0%, 23% { transform: translateY(var(--rise)); animation-timing-function: cubic-bezier(.42,0,.38,1); }
-  100% { transform: none; }
+@media print, (prefers-reduced-motion: reduce) {
+  .chapter, #site::before, #site > main::before, #site > main::after { display: none; }
+  #site main { background: var(--paper); }
 }

@@ -18,8 +18,15 @@ export function createProjection(
 ) {
   const ctx = canvas.getContext("2d");
   const image = svg.querySelector("image");
-  const matrix = svg.getScreenCTM();
-  if (!image || !ctx || !matrix) return null;
+  const screen = svg.getScreenCTM();
+  const bounds = canvas.getBoundingClientRect();
+  if (!image || !ctx || !screen || !bounds.width || !bounds.height) return null;
+  // Convert the SVG's viewport transform to canvas CSS pixels once, removing
+  // any shared chapter translation and scale before the flight is sampled.
+  const matrix = new DOMMatrix()
+    .scale(canvas.clientWidth / bounds.width, canvas.clientHeight / bounds.height)
+    .translate(-bounds.left, -bounds.top)
+    .multiply(screen);
   const [west, south, east, north] = iso === "CHN" ? extents.china : extents.contiguous;
   const { x, y, width, height } = image.getBBox();
   const unitX = width / (east - west), unitY = height / (north - south);

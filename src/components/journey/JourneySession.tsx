@@ -2,30 +2,33 @@ import { lazy, Suspense, useCallback, useState } from "react";
 import { siteContent } from "../../config/siteContent";
 import { useReducedMotionPreference } from "../../hooks/useReducedMotionPreference";
 import { loadJourneyMode } from "../../utils/preloadJourney";
-import type { TravelView } from "../travelDots";
 import { JourneyLoadBoundary } from "./JourneyLoadBoundary";
 import { JourneyLoadingShell } from "./JourneyLoadingShell";
-import { HainanPassage, landingView } from "./HainanPassage";
+import { HainanPassage, landingView, type PassageStage } from "./HainanPassage";
 import { StarBackground } from "./StarBackground";
 import "../../styles/journey-directory.css";
 
-export function JourneySession({ departure, onClose }: { departure?: TravelView; onClose: () => void }) {
+export function JourneySession({ onClose, onReplay }: { onClose: () => void; onReplay: () => void }) {
   const [Journey, setJourney] = useState(() => lazy(loadJourneyMode));
   const [ready, setReady] = useState(false);
   const reduced = useReducedMotionPreference();
-  // A new trip always starts at the shore, even when the atlas is cached.
-  const [playing, setPlaying] = useState(!reduced);
-  const finish = useCallback(() => setPlaying(false), []);
+  const [stage, setStage] = useState<PassageStage>("shore");
+  const [failed, setFailed] = useState(false);
+  const skip = useCallback(() => setFailed(true), []);
+  const passage = !reduced && !failed;
+  const view = passage ? stage : "globe";
   const onReady = useCallback(() => setReady(true), []);
 
   return (
-    <div className="journey-mode" role="dialog" aria-modal="true" aria-label={siteContent.journeyMode.ariaLabel}
-      data-ready={ready} data-leading={playing ? "flying" : undefined}>
+    <div className="journey-mode" role="region" aria-label={siteContent.journeyMode.ariaLabel}
+      data-ready={ready} data-leading={view === "globe" ? undefined : view}
+      data-no-passage={passage ? undefined : ""}>
       <StarBackground />
       <JourneyLoadBoundary onClose={onClose} onRetry={() => setJourney(lazy(loadJourneyMode))}>
-        {playing && <HainanPassage ready={ready} finish={finish} />}
+        {passage && <HainanPassage ready={ready} onStage={setStage} onFailure={skip} />}
         <Suspense fallback={<JourneyLoadingShell onClose={onClose} />}>
-          <Journey onClose={onClose} initialView={reduced ? departure : landingView} onReady={onReady} />
+          <Journey onClose={onClose} onReplay={passage ? onReplay : undefined}
+            passageStage={view} initialView={landingView} onReady={onReady} />
         </Suspense>
       </JourneyLoadBoundary>
     </div>

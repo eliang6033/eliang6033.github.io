@@ -1,50 +1,141 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 import { siteContent } from "../config/siteContent";
+import { academicReel } from "./academicReel";
 import "../styles/chapters.css";
 
-const chapters = siteContent.chapters;
+const smooth = (a: number, b: number, t: number) => {
+  const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return x * x * (3 - 2 * x);
+};
 
-// Older browsers scrub the same CSS keyframes with a negative playback delay.
-// Modern browsers use a compositor-driven view timeline and no scroll listener.
-function syncPlayback(chapter: HTMLElement) {
-  const header = document.querySelector<HTMLElement>(".portfolio-root header");
-  let frame = 0;
-  function update() {
-    frame = 0;
-    const { top, height } = chapter.getBoundingClientRect();
-    if (!height) return;
-    const distance = innerHeight + height - (header?.offsetHeight ?? 0);
-    const progress = Math.max(0, Math.min(1, (innerHeight - top) / distance));
-    chapter.style.setProperty("--seek", `${-progress}s`);
-  }
-  function schedule() {
-    if (!frame) frame = requestAnimationFrame(update);
-  }
-  const observer = new ResizeObserver(schedule);
-  observer.observe(document.body);
-  window.addEventListener("scroll", schedule, { passive: true });
-  window.addEventListener("resize", schedule);
-  update();
-  return () => {
-    cancelAnimationFrame(frame);
-    window.removeEventListener("scroll", schedule);
-    window.removeEventListener("resize", schedule);
-    observer.disconnect();
-  };
+// The titles have no scroll height. The same seam between two real pages
+// drives the outgoing image, the sharp title and the incoming image.
+export function useChapterReel(site: RefObject<HTMLElement>) {
+  useLayoutEffect(() => {
+    const root = site.current!;
+    const nav = root.querySelector("header")!;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const frames = Array.from(root.querySelectorAll<HTMLElement>(".reel-step"), step => ({
+      step, plane: step.querySelector<HTMLElement>(".reel-plane")!,
+      title: step.previousElementSibling?.matches(".chapter") ? step.previousElementSibling as HTMLElement : null,
+      name: step.dataset.scene!, last: NaN,
+    }));
+    const academic = academicReel(root);
+    let raf = 0;
+    let measure = true;
+    const draw = () => {
+      raf = 0;
+      if (reduced.matches) return;
+      const top = nav.offsetHeight;
+      const h = Math.max(1, innerHeight - top);
+      if (measure) {
+        academic.measure(h);
+        measure = false;
+      }
+      const progress = frames.map(({ step }) => Math.max(0, Math.min(1,
+        1 - (step.getBoundingClientRect().top - top) / h)));
+      frames.forEach(({ name, title, plane, last }, i) => {
+        const enter = progress[i], exit = progress[i + 1] ?? 0;
+        const pos = enter + exit;
+        if (last === pos) return;
+        frames[i].last = pos;
+        if (name === "publications") academic.match(enter);
+        if (name === "experience") academic.bridge(enter);
+        if (academic.position(name, plane, enter, exit)) return;
+        const travel = name === "travel";
+        const closing = name === "contact";
+        // The travel title is completely gone before the coast comes in.
+        const arrive = travel ? smooth(.705, 1, enter)
+          : closing ? smooth(.29, .505, enter) : smooth(.545, .84, enter);
+        const leave = travel ? smooth(0, .55, exit) : smooth(.16, .466, exit);
+        const alpha = arrive * (1 - leave);
+        const depth = 1 - alpha;
+        // Let the globe move with the document, even for the first pixel of
+        // trackpad input. Only the other chapters need scroll compensation.
+        const shift = travel ? 0 : enter < 1 ? -(1 - enter) * .72
+          : .76 * Math.max(0, exit - .12);
+        // Slip the two planes behind one another, but restore exact CSS pixels
+        // when reading or interacting (especially for WebGL pointer picking).
+        plane.style.transform = !shift || !alpha ? "" :
+          `translate3d(0,${shift * h}px,0) scale(${1 - depth * .075})`;
+        if (travel) plane.style.setProperty("--shore-inset", `${(enter - 1) * h}px`);
+        plane.style.opacity = String(alpha);
+        plane.style.filter = !travel && depth && alpha ? `blur(${depth * 8}px)` : "";
+        const detail = closing ? smooth(.52, .85, enter) : alpha;
+        if (closing) plane.style.setProperty("--details", String(detail));
+        plane.toggleAttribute("data-passing", detail < (travel ? .25 : .65));
+        if (title && travel) {
+          const reveal = smooth(.235, .425, enter);
+          const release = smooth(.53, .705, enter);
+          title.style.opacity = String(reveal * (1 - release));
+          title.style.setProperty("--rise", `${(1 - reveal) * 9 - release * 12}svh`);
+          title.style.setProperty("--size", String(.9 + .1 * reveal - .13 * release));
+          title.style.setProperty("--focus", `${(1 - reveal) * 7 + release * 3}px`);
+        }
+      });
+      root.style.setProperty("--page-light", String(smooth(.16,.58,progress[1])));
+      root.style.setProperty("--page-mist", String(smooth(.12,.67,progress[2])));
+      root.style.setProperty("--page-night", String(smooth(.705,1,progress[3]) * (1 - smooth(.11,.47,progress[4]))));
+      root.style.setProperty("--page-end", String(smooth(.1,.62,progress[4])));
+    };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
+    const reset = () => {
+      academic.reset();
+      measure = true;
+      frames.forEach(frame => {
+        frame.last = NaN;
+        frame.plane.removeAttribute("style");
+        frame.plane.removeAttribute("data-passing");
+        frame.title?.removeAttribute("style");
+      });
+      for (const key of ["light", "mist", "night", "end"]) root.style.removeProperty("--page-" + key);
+      draw();
+    };
+    const resize = () => {
+      measure = true;
+      frames.forEach(frame => { frame.last = NaN; });
+      schedule();
+    };
+    const focus = (event: FocusEvent) => {
+      if (!(event.target instanceof HTMLElement) || !event.target.matches(":focus-visible")) return;
+      const frame = frames.find(f => f.plane.contains(event.target as Node));
+      if (frame && Number(frame.plane.style.opacity || 1) < .8) {
+        // Returning focus to a map control should reveal the map, not rewind to the shore.
+        frame.step.scrollIntoView({ behavior: "instant", block: frame.name === "travel" ? "end" : "start" });
+      }
+    };
+    const observer = new ResizeObserver(resize);
+    for (const { step } of frames) observer.observe(step);
+    // Opening Authors can move the bottom rule without resizing the full page.
+    root.querySelectorAll(".writing .pub").forEach(paper => observer.observe(paper));
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", resize);
+    reduced.addEventListener("change", reset);
+    root.addEventListener("focusin", focus);
+    reset();
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", resize);
+      reduced.removeEventListener("change", reset);
+      root.removeEventListener("focusin", focus);
+    };
+  }, [site]);
 }
 
-export function Chapter({ name }: { name: keyof typeof chapters }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { lead, emphasis } = chapters[name];
-  useLayoutEffect(() => {
-    if (ref.current && !CSS.supports("view-timeline-inset: 1px")) {
-      return syncPlayback(ref.current);
-    }
-  }, []);
+function matchWords(text: string) {
+  const { match } = siteContent.chapters.publications;
+  const parts = text.split(new RegExp(`\\b(${match.join("|")})\\b`));
+  return parts.map((part, i) => <span key={i} data-match={i % 2 ? part : undefined}>{part}</span>);
+}
 
-  return <div className={`chapter chapter--${name}`} ref={ref}>
-    <p className="chapter-line">
-      <span>{lead}</span>{" "}<i>{emphasis}</i>
-    </p>
+export function Chapter({ name }: { name: keyof typeof siteContent.chapters }) {
+  const { lead, emphasis } = siteContent.chapters[name];
+  const text = name === "publications" ? matchWords : (value: string) => value;
+  return <div className={`chapter chapter--${name}`}>
+    {name === "publications" &&
+      <p className="signature-echo" aria-hidden="true">{matchWords(siteContent.hero.statement)}</p>}
+    <p className="chapter-line"><span>{text(lead)}</span>{" "}<i>{text(emphasis)}</i></p>
   </div>;
 }

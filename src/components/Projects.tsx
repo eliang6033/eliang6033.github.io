@@ -17,37 +17,41 @@ export function Projects() {
   const resume = socialLinks.find(link => link.icon === "resume");
   return <>
     <Chapter name="publications" />
-    <section id="research" className="wrap writing" aria-labelledby="publications">
-      <div className="sectionhead"><h2 id="publications">{copy.publications}</h2>
-        {scholar && <a className="line-link" href={scholar.href} target="_blank" rel="noreferrer">{scholar.label} ↗</a>}
-      </div>
-      {researchEntries.map(entry => <article className="pub" id={entry.id} key={entry.id}>
-        <div className="pubMeta"><span>{entry.credit}</span><small>{entry.status}</small></div>
-        <div className="pubTitle"><h3>{entry.title}</h3>
-          {entry.authors?.length ? <details>
-            <summary>{copy.authors}</summary>
-            <p>{entry.authors.map((author, i) => <Fragment key={author.name}>
-              {i > 0 && ", "}{author.highlight
-                ? <strong>{author.name}{author.marker}</strong> : <>{author.name}{author.marker}</>}
-            </Fragment>)}</p>
-            {entry.authorNote && <p>{entry.authorNote}</p>}
-          </details> : null}
+    <div id="research" className="reel-step portfolio-root" data-scene="publications">
+      <section className="reel-plane wrap writing" aria-labelledby="publications">
+        <div className="sectionhead"><h2 id="publications">{copy.publications}</h2>
+          {scholar && <a className="line-link" href={scholar.href} target="_blank" rel="noreferrer">{scholar.label} ↗</a>}
         </div>
-        <EntryLinks links={entry.links} />
-      </article>)}
-      <div className="current"><span>{copy.ongoing.status}</span><span>{copy.ongoing.title}</span></div>
-    </section>
+        {researchEntries.map(entry => <article className="pub" id={entry.id} key={entry.id}>
+          <div className="pubMeta"><span>{entry.credit}</span><small>{entry.status}</small></div>
+          <div className="pubTitle"><h3>{entry.title}</h3>
+            {entry.authors?.length ? <details>
+              <summary>{copy.authors}</summary>
+              <p>{entry.authors.map((author, i) => <Fragment key={author.name}>
+                {i > 0 && ", "}{author.highlight
+                  ? <strong>{author.name}{author.marker}</strong> : <>{author.name}{author.marker}</>}
+              </Fragment>)}</p>
+              {entry.authorNote && <p>{entry.authorNote}</p>}
+            </details> : null}
+          </div>
+          <EntryLinks links={entry.links} />
+        </article>)}
+        <div className="current"><span>{copy.ongoing.status}</span><span>{copy.ongoing.title}</span></div>
+      </section>
+    </div>
     <Chapter name="experience" />
-    <section id="experience" className="wrap experience" aria-labelledby="roles-title">
-      <div className="sectionhead">
-        <h2 id="roles-title">{copy.experienceHeading[0]} <i>{copy.experienceHeading[1]}</i> {copy.experienceHeading[2]}</h2>
-        {resume && <a className="line-link" href={resume.href} target="_blank" rel="noreferrer">{copy.cv} ↗</a>}
-      </div>
-      <ul className="roles">{internshipEntries.map(job =>
-        <li key={job.institution}><span className="dates">{job.year}</span>
-          <div><h3>{job.institution}</h3><span>{job.role}</span></div>
-          {job.links.map(link => <a href={link.url} key={link.url} target="_blank" rel="noreferrer">{link.label} ↗</a>)}
-        </li>)}</ul>
-    </section>
+    <div id="experience" className="reel-step portfolio-root" data-scene="experience">
+      <section className="reel-plane wrap experience" aria-labelledby="roles-title">
+        <div className="sectionhead">
+          <h2 id="roles-title">{copy.experienceHeading[0]} <i>{copy.experienceHeading[1]}</i> {copy.experienceHeading[2]}</h2>
+          {resume && <a className="line-link" href={resume.href} target="_blank" rel="noreferrer">{copy.cv} ↗</a>}
+        </div>
+        <ul className="roles">{internshipEntries.map(job =>
+          <li key={job.institution}><span className="dates">{job.year}</span>
+            <div><h3>{job.institution}</h3><span>{job.role}</span></div>
+            {job.links.map(link => <a href={link.url} key={link.url} target="_blank" rel="noreferrer">{link.label} ↗</a>)}
+          </li>)}</ul>
+      </section>
+    </div>
   </>;
 }

@@ -1,0 +1,163 @@
+type Word = { from: HTMLElement; to: HTMLElement; start: DOMRect; end: DOMRect };
+
+function smooth(start: number, end: number, value: number) {
+  const k = Math.max(0, Math.min(1, (value - start) / (end - start)));
+  return k * k * (3 - 2 * k);
+}
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const cx = (r: DOMRect) => r.x + r.width / 2;
+const cy = (r: DOMRect) => r.y + r.height / 2;
+
+// The two chapter cards borrow ink from the pages on either side. Read
+// untransformed layout only on resize, never while scrubbing between frames.
+export function academicReel(root: HTMLElement) {
+  const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+  const home = find('[data-scene="home"]');
+  const statement = find(".intro .statement");
+  const publications = find(".chapter--publications");
+  const echo = find(".signature-echo");
+  const title = find(".chapter--publications .chapter-line");
+  const experience = find(".chapter--experience");
+  const bridgeTitle = find(".chapter--experience .chapter-line");
+  const writing = find('[data-scene="publications"]');
+  const research = find('[data-scene="experience"]');
+  const firstRule = find(".writing .sectionhead");
+  const lastRule = find(".writing .pub:last-of-type");
+  const nextRule = find(".experience .sectionhead");
+  let h = 0, width = 0, originX = 0, originY = 0, liftX = 0, liftY = 0, zoom = 1;
+  let first = 0, last = 0, next = 0, middle = 0;
+  let stacked = false, echoOnly = false;
+  let words: Word[] = [];
+
+  function reset() {
+    root.removeAttribute("data-match-cut");
+    root.removeAttribute("data-bridge");
+    home.style.removeProperty("--part");
+    for (const el of [echo, title, experience, publications, ...words.flatMap(w => [w.from, w.to])]) {
+      el.removeAttribute("style");
+    }
+  }
+
+  function measure(height: number) {
+    reset();
+    h = height;
+    for (const page of [home, writing, research]) {
+      page.querySelector<HTMLElement>(".reel-plane")!.style.transform = "";
+    }
+    const source = statement.getBoundingClientRect();
+    const header = innerHeight - h;
+    originX = source.left;
+    originY = source.top - home.getBoundingClientRect().bottom + h;
+    // On a tall, single-column home page the signature has already scrolled
+    // offscreen. Recall it in the centre rather than crossing the fixed nav.
+    echoOnly = originY < 0;
+    stacked = matchMedia("(max-width: 720px)").matches;
+    echo.style.width = source.width + "px";
+    echo.style.fontSize = getComputedStyle(statement).fontSize;
+    const range = document.createRange();
+    range.selectNodeContents(echo);
+    const ink = range.getBoundingClientRect();
+    width = root.clientWidth;
+    zoom = Math.min(width * (stacked ? .85 : .61) / ink.width, h * .21 / source.height, 2.4);
+    liftX = (width - ink.width * zoom) / 2;
+    liftY = (h - source.height * zoom) / 2;
+    words = Array.from(echo.querySelectorAll<HTMLElement>("[data-match]")).flatMap(from => {
+      const to = title.querySelector<HTMLElement>(`[data-match="${from.dataset.match}"]`);
+      return to ? [{ from, to, start: from.getBoundingClientRect(), end: to.getBoundingClientRect() }] : [];
+    });
+    first = firstRule.getBoundingClientRect().bottom - writing.getBoundingClientRect().top;
+    last = lastRule.getBoundingClientRect().bottom - writing.getBoundingClientRect().bottom + h;
+    next = nextRule.getBoundingClientRect().bottom - research.getBoundingClientRect().top;
+    middle = h * .55 + bridgeTitle.offsetHeight / 2;
+    // Match coordinates are relative to the echo, not the browser chrome.
+    for (const word of words) word.start.y -= header;
+  }
+
+  function match(p: number) {
+    const active = p > 0 && p < .86;
+    root.toggleAttribute("data-match-cut", active);
+    if (!active) return;
+
+    const lift = echoOnly ? 1 : smooth(.025, .236, p);
+    const x = mix(originX, liftX, lift);
+    const y = echoOnly ? liftY + h * .045 * (1 - smooth(.1, .27, p)) : mix(originY, liftY, lift);
+    const scale = mix(1, zoom, lift);
+    echo.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
+    echo.style.opacity = String(echoOnly ? smooth(.12, .23, p) : 1);
+    home.style.setProperty("--part", (echoOnly ? 0 : smooth(.015, .2, p) * .1 * h) + "px");
+    echo.style.setProperty("--rest", String(1 - smooth(.227, .298, p)));
+    const travel = smooth(.272, .443, p);
+    const rise = smooth(stacked ? .278 : .334, .447, p);
+    const handoff = smooth(.34, .38, p);
+    for (const { from, to, start, end } of words) {
+      // The two lines exchange reading order on narrow screens. Make room
+      // horizontally before crossing their baselines, then settle into type.
+      const arc = stacked ? Math.sin(Math.PI * travel) * width * .17 : 0;
+      const dx = cx(end) - liftX - cx(start) * zoom;
+      const dy = cy(end) - (innerHeight - h) - liftY - cy(start) * zoom;
+      const bend = end.y + end.height / 2 < innerHeight - h / 2 ? -arc : arc;
+      const size = smooth(stacked ? .36 : .325, .463, p);
+      const sx = end.width / (start.width * zoom);
+      const sy = end.height / (start.height * zoom);
+      from.style.transform = `translate3d(${(dx * travel + bend) / zoom}px,${dy * rise / zoom}px,0) scale(${mix(1,sx,size)},${mix(1,sy,size)})`;
+      to.style.transform = `translate3d(${dx * (travel - 1) + bend}px,${dy * (rise - 1)}px,0) scale(${mix(1/sx,1,size)},${mix(1/sy,1,size)})`;
+      from.style.opacity = String(1 - handoff);
+      to.style.opacity = String(handoff);
+    }
+    const release = smooth(.565, .81, p);
+    title.style.setProperty("--rest", String(smooth(.433, .506, p)));
+    title.style.setProperty("--rise", `${-release * .29 * h}px`);
+    title.style.setProperty("--size", String(1 - release * .24));
+    title.style.opacity = String(1 - smooth(.61, .766, p));
+  }
+
+  // The bottom hairline of the last paper stays in focus under the intertitle
+  // and becomes the heading rule of Research & Internships.
+  function rule(p: number) {
+    return mix(last, middle, smooth(0, .47, p)) + (next - middle) * smooth(.51, 1, p);
+  }
+  function bridge(p: number) {
+    root.toggleAttribute("data-bridge", p > 0 && p < 1);
+    if (p <= 0 || p >= 1) return;
+    const arrive = smooth(.178, .45, p);
+    const leave = smooth(.529, .749, p);
+    const width = 1 - .26 * smooth(.1, .445, p) * (1 - smooth(.535, .845, p));
+    experience.style.setProperty("--line-y", rule(p) + "px");
+    experience.style.setProperty("--line-width", String(width));
+    experience.style.setProperty("--weight", String(smooth(.34, .83, p)));
+    experience.style.setProperty("--words", String(smooth(.177, .346, p) * (1 - leave)));
+    experience.style.setProperty("--size", String(.88 + .12 * arrive + .055 * leave));
+    experience.style.setProperty("--drift", `${(1 - arrive) * .04 * h - leave * Math.max(175, .215 * h)}px`);
+  }
+
+  function position(name: string, plane: HTMLElement, enter: number, exit: number) {
+    let opacity: number, y: number;
+    let scale = 1;
+    if (name === "home" && exit > 0) {
+      opacity = 1 - smooth(.035, .27, exit);
+      y = exit * h * .72;
+      scale = 1 - .065 * (1 - opacity);
+    } else if (name === "publications" && enter < 1) {
+      opacity = smooth(.612, .803, enter);
+      y = (h * .7 - first) * (1 - smooth(.57, 1, enter)) - (1 - enter) * h;
+    } else if (name === "publications" && exit > 0) {
+      opacity = 1 - smooth(.065, .338, exit);
+      y = h * exit + rule(exit) - last;
+      plane.style.setProperty("--recede", `${-Math.max(560, h * .75) * exit}px`);
+      plane.style.setProperty("--tail", String(1 - smooth(.07, .234, exit)));
+    } else if (name === "experience" && enter < 1) {
+      opacity = smooth(.547, .782, enter);
+      plane.style.setProperty("--heading", String(smooth(.598, .727, enter)));
+      y = rule(enter) - next - h * (1 - enter);
+    } else return false;
+
+    plane.style.transform = opacity ? `translate3d(0,${y}px,0) scale(${scale})` : "";
+    plane.style.opacity = String(opacity);
+    plane.style.filter = name === "home" && opacity > 0 && opacity < 1 ? `blur(${(1 - opacity) * 6}px)` : "";
+    plane.toggleAttribute("data-passing", opacity < .65);
+    return true;
+  }
+
+  return { measure, match, bridge, reset, position };
+}

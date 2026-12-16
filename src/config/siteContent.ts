@@ -61,7 +61,7 @@ export const siteContent = {
     },
   },
   chapters: {
-    publications: { lead: "How machines", emphasis: "see the world." },
+    publications: { lead: "How machines", emphasis: "see the world.", match: ["machines", "world"] },
     experience: { lead: "Where I learned", emphasis: "to build." },
     travel: { lead: "The world", emphasis: "I explore." },
     contact: { lead: "The next", emphasis: "chapter." },
@@ -115,7 +115,7 @@ export const siteContent = {
     ariaLabel: "Interactive travel journey",
     backButton: "Back to Portfolio",
     backButtonAria: "Close journey and return to portfolio",
-    instructions: "Drag to rotate · Scroll or pinch to zoom · Select a highlighted country",
+    instructions: "Drag to rotate · Scroll to continue",
     closeDetails: "Close country details",
     photoPlaceholder: "Travel photography placeholder",
     regionalNote: "Regional map coming in a future update.",

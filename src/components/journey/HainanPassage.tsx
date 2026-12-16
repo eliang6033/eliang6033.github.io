@@ -11,89 +11,146 @@ function ease(a: number, b: number, t: number) {
   return k * k * (3 - 2 * k);
 }
 
-export function HainanPassage({ ready, finish }: { ready: boolean; finish: () => void }) {
+export type PassageStage = "shore" | "landing" | "globe";
+const interactiveOpacity = .25;
+
+interface PassageProps {
+  ready: boolean;
+  onStage: (stage: PassageStage) => void;
+  onFailure: () => void;
+}
+
+export function HainanPassage({ ready, onStage, onFailure }: PassageProps) {
   const layer = useRef<HTMLDivElement>(null);
   const canLand = useRef(ready);
-  useLayoutEffect(() => { canLand.current = ready; }, [ready]);
+  const refresh = useRef<() => void>();
+
+  useLayoutEffect(() => {
+    canLand.current = ready;
+    refresh.current?.();
+  }, [ready]);
 
   useLayoutEffect(() => {
     const root = layer.current!;
     const mode = root.parentElement!;
+    const dock = root.closest<HTMLElement>(".travel-dock")!;
+    const track = dock.parentElement!;
     const target = root.querySelector<HTMLElement>(".journey-passage")!;
     const photo = root.querySelector<HTMLImageElement>(".ascent-shore")!;
     const film = root.querySelector<HTMLCanvasElement>(".ascent-film")!;
     const ink = root.querySelector<HTMLCanvasElement>(".ascent-routes")!;
+    const box = new DOMRect();
     let shot: ReturnType<Awaited<ReturnType<typeof prepareAscent>>["create"]> | undefined;
     let live = true, compiled = false, decoded = false;
-    let frame = 0, previous = 0, clock = 0;
-    let box = target.getBoundingClientRect();
-    function measure() {
-      box = target.getBoundingClientRect();
-      shot?.resize(root.clientWidth, root.clientHeight);
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(root);
-    observer.observe(target);
-    film.addEventListener("webglcontextlost", finish);
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    preference.addEventListener("change", finish);
+    let frame = 0, previous = -1;
+    let engagedAt = 0;
+    let stage: PassageStage | undefined;
 
-    // Start the photograph independently of the renderer. Even an uncached
-    // visit gets the entire shot; loading time is not part of the film clock.
-    const image = photo.decode().then(() => {
-      decoded = true;
-      return photo;
-    }, () => undefined);
+    // Sticky offset is zero throughout the preceding title and stops growing
+    // as soon as the globe starts scrolling away. No elapsed-time playback.
+    function draw() {
+      frame = 0;
+      if (!live || !compiled || !shot) return;
+      const rail = track.getBoundingClientRect();
+      const viewport = dock.getBoundingClientRect();
+      const span = rail.height - viewport.height;
+      const offset = viewport.top - rail.top;
+      // Sticky positioning can land on a fractional CSS pixel on phones.
+      const progress = offset >= span - 1 ? 1 : offset <= 1 ? 0 : offset / span;
+      if (progress === previous) return;
+      previous = progress;
+
+      // Compute the entire frame, even on a large jump backwards. A delayed
+      // map can hold the last flight frame but never advance the shot.
+      const t = progress * shot.finishAt;
+      const scale = Math.max(.12, 1.25 - .15 * t - .82 * ease(1.43, 2.29, t));
+      // Hand control to the map while the last trails are still fading,
+      // rather than requiring a scroll to the very last pixel of the rail.
+      const landing = canLand.current ? ease(shot.alignAt, shot.finishAt - .3, t) : 0;
+      const next = landing >= interactiveOpacity ? "globe" : t >= shot.alignAt ? "landing" : "shore";
+      if (stage !== next) {
+        stage = next;
+        onStage(next);
+      }
+      // A click or drag clears the overlay without changing scroll position.
+      // Scrubbing back gently restores the trails, even after an early click.
+      if (!landing) engagedAt = 0;
+      const engaged = engagedAt ? ease(shot.alignAt, engagedAt, t) : 0;
+      const blend = Math.max(landing, engaged);
+      mode.style.setProperty("--landing", String(blend));
+      root.style.setProperty("--caption", String(ease(.14, .66, t) * (1 - ease(2.69, 3.06, t))));
+      photo.style.transform = `scale(${scale})`;
+      photo.style.opacity = decoded ? String(1 - ease(1, 1.43, t)) : "0";
+      film.style.opacity = String((decoded ? ease(.82, 1, t) : 1) * (1 - blend));
+      ink.style.opacity = String(1 - engaged);
+      ink.style.visibility = t < 1.93 || progress === 1 ? "hidden" : "visible";
+      if (engaged < 1 && (progress < 1 || !canLand.current) && (t >= .82 || !decoded)) {
+        try { shot.paint(t, box, scale); } catch { onFailure(); }
+      }
+      root.removeAttribute("data-waiting");
+    }
+
+    function schedule() {
+      if (live && !frame) frame = requestAnimationFrame(draw);
+    }
+    function invalidate() {
+      previous = -1;
+      schedule();
+    }
+    function engage() {
+      if (stage !== "globe" || !shot || previous <= 0 || previous === 1) return;
+      const t = previous * shot.finishAt;
+      if (engagedAt && t >= engagedAt) return;
+      engagedAt = t;
+      invalidate();
+    }
+    function drag(event: PointerEvent) {
+      if (!event.buttons || !(event.target instanceof HTMLCanvasElement)) return;
+      if (event.pointerType === "touch" && Math.abs(event.movementX) <= Math.abs(event.movementY)) return;
+      engage();
+    }
+    function measure() {
+      box.x = target.offsetLeft;
+      box.y = target.offsetTop;
+      box.width = target.clientWidth;
+      box.height = target.clientHeight;
+      shot?.resize(root.clientWidth, root.clientHeight);
+      invalidate();
+    }
+    refresh.current = invalidate;
+    const observer = new ResizeObserver(measure);
+    for (const el of [root, target, track]) observer.observe(el);
+    window.addEventListener("scroll", schedule, { passive: true });
+    mode.addEventListener("click", engage, true);
+    mode.addEventListener("focusin", engage);
+    mode.addEventListener("pointermove", drag, { capture: true, passive: true });
+    film.addEventListener("webglcontextlost", onFailure);
+
+    const image = photo.decode().then(() => photo, () => undefined);
     void Promise.all([prepareAscent(), image]).then(async ([{ create, layers }, source]) => {
       if (!live) return;
+      decoded = Boolean(source);
       shot = create(film, ink, layers, landingView, source);
       measure();
       await shot.prepare();
       compiled = true;
-    }).catch(() => { if (live) finish(); });
+      invalidate();
+    }).catch(() => { if (live) onFailure(); });
 
-    function tick(now: number) {
-      if (!live) return;
-      const dt = previous ? Math.min(.067, (now - previous) / 1000) : 0;
-      previous = now;
-      if (!document.hidden && (decoded || compiled)) {
-        // A little more time to take in the palms before the camera accelerates.
-        clock += dt * (decoded ? .6 + .4 * ease(.6, 1, clock) : 1);
-        if (root.hasAttribute("data-waiting")) root.removeAttribute("data-waiting");
-        if (!compiled) clock = Math.min(clock, .96);
-        if (shot && !canLand.current) clock = Math.min(clock, shot.alignAt);
-      }
-      const t = clock;
-      const scale = Math.max(.12, 1.25 - .15 * t - .82 * ease(1.43, 2.29, t));
-      if (t < 1.6) {
-        photo.style.transform = `scale(${scale})`;
-        photo.style.opacity = decoded ? String(ease(0, .29, t) * (1 - ease(1, 1.43, t))) : "0";
-        film.style.opacity = String(ease(decoded ? .82 : 0, decoded ? 1 : .35, t));
-      }
-      if (t < 3.2) {
-        root.style.setProperty("--caption", String(ease(.22, .72, t) * (1 - ease(2.69, 3.06, t))));
-      }
-      if (shot && compiled && (t >= .8 || !decoded)) {
-        try { shot.paint(t, box, scale); } catch { finish(); return; }
-        if (t >= shot.alignAt && canLand.current) {
-          mode.style.setProperty("--landing", "1");
-          film.style.opacity = String(1 - ease(shot.alignAt, shot.alignAt + .65, t));
-        }
-        if (t >= shot.finishAt) { finish(); return; }
-      }
-      frame = requestAnimationFrame(tick);
-    }
-    frame = requestAnimationFrame(tick);
     return () => {
       live = false;
+      refresh.current = undefined;
       cancelAnimationFrame(frame);
-      preference.removeEventListener("change", finish);
-      film.removeEventListener("webglcontextlost", finish);
+      window.removeEventListener("scroll", schedule);
+      mode.removeEventListener("click", engage, true);
+      mode.removeEventListener("focusin", engage);
+      mode.removeEventListener("pointermove", drag, true);
+      film.removeEventListener("webglcontextlost", onFailure);
       observer.disconnect();
       shot?.dispose();
       mode.style.removeProperty("--landing");
     };
-  }, [finish]);
+  }, [onStage, onFailure]);
 
   return (
     <div className="ascent" aria-hidden="true" ref={layer} data-waiting="">

@@ -28,7 +28,9 @@ function fly(
   const overlap = turn * .74;
   const unfold = 1080;
   const total = overlap + unfold;
-  let rect = stage.getBoundingClientRect();
+  // The globe and the transfer canvas are siblings in the same atlas scene.
+  const stageRect = () => new DOMRect(stage.offsetLeft, stage.offsetTop, stage.clientWidth, stage.clientHeight);
+  let rect = stageRect();
   let samples: TravelView[] | undefined;
   let projection: ReturnType<typeof createProjection> = null;
   let previous = performance.now();
@@ -42,7 +44,7 @@ function fly(
   controls.enabled = false;
   void loadTravelPoints().then(points => { if (!disposed) samples = points.samples[iso]; });
   const resize = new ResizeObserver(() => {
-    rect = stage.getBoundingClientRect();
+    rect = stageRect();
     projection = null;
   });
   resize.observe(stage);

@@ -155,8 +155,6 @@ export const travelMapContent = {
   countryLabelSeparator: "·",
   countryListLabel: "Visited countries",
   countryListToggleLabel: "Countries",
-  rotate: "Drag to rotate",
-  zoom: "Scroll or pinch to zoom",
   unavailable: "The interactive globe is unavailable. Select a country to explore its travel record.",
 } as const;
 
