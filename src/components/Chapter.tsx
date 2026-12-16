@@ -18,30 +18,42 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     const frames = Array.from(root.querySelectorAll<HTMLElement>(".reel-step"), step => ({
       step, plane: step.querySelector<HTMLElement>(".reel-plane")!,
       title: step.previousElementSibling?.matches(".chapter") ? step.previousElementSibling as HTMLElement : null,
-      name: step.dataset.scene!, last: NaN,
+      name: step.dataset.scene!, last: NaN, extra: 0,
     }));
     const academic = academicReel(root);
     let raf = 0;
     let measure = true;
     const draw = () => {
       raf = 0;
-      if (reduced.matches) return;
       const top = nav.offsetHeight;
+      if (reduced.matches) {
+        const { top: start, bottom } = frames[3].step.getBoundingClientRect();
+        nav.toggleAttribute("data-over-film", start <= top * 1.5 && bottom > top / 2);
+        return;
+      }
       const h = Math.max(1, innerHeight - top);
       if (measure) {
-        academic.measure(h);
+        for (const frame of frames) {
+          frame.extra = parseFloat(getComputedStyle(frame.step).marginTop) || 0;
+        }
+        academic.measure(top);
         measure = false;
       }
-      const progress = frames.map(({ step }) => Math.max(0, Math.min(1,
-        1 - (step.getBoundingClientRect().top - top) / h)));
-      frames.forEach(({ name, title, plane, last }, i) => {
+      const progress = frames.map(({ step, name, extra }) => {
+        const height = name === "publications" || name === "experience" ? academic.height : h;
+        return Math.max(0, Math.min(1, 1 - (step.getBoundingClientRect().top - top) / (height + extra)));
+      });
+      frames.forEach(({ name, title, plane, last, extra }, i) => {
         const enter = progress[i], exit = progress[i + 1] ?? 0;
         const pos = enter + exit;
         if (last === pos) return;
         frames[i].last = pos;
         if (name === "publications") academic.match(enter);
         if (name === "experience") academic.bridge(enter);
-        if (academic.position(name, plane, enter, exit)) return;
+        // Cancel only the extra distance the document has moved. Both sides
+        // of a cut now share one reversible playhead, including on a fling.
+        const offset = (enter - 1) * extra + exit * (frames[i + 1]?.extra ?? 0);
+        if (academic.position(name, plane, enter, exit, offset)) return;
         const travel = name === "travel";
         const closing = name === "contact";
         // The travel title is completely gone before the coast comes in.
@@ -56,9 +68,10 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
           : .76 * Math.max(0, exit - .12);
         // Slip the two planes behind one another, but restore exact CSS pixels
         // when reading or interacting (especially for WebGL pointer picking).
-        plane.style.transform = !shift || !alpha ? "" :
-          `translate3d(0,${shift * h}px,0) scale(${1 - depth * .075})`;
-        if (travel) plane.style.setProperty("--shore-inset", `${(enter - 1) * h}px`);
+        const y = travel ? 0 : shift * h + offset;
+        plane.style.transform = !y || !alpha ? "" :
+          `translate3d(0,${y}px,0) scale(${1 - depth * .075})`;
+        if (travel) plane.style.setProperty("--shore-inset", `${(enter - 1) * h + offset}px`);
         plane.style.opacity = String(alpha);
         plane.style.filter = !travel && depth && alpha ? `blur(${depth * 8}px)` : "";
         const detail = closing ? smooth(.52, .85, enter) : alpha;
@@ -75,13 +88,21 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       });
       root.style.setProperty("--page-light", String(smooth(.16,.58,progress[1])));
       root.style.setProperty("--page-mist", String(smooth(.12,.67,progress[2])));
-      root.style.setProperty("--page-night", String(smooth(.705,1,progress[3]) * (1 - smooth(.11,.47,progress[4]))));
+      const night = smooth(.705,1,progress[3]) * (1 - smooth(.11,.47,progress[4]));
+      root.style.setProperty("--page-night", String(night));
+      // Dissolve the glass during the title, then bring back just the blur
+      // as the directory passes beneath the links on the way to Contact.
+      const glass = 1 - smooth(.32,.83,progress[3]) * (1 - smooth(.01,.19,progress[4]));
+      nav.style.setProperty("--glass", String(glass));
+      nav.toggleAttribute("data-over-film", night >= .36);
       root.style.setProperty("--page-end", String(smooth(.1,.62,progress[4])));
     };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
     const reset = () => {
       academic.reset();
       measure = true;
+      nav.style.removeProperty("--glass");
+      nav.removeAttribute("data-over-film");
       frames.forEach(frame => {
         frame.last = NaN;
         frame.plane.removeAttribute("style");

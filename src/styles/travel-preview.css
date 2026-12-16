@@ -4,13 +4,24 @@
   height: var(--frame);
 }
 .travel-dock .reel-plane {
-  height: 100%;
+  /* Only the backdrop and the Hainan shot bleed beneath the fixed mast.
+     The dock still measures one frame for the scroll and flight timelines. */
+  top: calc(-1 * var(--header));
+  height: calc(100% + var(--header));
   overflow: clip;
   background: var(--atlas-globe-rim);
+}
+.travel-dock .atlas-scene { top: var(--header); }
+.travel-dock .journey-passage,
+.travel-dock .journey-mode > :is(.journey-mode__topbar, .journey-loading-frame) {
+  margin-top: var(--header);
 }
 @media screen and (prefers-reduced-motion: no-preference) {
   [data-scene="travel"]:not(:has([data-no-passage], [role=alert])) {
     min-height: calc(var(--frame) + clamp(1000px, 210svh, 2360px));
+    @media (max-width:720px) {
+      min-height: calc(var(--frame) + clamp(1450px, 285svh, 2700px));
+    }
   }
   .travel-dock {
     position: sticky;

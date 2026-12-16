@@ -25,7 +25,7 @@ export function academicReel(root: HTMLElement) {
   const firstRule = find(".writing .sectionhead");
   const lastRule = find(".writing .pub:last-of-type");
   const nextRule = find(".experience .sectionhead");
-  let h = 0, width = 0, originX = 0, originY = 0, liftX = 0, liftY = 0, zoom = 1;
+  let h = 0, header = 0, width = 0, originX = 0, originY = 0, liftX = 0, liftY = 0, zoom = 1;
   let first = 0, last = 0, next = 0, middle = 0;
   let stacked = false, echoOnly = false;
   let words: Word[] = [];
@@ -39,14 +39,14 @@ export function academicReel(root: HTMLElement) {
     }
   }
 
-  function measure(height: number) {
+  function measure(top: number) {
     reset();
-    h = height;
+    header = top;
+    h = Math.max(1, publications.offsetHeight);
     for (const page of [home, writing, research]) {
       page.querySelector<HTMLElement>(".reel-plane")!.style.transform = "";
     }
     const source = statement.getBoundingClientRect();
-    const header = innerHeight - h;
     originX = source.left;
     originY = source.top - home.getBoundingClientRect().bottom + h;
     // On a tall, single-column home page the signature has already scrolled
@@ -84,20 +84,24 @@ export function academicReel(root: HTMLElement) {
     const y = echoOnly ? liftY + h * .045 * (1 - smooth(.1, .27, p)) : mix(originY, liftY, lift);
     const scale = mix(1, zoom, lift);
     echo.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
-    echo.style.opacity = String(echoOnly ? smooth(.12, .23, p) : 1);
+    const recall = stacked ? smooth(.085, .168, p) : smooth(.12, .23, p);
+    echo.style.opacity = String(echoOnly ? recall : 1);
     home.style.setProperty("--part", (echoOnly ? 0 : smooth(.015, .2, p) * .1 * h) + "px");
-    echo.style.setProperty("--rest", String(1 - smooth(.227, .298, p)));
-    const travel = smooth(.272, .443, p);
-    const rise = smooth(stacked ? .278 : .334, .447, p);
-    const handoff = smooth(.34, .38, p);
+    // On phones let the recalled sentence settle before exchanging words.
+    // Keep both copies on exactly the same clock through the handoff.
+    const swap = stacked ? p - .055 : p;
+    echo.style.setProperty("--rest", String(1 - smooth(.227, .298, swap)));
+    const travel = smooth(.272, .443, swap);
+    const rise = smooth(stacked ? .278 : .334, .447, swap);
+    const handoff = smooth(.34, .38, swap);
     for (const { from, to, start, end } of words) {
       // The two lines exchange reading order on narrow screens. Make room
       // horizontally before crossing their baselines, then settle into type.
       const arc = stacked ? Math.sin(Math.PI * travel) * width * .17 : 0;
       const dx = cx(end) - liftX - cx(start) * zoom;
-      const dy = cy(end) - (innerHeight - h) - liftY - cy(start) * zoom;
-      const bend = end.y + end.height / 2 < innerHeight - h / 2 ? -arc : arc;
-      const size = smooth(stacked ? .36 : .325, .463, p);
+      const dy = cy(end) - header - liftY - cy(start) * zoom;
+      const bend = cy(end) < header + h / 2 ? -arc : arc;
+      const size = smooth(stacked ? .36 : .325, .463, swap);
       const sx = end.width / (start.width * zoom);
       const sy = end.height / (start.height * zoom);
       from.style.transform = `translate3d(${(dx * travel + bend) / zoom}px,${dy * rise / zoom}px,0) scale(${mix(1,sx,size)},${mix(1,sy,size)})`;
@@ -105,11 +109,11 @@ export function academicReel(root: HTMLElement) {
       from.style.opacity = String(1 - handoff);
       to.style.opacity = String(handoff);
     }
-    const release = smooth(.565, .81, p);
-    title.style.setProperty("--rest", String(smooth(.433, .506, p)));
+    const release = smooth(stacked ? .66 : .565, .81, p);
+    title.style.setProperty("--rest", String(smooth(.433, .506, swap)));
     title.style.setProperty("--rise", `${-release * .29 * h}px`);
     title.style.setProperty("--size", String(1 - release * .24));
-    title.style.opacity = String(1 - smooth(.61, .766, p));
+    title.style.opacity = String(1 - (stacked ? smooth(.68, .815, p) : smooth(.61, .766, p)));
   }
 
   // The bottom hairline of the last paper stays in focus under the intertitle
@@ -131,16 +135,16 @@ export function academicReel(root: HTMLElement) {
     experience.style.setProperty("--drift", `${(1 - arrive) * .04 * h - leave * Math.max(175, .215 * h)}px`);
   }
 
-  function position(name: string, plane: HTMLElement, enter: number, exit: number) {
+  function position(name: string, plane: HTMLElement, enter: number, exit: number, offset: number) {
     let opacity: number, y: number;
     let scale = 1;
     if (name === "home" && exit > 0) {
-      opacity = 1 - smooth(.035, .27, exit);
+      opacity = 1 - smooth(.035, stacked && echoOnly ? .175 : .27, exit);
       y = exit * h * .72;
       scale = 1 - .065 * (1 - opacity);
     } else if (name === "publications" && enter < 1) {
-      opacity = smooth(.612, .803, enter);
-      y = (h * .7 - first) * (1 - smooth(.57, 1, enter)) - (1 - enter) * h;
+      opacity = stacked ? smooth(.68, .85, enter) : smooth(.612, .803, enter);
+      y = (h * .7 - first) * (1 - smooth(stacked ? .65 : .57, 1, enter)) - (1 - enter) * h;
     } else if (name === "publications" && exit > 0) {
       opacity = 1 - smooth(.065, .338, exit);
       y = h * exit + rule(exit) - last;
@@ -152,12 +156,12 @@ export function academicReel(root: HTMLElement) {
       y = rule(enter) - next - h * (1 - enter);
     } else return false;
 
-    plane.style.transform = opacity ? `translate3d(0,${y}px,0) scale(${scale})` : "";
+    plane.style.transform = opacity ? `translate3d(0,${y + offset}px,0) scale(${scale})` : "";
     plane.style.opacity = String(opacity);
     plane.style.filter = name === "home" && opacity > 0 && opacity < 1 ? `blur(${(1 - opacity) * 6}px)` : "";
     plane.toggleAttribute("data-passing", opacity < .65);
     return true;
   }
 
-  return { measure, match, bridge, reset, position };
+  return { measure, match, bridge, reset, position, get height() { return h; } };
 }

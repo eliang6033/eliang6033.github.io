@@ -107,6 +107,17 @@
   /* Leave room to bring the last links of tall phone layouts into reach
      before the next title starts to take focus. */
   @media (max-width:720px) {
+    /* Browser chrome can expand on the first reverse swipe. Keep the
+       typography stage fixed while the full-bleed travel shot fills 100dvh. */
+    :is(.chapter--publications, .chapter--experience, [data-scene="home"], [data-scene="publications"]) {
+      --frame: calc(100svh - var(--header));
+    }
+    .chapter--publications, .chapter--experience { height: var(--frame); }
+    /* Extra native scroll distance, not a timed animation. The first cut
+       has two complete sentences to read, unlike the later intertitles. */
+    #site [data-scene="publications"] { margin-top: clamp(660px, 110svh, 1040px); }
+    #site [data-scene="experience"], #site [data-scene="travel"] { margin-top: clamp(300px, 52svh, 540px); }
+    #site [data-scene="contact"] { margin-top: clamp(180px, 32svh, 320px); }
     #site .reel-step .intro { padding-bottom: max(61px, .34 * var(--frame)); }
     #site .reel-step .writing { padding-bottom: max(28px, .2 * var(--frame)); }
   }

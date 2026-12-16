@@ -31,10 +31,60 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) .line-link:hover, :where(.portfolio-root) .social a:hover span, :where(.portfolio-root) .links a:hover, :where(.portfolio-root) .roles a:hover {text-decoration-color:currentColor}
 :where(.portfolio-root) .wrap {width:min(90%,1176px);margin-inline:auto}
 :where(.portfolio-root) #home {height:var(--header)}
-:where(.portfolio-root) header {position:fixed;z-index:10;inset:0 0 auto;background:var(--sage);background:color-mix(in srgb,var(--sage) 96%,transparent);backdrop-filter:blur(16px)}
+:where(.portfolio-root) header {
+  position:fixed;z-index:10;inset:0 0 auto;
+  --glass:1;
+  --sheet:color-mix(in srgb,var(--mist) calc(100% * var(--page-mist,0)),var(--paper));
+  --tint:color-mix(in srgb,var(--sheet) calc(100% * var(--page-light,0) * (1 - var(--page-end,0))),var(--sage));
+}
+/* Keep frost separate from the type. Its soft edge dissolves completely
+   before the photograph; the second layer is only a graduated exposure. */
+:where(.portfolio-root) header::before,
+:where(.portfolio-root) header::after {
+  content:"";position:absolute;inset:0 0 -14px;z-index:-1;pointer-events:none;
+}
+:where(.portfolio-root) header::before {
+  background-color:color-mix(in srgb,var(--tint) 58%,transparent);
+  -webkit-backdrop-filter:blur(16px);
+  backdrop-filter:blur(16px);
+  -webkit-mask-image:linear-gradient(black 68%,transparent);
+  mask-image:linear-gradient(black 68%,transparent);
+  opacity:var(--glass);
+}
+:where(.portfolio-root) header::after {
+  bottom:-110%;
+  background:linear-gradient(to bottom,rgba(5,18,14,.70),rgba(5,18,14,.56) 30%,rgba(5,18,14,.18) 65%,transparent);
+  opacity:0;
+}
+:where(.portfolio-root) header[data-over-film] {
+  --glass:0;
+  --accent:var(--sage-light);
+  --rule:color-mix(in srgb,currentColor 27%,transparent);
+  color:var(--paper);
+  text-shadow:0 1px 4px rgba(5,18,14,.46);
+}
+:where(.portfolio-root) header[data-over-film]::before { background-color:transparent; }
+:where(.portfolio-root) header[data-over-film]::after { opacity:1; }
+:where(.portfolio-root) header[data-over-film] .mast { border-bottom-color:transparent; }
+:where(.portfolio-root) header[data-over-film] :focus-visible { outline-color:currentColor; }
+@media(prefers-reduced-motion:no-preference) {
+  :where(.portfolio-root) header::before { transition:background-color .2s ease; }
+  :where(.portfolio-root) header::after { transition:opacity .2s ease; }
+  :where(.portfolio-root) header .identity i { transition:color .2s; }
+}
+@media(max-width:720px) {
+  :where(.portfolio-root) header[data-over-film] nav {
+    background:color-mix(in srgb,var(--atlas-globe-rim) 90%,transparent);
+    -webkit-backdrop-filter:blur(18px);
+    backdrop-filter:blur(18px);
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  :where(.portfolio-root) header :is(.identity i,a,button) { transition:none; }
+}
 :where(.portfolio-root) .mast, :where(.portfolio-root) nav, :where(.portfolio-root) .identity, :where(.portfolio-root) nav a, :where(.portfolio-root) nav button, :where(.portfolio-root) .actions, :where(.portfolio-root) .actions a, :where(.portfolio-root) .social, :where(.portfolio-root) .social a, :where(.portfolio-root) .links, :where(.portfolio-root) .sectionhead, :where(.portfolio-root) footer, :where(.portfolio-root) .credits, :where(.portfolio-root) #replay, :where(.portfolio-root) .dialog-head {display:flex;align-items:center}
 :where(.portfolio-root) .mast, :where(.portfolio-root) .sectionhead, :where(.portfolio-root) footer, :where(.portfolio-root) .credits, :where(.portfolio-root) .dialog-head {justify-content:space-between}
-:where(.portfolio-root) .mast {height:var(--header);border-bottom:1px solid var(--rule)}
+:where(.portfolio-root) .mast {height:var(--header);border-bottom:1px solid color-mix(in srgb,var(--rule) calc(68% * var(--glass)),transparent)}
 :where(.portfolio-root) .identity {font-weight:500;gap:12px;min-height:44px;letter-spacing:-.015em}
 :where(.portfolio-root) .identity i {font:italic 500 30px/1 var(--display);border-right:1px solid var(--rule);padding-right:11px}
 :where(.portfolio-root) nav {gap:clamp(16px,2.2vw,32px)}
