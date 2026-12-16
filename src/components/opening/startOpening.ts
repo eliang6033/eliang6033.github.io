@@ -16,11 +16,13 @@ const smooth = (lo: number, hi: number, t: number) => {
   const x = clamp((t - lo) / (hi - lo));
   return x ** 3 * (10 + x * (-15 + 6 * x));
 };
-// Fit the title and the valley into the same 14.8 s film, without retiming the lens move.
-const filmTitleMs = 1700, pullbackMs = filmTitleMs + 3500;
+// Only the hold changes; the fades and all subsequent shots keep their timing.
+const titleFadeInMs = 510, titleHoldMs = 1290, titleFadeOutMs = 600;
+const filmTitleMs = titleFadeInMs + titleHoldMs + titleFadeOutMs;
+const pullbackMs = filmTitleMs + 3500;
 const leadInMs = pullbackMs + 3500, orbitMs = 4650;
 const nameStartMs = leadInMs + 3200;
-const durationMs = Math.max(14800, nameStartMs + typeDurationMs);
+const durationMs = nameStartMs + Math.max(2900, typeDurationMs);
 const shotTime = (progress: number) => Math.min(1, (progress * durationMs - leadInMs) / orbitMs);
 type Lens = { x: number; y: number; rx: number };
 
@@ -144,7 +146,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   function draw(progress: number) {
     const ms = progress * durationMs;
     const valleyMs = ms - filmTitleMs;
-    filmTitle.style.opacity = String(ease(ms, 0, 510) * (1 - ease(ms, 1100, filmTitleMs)));
+    filmTitle.style.opacity = String(ease(ms, 0, titleFadeInMs) * (1 - ease(ms, filmTitleMs - titleFadeOutMs, filmTitleMs)));
     exposure.style.opacity = String(1 - ease(valleyMs, 0, 1860));
     location.style.opacity = String(ease(valleyMs, 540, 1140) * (1 - smooth(2790, 3480, valleyMs)));
     title.style.opacity = String(ease(valleyMs, 740, 1480));
