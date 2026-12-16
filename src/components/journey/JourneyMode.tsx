@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ChevronDown, RotateCcw } from "lucide-react";
+import { ArrowLeft, ChevronDown, RotateCcw, X } from "lucide-react";
 import {
   Component,
   type ReactNode,
@@ -337,7 +337,7 @@ export default memo(function JourneyMode({ onClose, onReplay, onReady, initialVi
             <button type="button" aria-label={content.closeDetails} onClick={() => {
               keyboardReturnCountry.current = selectedLocation.isoCode;
               handleSelectLocation(null);
-            }}>×</button>
+            }}><X size="1.1em" strokeWidth={1.7} aria-hidden="true" /></button>
           </div>
           {selectedLocation.cities?.length ? (
             <p>{selectedLocation.cities.filter(place => typeof place === "string" || place.layout !== "wide")

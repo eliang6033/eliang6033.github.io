@@ -144,13 +144,16 @@
 .journey-map-key[hidden] {display: none}
 .journey-map-key p, .selection-note p, .journey-globe-unavailable { color: var(--atlas-muted) }
 .selection-note { flex-direction: column; gap: 4px; text-align: center; bottom: max(8px,env(safe-area-inset-bottom)) }
-.selection-note div { display: flex; align-items: center; justify-content: center; gap: 12px }
-.selection-note strong { font: 500 19px/1.14 var(--folio-serif); letter-spacing: -.03em }
-.selection-note span { color: var(--tier-edge) }
+.selection-note div {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  font: 400 18px/1.2 var(--folio-serif);
+}
+.selection-note strong { font: inherit; letter-spacing: -.02em }
+.selection-note span { color: var(--tier-edge); font-variant-numeric: lining-nums tabular-nums }
 .selection-note p { max-width: 94%; text-wrap: balance }
 .selection-note button {
   display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0;
-  font: normal 22px/1 Arial; color: var(--atlas-paper); background: none; pointer-events: auto; cursor: pointer;
+  font: inherit; color: var(--atlas-paper); background: none; pointer-events: auto; cursor: pointer;
 }
 .selection-note button:hover {color: var(--tier-edge)}
 .journey-globe-unavailable { padding: 20px; width: min(100%, 28rem); text-align: center; text-wrap: balance }

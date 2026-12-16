@@ -49,17 +49,17 @@ export function academicReel(root: HTMLElement) {
     const source = statement.getBoundingClientRect();
     originX = source.left;
     originY = source.top - home.getBoundingClientRect().bottom + h;
-    // On a tall, single-column home page the signature has already scrolled
-    // offscreen. Recall it in the centre rather than crossing the fixed nav.
-    echoOnly = originY < 0;
     stacked = matchMedia("(max-width: 720px)").matches;
+    // The phone layout keeps the signature below the portrait. Always lift
+    // it from that exact position, even if a short viewport clips a line.
+    echoOnly = !stacked && originY < 0;
     echo.style.width = source.width + "px";
     echo.style.fontSize = getComputedStyle(statement).fontSize;
     const range = document.createRange();
     range.selectNodeContents(echo);
     const ink = range.getBoundingClientRect();
     width = root.clientWidth;
-    zoom = Math.min(width * (stacked ? .85 : .61) / ink.width, h * .21 / source.height, 2.4);
+    zoom = Math.min(width * (stacked ? .91 : .61) / ink.width, h * .21 / source.height, 2.4);
     liftX = (width - ink.width * zoom) / 2;
     liftY = (h - source.height * zoom) / 2;
     words = Array.from(echo.querySelectorAll<HTMLElement>("[data-match]")).flatMap(from => {
@@ -79,15 +79,16 @@ export function academicReel(root: HTMLElement) {
     root.toggleAttribute("data-match-cut", active);
     if (!active) return;
 
-    const lift = echoOnly ? 1 : smooth(.025, .236, p);
+    const lift = echoOnly ? 1 : stacked ? smooth(0, .2, p) : smooth(.025, .236, p);
     const x = mix(originX, liftX, lift);
     const y = echoOnly ? liftY + h * .045 * (1 - smooth(.1, .27, p)) : mix(originY, liftY, lift);
     const scale = mix(1, zoom, lift);
     echo.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
-    const recall = stacked ? smooth(.085, .168, p) : smooth(.12, .23, p);
-    echo.style.opacity = String(echoOnly ? recall : 1);
-    home.style.setProperty("--part", (echoOnly ? 0 : smooth(.015, .2, p) * .1 * h) + "px");
-    // On phones let the recalled sentence settle before exchanging words.
+    echo.style.opacity = String(echoOnly ? smooth(.12, .23, p) : 1);
+    // Keep the bio below the moving lines until the rest of the hero fades.
+    const part = stacked ? y - originY + h * .1 * lift : smooth(.015, .2, p) * .1 * h;
+    home.style.setProperty("--part", (echoOnly ? 0 : part) + "px");
+    // On phones let the lifted sentence settle before exchanging words.
     // Keep both copies on exactly the same clock through the handoff.
     const swap = stacked ? p - .055 : p;
     echo.style.setProperty("--rest", String(1 - smooth(.227, .298, swap)));
@@ -139,7 +140,7 @@ export function academicReel(root: HTMLElement) {
     let opacity: number, y: number;
     let scale = 1;
     if (name === "home" && exit > 0) {
-      opacity = 1 - smooth(.035, stacked && echoOnly ? .175 : .27, exit);
+      opacity = 1 - smooth(.035, stacked ? .175 : .27, exit);
       y = exit * h * .72;
       scale = 1 - .065 * (1 - opacity);
     } else if (name === "publications" && enter < 1) {

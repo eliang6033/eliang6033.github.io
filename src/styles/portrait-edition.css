@@ -224,9 +224,12 @@ body:has(#guide[open]) { overflow:hidden; }
  :where(.portfolio-root) #menu[aria-expanded=false] .lucide-x, :where(.portfolio-root) #menu[aria-expanded=true] .lucide-menu {display:none}
  :where(.portfolio-root) nav {position:absolute;left:0;right:0;top:100%;max-height:calc(100dvh - var(--header));overflow-y:auto;overscroll-behavior:contain;padding:6px 5% 14px;flex-direction:column;align-items:stretch;gap:2px;background:var(--bg);border-bottom:1px solid var(--rule);box-shadow:0 18px 24px #4334110b}
  :where(.portfolio-root) #menu[aria-expanded=false]+nav {display:none}
- :where(.portfolio-root) .intro {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;gap:16px;padding:21px 0 61px;min-height:0;width:min(90%,clamp(284px,37.5svh,375px));}
- :where(.portfolio-root) .portrait {grid-area:2/1;justify-self:center;width:100%}
- :where(.portfolio-root) .bio {grid-area:3/1}
+ /* Keep the original signature in the frame when the portrait recedes. */
+ :where(.portfolio-root) .intro {container-type:inline-size;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(5,auto);gap:0;padding:21px 0 61px;min-height:0;width:min(90%,clamp(284px,37.5svh,375px));}
+ :where(.portfolio-root) .title-block {display:contents}
+ :where(.portfolio-root) .portrait {grid-area:3/1;justify-self:center;width:100%;margin-top:16px}
+ :where(.portfolio-root) .statement {grid-area:4/1;margin-top:16px}
+ :where(.portfolio-root) .bio {grid-area:5/1;margin-top:16px}
  :where(.portfolio-root) .kicker {font-size:clamp(14px,4.8cqi,16px);letter-spacing:.02em;word-spacing:clamp(0px,25cqi - 4.95em,.7em);margin-bottom:9px}
  :where(.portfolio-root) h1 {font-size:clamp(51px,14.6vw,77px)}
  :where(.portfolio-root) .degree {margin:0}

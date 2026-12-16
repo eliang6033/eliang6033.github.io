@@ -118,7 +118,7 @@
     #site [data-scene="publications"] { margin-top: clamp(660px, 110svh, 1040px); }
     #site [data-scene="experience"], #site [data-scene="travel"] { margin-top: clamp(300px, 52svh, 540px); }
     #site [data-scene="contact"] { margin-top: clamp(180px, 32svh, 320px); }
-    #site .reel-step .intro { padding-bottom: max(61px, .34 * var(--frame)); }
+    #site .reel-step .intro { padding-bottom: clamp(16px, var(--frame) - 300px, .34 * var(--frame)); }
     #site .reel-step .writing { padding-bottom: max(28px, .2 * var(--frame)); }
   }
 }
