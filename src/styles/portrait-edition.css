@@ -10,6 +10,8 @@
   scroll-padding-top:calc(var(--header) + 18px);
 }
 html:not(.journey-mode-active),html:not(.journey-mode-active) body { background:var(--bg); }
+/* A direct link should land on the text, not scrub through the chapters. */
+html:not(.journey-mode-active) {scroll-behavior:auto}
 body:has(#guide[open]) { overflow:hidden; }
 .portfolio-root {
   --body-size:16px; --note-size:14px; --action-size:var(--body-size);
@@ -30,15 +32,16 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) .line-link, :where(.portfolio-root) .social span, :where(.portfolio-root) .links a, :where(.portfolio-root) .roles a {text-decoration:underline;text-decoration-color:var(--atlas-rule);text-underline-offset:.26em;text-decoration-thickness:1px}
 :where(.portfolio-root) .line-link:hover, :where(.portfolio-root) .social a:hover span, :where(.portfolio-root) .links a:hover, :where(.portfolio-root) .roles a:hover {text-decoration-color:currentColor}
 :where(.portfolio-root) .wrap {width:min(90%,1176px);margin-inline:auto}
-:where(.portfolio-root) header {position:sticky;z-index:10;top:0;background:var(--sage);background:color-mix(in srgb,var(--sage) 96%,transparent);backdrop-filter:blur(16px)}
+:where(.portfolio-root) #home {height:var(--header)}
+:where(.portfolio-root) header {position:fixed;z-index:10;inset:0 0 auto;background:var(--sage);background:color-mix(in srgb,var(--sage) 96%,transparent);backdrop-filter:blur(16px)}
 :where(.portfolio-root) .mast, :where(.portfolio-root) nav, :where(.portfolio-root) .identity, :where(.portfolio-root) nav a, :where(.portfolio-root) nav button, :where(.portfolio-root) .actions, :where(.portfolio-root) .actions a, :where(.portfolio-root) .social, :where(.portfolio-root) .social a, :where(.portfolio-root) .links, :where(.portfolio-root) .sectionhead, :where(.portfolio-root) footer, :where(.portfolio-root) .credits, :where(.portfolio-root) #replay, :where(.portfolio-root) .dialog-head {display:flex;align-items:center}
 :where(.portfolio-root) .mast, :where(.portfolio-root) .sectionhead, :where(.portfolio-root) footer, :where(.portfolio-root) .credits, :where(.portfolio-root) .dialog-head {justify-content:space-between}
 :where(.portfolio-root) .mast {height:var(--header);border-bottom:1px solid var(--rule)}
 :where(.portfolio-root) .identity {font-weight:500;gap:12px;min-height:44px;letter-spacing:-.015em}
 :where(.portfolio-root) .identity i {font:italic 500 30px/1 var(--display);border-right:1px solid var(--rule);padding-right:11px}
-:where(.portfolio-root) nav {gap:clamp(19px,2.2vw,32px)}
-:where(.portfolio-root) nav a, :where(.portfolio-root) nav button {min-height:44px}
-:where(.portfolio-root) nav a:hover, :where(.portfolio-root) nav button:hover {text-decoration:underline;text-underline-offset:.28em}
+:where(.portfolio-root) nav {gap:clamp(16px,2.2vw,32px)}
+:where(.portfolio-root) nav a {min-height:44px;white-space:nowrap}
+:where(.portfolio-root) nav a:hover {text-decoration:underline;text-underline-offset:.28em}
 :where(.portfolio-root) #menu {display:none}
 /* Name and portrait share one grid. The portrait always keeps its source aspect ratio. */
 :where(.portfolio-root) .intro {
@@ -154,6 +157,8 @@ body:has(#guide[open]) { overflow:hidden; }
  :where(.portfolio-root) .social {column-gap:14px;margin-bottom:-10.5px}
 }
 @media(max-width:900px) and (min-width:721px){
+ :where(.portfolio-root) .mast {font-size:var(--note-size)}
+ :where(.portfolio-root) nav {gap:1.8vw}
  :where(.portfolio-root) .intro {grid-template-columns:1.08fr 1fr;column-gap:3%}
  :where(.portfolio-root) .social {gap:0 13px;margin-top:5px}
  :where(.portfolio-root) .social svg {display:none}
@@ -169,7 +174,7 @@ body:has(#guide[open]) { overflow:hidden; }
  :where(.portfolio-root) #menu {width:44px;min-height:44px;display:grid;place-items:center;margin-right:-8px}
  :where(.portfolio-root) #menu svg {width:23px;height:23px}
  :where(.portfolio-root) #menu[aria-expanded=false] .lucide-x, :where(.portfolio-root) #menu[aria-expanded=true] .lucide-menu {display:none}
- :where(.portfolio-root) nav {position:absolute;left:0;right:0;top:100%;padding:6px 5% 14px;flex-direction:column;align-items:stretch;gap:2px;background:var(--bg);border-bottom:1px solid var(--rule);box-shadow:0 18px 24px #4334110b}
+ :where(.portfolio-root) nav {position:absolute;left:0;right:0;top:100%;max-height:calc(100dvh - var(--header));overflow-y:auto;overscroll-behavior:contain;padding:6px 5% 14px;flex-direction:column;align-items:stretch;gap:2px;background:var(--bg);border-bottom:1px solid var(--rule);box-shadow:0 18px 24px #4334110b}
  :where(.portfolio-root) #menu[aria-expanded=false]+nav {display:none}
  :where(.portfolio-root) .intro {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;gap:16px;padding:21px 0 61px;min-height:0;width:min(90%,clamp(284px,37.5svh,375px));}
  :where(.portfolio-root) .portrait {grid-area:2/1;justify-self:center;width:100%}

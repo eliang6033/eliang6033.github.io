@@ -16,8 +16,9 @@ const smooth = (lo: number, hi: number, t: number) => {
   const x = clamp((t - lo) / (hi - lo));
   return x ** 3 * (10 + x * (-15 + 6 * x));
 };
-// Time zero for the camera is the end of the establishing shot.
-const pullbackMs = 4800, leadInMs = pullbackMs + 3500, orbitMs = 4650;
+// Fit the title and the valley into the same 14.8 s film, without retiming the lens move.
+const filmTitleMs = 1700, pullbackMs = filmTitleMs + 3500;
+const leadInMs = pullbackMs + 3500, orbitMs = 4650;
 const nameStartMs = leadInMs + 3200;
 const durationMs = Math.max(14800, nameStartMs + typeDurationMs);
 const shotTime = (progress: number) => Math.min(1, (progress * durationMs - leadInMs) / orbitMs);
@@ -28,6 +29,7 @@ type Lens = { x: number; y: number; rx: number };
 export function startOpening(stage: HTMLElement, onClose: () => void) {
   const site = document.getElementById("site");
   const scene = stage.querySelector<HTMLElement>(".opening-scene")!;
+  const filmTitle = scene.querySelector<HTMLElement>(".opening-film-title")!;
   const exposure = scene.querySelector<HTMLElement>(".opening-exposure")!;
   const location = scene.querySelector<HTMLElement>(".opening-location")!;
   const [title, region, month] = stage.querySelectorAll<HTMLElement>(".opening-caption > *");
@@ -141,16 +143,18 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   }
   function draw(progress: number) {
     const ms = progress * durationMs;
-    exposure.style.opacity = String(1 - ease(ms, 650, 2750));
-    location.style.opacity = String(ease(ms, 1840, 2440) * (1 - smooth(4090, 4780, ms)));
-    title.style.opacity = String(ease(ms, 2040, 2780));
-    region.style.opacity = String(ease(ms, 2230, 2930));
-    month.style.opacity = String(ease(ms, 2360, 3040));
+    const valleyMs = ms - filmTitleMs;
+    filmTitle.style.opacity = String(ease(ms, 0, 510) * (1 - ease(ms, 1100, filmTitleMs)));
+    exposure.style.opacity = String(1 - ease(valleyMs, 0, 1860));
+    location.style.opacity = String(ease(valleyMs, 540, 1140) * (1 - smooth(2790, 3480, valleyMs)));
+    title.style.opacity = String(ease(valleyMs, 740, 1480));
+    region.style.opacity = String(ease(valleyMs, 930, 1630));
+    month.style.opacity = String(ease(valleyMs, 1060, 1740));
 
     // Tie Skip to the landscape, not to pointer activity or a timeout.
-    skip.hidden = ms <= 3200 || ms >= pullbackMs;
+    skip.hidden = valleyMs <= 1900 || ms >= pullbackMs;
     if (!skip.hidden) {
-      skip.style.opacity = String(ease(ms, 3200, 3620) * (1 - ease(ms, 4350, pullbackMs)));
+      skip.style.opacity = String(ease(valleyMs, 1900, 2320) * (1 - ease(ms, pullbackMs - 450, pullbackMs)));
     }
 
     const t = shotTime(progress);
@@ -261,7 +265,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     if (started) schedule();
   }).catch(() => { /* The original lens works without a map. */ });
   void Promise.all([import("./observer"), room.decode().catch(() => {})]).then(([{ buildObserver }]) => {
-    if (!live || completing || position * durationMs >= 650 || !room.naturalWidth) return;
+    if (!live || completing || position * durationMs >= filmTitleMs || !room.naturalWidth) return;
     rig = buildObserver(model,room);
     if (rig) {
       if (surface) rig.setSurface(surface);

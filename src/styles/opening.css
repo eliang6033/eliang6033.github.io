@@ -37,6 +37,13 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
 .opening-still img { max-width: none; width: auto; height: auto; display: block; transform-origin: top left; }
 .opening-exposure, .opening-location { position:absolute; inset:0; pointer-events:none; }
 .opening-exposure { background:#000; }
+.opening-film-title {
+  position:absolute; inset:44% 0 auto; transform:translateY(-50%); margin:0;
+  opacity:0; pointer-events:none; text-align:center; color:#fbfaf4;
+  font:400 clamp(30px,min(6.6vw + 15px,10vh),116px)/1.12 var(--display);
+  letter-spacing:-.04em;
+}
+.opening-film-title i { color:#e6eae1; }
 .opening-location {
   opacity:0;
   background:radial-gradient(ellipse 39% 32% at 11% 83%, rgba(3,14,9,.50), rgba(3,14,9,.21) 52%, transparent 100%);

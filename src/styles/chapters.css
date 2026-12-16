@@ -1,0 +1,107 @@
+/* Intertitles occupy scrolling distance, not a stop on the navigation path. */
+.chapter { display: none; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .chapter {
+    --frame: calc(100svh - var(--header));
+    display: grid;
+    place-items: center;
+    height: calc(.9 * var(--frame));
+    overflow: clip;
+    view-timeline: --chapter block;
+    view-timeline-inset: var(--header) 0;
+  }
+  .chapter--experience {
+    height: calc(.56 * var(--frame));
+    margin-top: clamp(20px, 2.5vw, 40px);
+    background: var(--mist);
+  }
+  .chapter + .experience { margin-top: 0; }
+  .chapter--travel { height: calc(.8 * var(--frame)); }
+  .chapter--contact { height: max(132px, .45 * var(--frame)); }
+
+  .chapter-line {
+    width: 96%;
+    text-align: center;
+    font: 400 min(7.15vw, 12svh, 112px)/1.08 var(--display);
+    letter-spacing: -.049em;
+    animation-name: chapter-glide;
+  }
+  .chapter--experience .chapter-line {
+    font-size: min(6.3vw, 10svh, 96px);
+    animation-name: chapter-pass;
+  }
+  .chapter--contact .chapter-line {
+    font-size: min(5.6vw, 9svh, 88px);
+    animation-name: chapter-close;
+  }
+  .chapter-line > * { display: inline-block; }
+  .chapter-line i { letter-spacing: -.055em; }
+  :is(.chapter--publications, .chapter--travel) .chapter-line span { animation-name: chapter-lead; }
+  :is(.chapter--publications, .chapter--travel) .chapter-line i { animation-name: chapter-answer; }
+  .chapter-line, .chapter-line > * {
+    animation-duration: 1s;
+    animation-fill-mode: both;
+    animation-timing-function: linear;
+    animation-play-state: paused;
+    animation-delay: var(--seek, 0s);
+  }
+  @supports (view-timeline-inset: 1px) {
+    .chapter-line, .chapter-line > * {
+      animation-duration: auto;
+      animation-play-state: running;
+      animation-timeline: --chapter;
+    }
+  }
+  /* Move the page underneath the title as one sheet. Anchor targets stay
+     stationary so clicking the menu bypasses the entire transition. */
+  @supports (animation-range: cover 0% cover 50svh) and (view-timeline-inset: 1px) {
+    .writing, .experience { view-timeline: --sheet block; }
+    .writing > *, .experience > * {
+      animation: chapter-sheet linear both;
+      animation-timeline: --sheet;
+      animation-range: cover 0% cover 52svh;
+    }
+    .writing { --rise: 14svh; }
+    .experience { --rise: 23svh; }
+  }
+  @media (max-width: 720px) {
+    .chapter-line { font-size: min(13.8vw, 10svh); }
+    .chapter--experience .chapter-line { font-size: min(11.8vw, 9svh); }
+    .chapter-line > * { display: block; }
+    .chapter--contact .chapter-line { font-size: min(11.5vw, 10svh); }
+    .chapter--contact .chapter-line > * { display: inline-block; }
+  }
+}
+
+/* Counter the moving page briefly at centre, then let it carry
+   the line up and away. The second title travels through without pausing. */
+@keyframes chapter-glide {
+  0%, 12% { transform: translateY(calc(-.26 * var(--frame))) scale(.91); }
+  34% { transform: translateY(calc(-.19 * var(--frame))) scale(.98); animation-timing-function: cubic-bezier(.37,.15,.7,.34); }
+  45% { transform: translateY(calc(-.095 * var(--frame))); }
+  54% { transform: translateY(calc(.076 * var(--frame))); opacity: 1; animation-timing-function: ease-out; }
+  76%, 100% { transform: translateY(calc(.16 * var(--frame))) scale(.68); opacity: 0; }
+}
+@keyframes chapter-pass {
+  0%, 24% { transform: translateY(calc(-.06 * var(--frame))) scale(.94); opacity: 0; }
+  40% { opacity: 1; }
+  50% { transform: none; opacity: 1; }
+  68%, 100% { transform: translateY(calc(.055 * var(--frame))) scale(.83); opacity: 0; }
+}
+/* There may be no more scroll distance after the footer. Hold the final line. */
+@keyframes chapter-close {
+  0%, 12% { transform: translateY(.5em) scale(.96); opacity: 0; }
+  31%, 100% { transform: none; opacity: 1; }
+}
+@keyframes chapter-lead {
+  0%, 13% { opacity: 0; transform: translateY(.36em); animation-timing-function: ease-out; }
+  34%, 100% { opacity: 1; transform: none; }
+}
+@keyframes chapter-answer {
+  0%, 20% { opacity: 0; transform: translateY(.56em); animation-timing-function: ease-out; }
+  42%, 100% { opacity: 1; transform: none; }
+}
+@keyframes chapter-sheet {
+  0%, 23% { transform: translateY(var(--rise)); animation-timing-function: cubic-bezier(.42,0,.38,1); }
+  100% { transform: none; }
+}

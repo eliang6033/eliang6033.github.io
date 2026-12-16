@@ -2,7 +2,7 @@ import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { siteContent } from "../config/siteContent";
 
-export function Navbar({ onTravel }: { onTravel: () => void }) {
+export function Navbar() {
   const [open, setOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -34,12 +34,8 @@ export function Navbar({ onTravel }: { onTravel: () => void }) {
         aria-label={open ? nav.closeMenuLabel : nav.openMenuLabel} aria-expanded={open}
         onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
       <nav id="menu-links" aria-label={nav.menuLabel}>
-        {nav.items.map(item => item.href === "#travel"
-          ? <button key={item.href} type="button" aria-haspopup="dialog" onClick={e => {
-              (open ? toggle.current : e.currentTarget)?.focus({preventScroll:true});
-              setOpen(false); onTravel();
-            }}>{item.label}</button>
-          : <a key={item.href} href={item.href} onClick={() => setOpen(false)}>{item.label}</a>)}
+        {nav.items.map(item =>
+          <a key={item.href} href={item.href} onClick={() => setOpen(false)}>{item.label}</a>)}
       </nav>
     </div>
   </header>;

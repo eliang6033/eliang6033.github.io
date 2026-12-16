@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { siteContent, socialLinks } from "../config/siteContent";
 import { internshipEntries, researchEntries } from "../data/projects";
 import type { EntryLink } from "../types/content";
+import { Chapter } from "./Chapter";
 
 function EntryLinks({ links = [] }: { links?: EntryLink[] }) {
   return <div className="links">{links.map(link =>
@@ -15,6 +16,7 @@ export function Projects() {
   const scholar = socialLinks.find(link => link.icon === "scholar");
   const resume = socialLinks.find(link => link.icon === "resume");
   return <>
+    <Chapter name="publications" />
     <section id="research" className="wrap writing" aria-labelledby="publications">
       <div className="sectionhead"><h2 id="publications">{copy.publications}</h2>
         {scholar && <a className="line-link" href={scholar.href} target="_blank" rel="noreferrer">{scholar.label} ↗</a>}
@@ -35,6 +37,7 @@ export function Projects() {
       </article>)}
       <div className="current"><span>{copy.ongoing.status}</span><span>{copy.ongoing.title}</span></div>
     </section>
+    <Chapter name="experience" />
     <section id="experience" className="wrap experience" aria-labelledby="roles-title">
       <div className="sectionhead">
         <h2 id="roles-title">{copy.experienceHeading[0]} <i>{copy.experienceHeading[1]}</i> {copy.experienceHeading[2]}</h2>

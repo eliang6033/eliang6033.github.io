@@ -18,10 +18,10 @@ export const siteContent = {
     openMenuLabel: "Open navigation menu",
     closeMenuLabel: "Close navigation menu",
     items: [
-      { label: "About", href: "#home" },
+      { label: "Home", href: "#home" },
       { label: "Publications", href: "#research" },
-      { label: "Internships", href: "#experience" },
-      { label: "Travel", href: "#travel" },
+      { label: "Experience", href: "#experience" },
+      { label: "Beyond Research", href: "#interests" },
       { label: "Contact", href: "#contact" },
     ],
   },
@@ -59,6 +59,12 @@ export const siteContent = {
         label: "Countries and counting",
       },
     },
+  },
+  chapters: {
+    publications: { lead: "How machines", emphasis: "see the world." },
+    experience: { lead: "Where I learned", emphasis: "to build." },
+    travel: { lead: "The world", emphasis: "I explore." },
+    contact: { lead: "The next", emphasis: "chapter." },
   },
   projects: {
     publications: "Publications",

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Chapter } from "./components/Chapter";
 import { Footer } from "./components/Footer";
 import { Hero } from "./components/Hero";
 import { JourneyPreview } from "./components/JourneyPreview";
@@ -85,12 +86,14 @@ export default function App() {
   return <>
     <div id="site" ref={site} className={`portfolio-root${journeyOpen ? " portfolio-root--journey-open" : ""}`}>
       <div id="home" />
-      <Navbar onTravel={() => openJourney()} />
+      <Navbar />
       <main>
         <Hero onTravel={() => openJourney()} />
         <Projects />
+        <Chapter name="travel" />
         <JourneyPreview onOpenJourney={openJourney} onPreloadJourney={preloadJourneyExperience} />
       </main>
+      <Chapter name="contact" />
       <Footer onReplay={() => {
         window.scrollTo({top:0, behavior:"instant"});
         setIntro(true);

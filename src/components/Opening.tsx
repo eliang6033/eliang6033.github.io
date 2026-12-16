@@ -42,6 +42,7 @@ export default function Opening({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="opening-exposure" aria-hidden="true" />
+        <p className="opening-film-title">{copy.filmTitle.lead} <i>{copy.filmTitle.emphasis}</i></p>
       </div>
       <button type="button" className="opening-skip" hidden>
         <span>
