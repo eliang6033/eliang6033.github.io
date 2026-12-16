@@ -1,14 +1,17 @@
+import shoreUrl from "../assets/journey/hainan-shore.webp";
 import { preloadCountryFeatures } from "../data/countryGeometry";
 import { loadTravelPoints } from "../components/travelDots";
+
+export { shoreUrl };
 
 let journeyModePromise: ReturnType<typeof importJourneyMode> | null = null;
 let travelGlobePromise: ReturnType<typeof importTravelGlobe> | null = null;
 let preloadStarted = false;
 
-// The portfolio itself needs neither Three's film renderer nor decoded photos.
+// The portfolio itself needs neither the travel renderer nor the fine coastal dot grids.
 export function prepareAscent() {
   return import("../components/journey/hainanAscent").then(async film => ({
-    create: film.createAscent, photos: await film.loadPhotographs(),
+    create: film.createAscent, layers: await film.loadDotLayers(),
   }));
 }
 
@@ -46,11 +49,18 @@ export function preloadJourneyExperience() {
   if (preloadStarted) return;
   preloadStarted = true;
 
+  const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (animate) {
+    // Let the browser cache the original photo without retaining its decoded pixels.
+    const photo = new Image();
+    photo.fetchPriority = "low";
+    photo.src = shoreUrl;
+  }
   void Promise.allSettled([
     loadJourneyMode(),
     loadTravelGlobe(),
     preloadCountryFeatures(),
     loadTravelPoints(),
-    !window.matchMedia("(prefers-reduced-motion: reduce)").matches && prepareAscent(),
+    animate && prepareAscent(),
   ]);
 }

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { cellsPerRadius } from "./pixelGrid";
 
 // Let the browser composite the robot over the photograph at native screen
 // density. Keep the lens blur separate from antialiased silhouette coverage.
@@ -14,7 +15,8 @@ const lens = `
   varying vec2 coord;
   uniform sampler2D photograph, focusMap;
   uniform vec2 texel;
-  uniform float travel, rise;
+  uniform float travel, rise, sampleMix;
+  uniform vec4 grid;
   void main(){
     vec4 base=texture2D(photograph,coord);
     if(base.a<.001){gl_FragColor=vec4(0.);return;}
@@ -43,6 +45,17 @@ const lens = `
     vec3 over=max(c-.84,vec3(0.));
     c=mix(min(c,.84)+.16*(1.-exp(-over*6.25)),c,travel);
     c*=1.-.315*dot(coord-.5,coord-.5)*(1.-rise);
+    // Resolve the reflection into the same sensor grid as the portrait.
+    // The grid follows the eye, not the screen, through the camera move.
+    if (sampleMix > 0.) {
+      vec2 cell = (coord - grid.xy) / grid.zw;
+      float iris = 1. - smoothstep(.92, 1.035, length(cell) / ${cellsPerRadius.toFixed(1)});
+      vec2 offset = cell - floor(cell + .5);
+      float dotInk = 1. - smoothstep(.32, .43, length(offset));
+      vec3 pigment = texture2D(photograph,coord-offset*grid.zw).rgb;
+      vec3 paper = mix(vec3(.12,.235,.195), vec3(.91,.94,.90), rise);
+      c=mix(c,mix(paper,pigment,dotInk),sampleMix*iris);
+    }
     gl_FragColor=vec4(c*base.a,base.a);
   }
 `;
@@ -52,12 +65,13 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene) {
   image.textures[1].format = T.RedFormat;
   const quad = new T.PlaneGeometry(2,2);
   const film = new T.Scene();
-  const texel = new T.Vector2();
+  const texel = new T.Vector2(), viewport = new T.Vector2();
   const optics = new T.ShaderMaterial({
     vertexShader:fullscreen, fragmentShader:lens, depthWrite:false,depthTest:false,
     uniforms:{
       photograph:{value:image.texture},focusMap:{value:image.textures[1]},
       texel:{value:texel},travel:{value:0},rise:{value:0},
+      grid:{value:new T.Vector4()},sampleMix:{value:0},
     },
   });
   const screen = new T.Mesh(quad,optics);
@@ -70,7 +84,11 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene) {
     const size=renderer.getDrawingBufferSize(new T.Vector2());
     image.setSize(size.x,size.y);
   }
-  function shoot(camera:T.Camera,t:number){
+  function shoot(camera:T.Camera,t:number,x:number,y:number,radius:number){
+    const pitch = radius / cellsPerRadius;
+    const {width, height} = renderer.getSize(viewport);
+    optics.uniforms.grid.value.set(x/width,1-y/height,pitch/width,pitch/height);
+    optics.uniforms.sampleMix.value=T.MathUtils.smoothstep(t,.525,.646);
     optics.uniforms.travel.value=T.MathUtils.smoothstep(t,.096,.393);
     optics.uniforms.rise.value=T.MathUtils.smoothstep(t,.56,.73);
     renderer.setRenderTarget(image);

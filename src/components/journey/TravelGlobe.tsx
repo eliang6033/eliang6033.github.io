@@ -11,7 +11,6 @@ import type { PerspectiveCamera } from "three";
 import { atlasGlobe } from "../../config/atlasTheme";
 import { defaultTravelView, globeRadiusRatio, loadTravelPoints } from "../travelDots";
 import { createLand, createSea } from "./dotAtlas";
-import { loadAtlas, orbitalMaterial, type Atlas } from "./earthAtlas";
 import {
   loadCountryFeatures,
   type CountryFeature,
@@ -120,8 +119,7 @@ export function TravelGlobe({
   const [samples, setSamples] = useState<Awaited<ReturnType<typeof loadTravelPoints>>>();
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 640, height: 640 });
-  const [atlas, setAtlas] = useState<Atlas>();
-  const globeMaterial = useMemo(() => atlas ? orbitalMaterial(atlas) : createSea(), [atlas]);
+  const globeMaterial = useMemo(createSea, []);
   const marker = useMemo(() => selectedLocation && phase === "globe" ? [selectedLocation.coordinates] : [], [selectedLocation, phase]);
 
   useEffect(
@@ -136,9 +134,6 @@ export function TravelGlobe({
 
     let context: WebGL2RenderingContext | null = null;
     let canvas: HTMLCanvasElement | undefined;
-    // Interaction never waits for photography. Keep the original dot layer
-    // as an immediately usable globe on slow or offline image requests.
-    void loadAtlas().then(photos => { if (active) setAtlas(photos); }).catch(() => {});
     Promise.all([loadCountryFeatures(), loadTravelPoints()])
       .then(([features, points]) => {
         if (!active) return;
@@ -230,7 +225,7 @@ export function TravelGlobe({
 
   useEffect(() => {
     const globe = globeRef.current;
-    if (!globe || !ready || !samples || atlas) return;
+    if (!globe || !ready || !samples) return;
     const scene = globe.scene();
     const land = createLand(samples, globe.getGlobeRadius());
     scene.add(land);
@@ -239,7 +234,7 @@ export function TravelGlobe({
       land.geometry.dispose();
       land.material.dispose();
     };
-  }, [globeRef, ready, samples, atlas]);
+  }, [globeRef, ready, samples]);
 
   // Stagger tessellation behind the moving canvas. Keep the same feature
   // references so Three can reuse each mesh as later batches arrive.
@@ -355,7 +350,7 @@ export function TravelGlobe({
               ? brightenHexColor(baseColor, selected ? 0.17 : 0.09)
               : baseColor;
             if (!visual) return hovered ? atlasGlobe.hoverWash : atlasGlobe.landWash;
-            return color + (selected ? "c8" : hovered ? "b5" : atlas ? "89" : atlasGlobe.visitAlpha);
+            return color + (selected ? "c8" : hovered ? "b5" : atlasGlobe.visitAlpha);
           }}
           polygonSideColor={() => ""}
           polygonStrokeColor={(object) => {
@@ -369,7 +364,7 @@ export function TravelGlobe({
             if (hoveredCode === getFeatureCode(feature)) {
               return brightenHexColor(borderColor, 0.07);
             }
-            return borderColor + (atlas ? "dd" : "70");
+            return borderColor + "70";
           }}
           polygonAltitude={(object) => {
             const feature = asCountryFeature(object);

@@ -3,6 +3,8 @@ import tallPoster from "../../assets/folio/valley-fallback-tall.webp";
 import { introContent } from "../../config/introContent";
 import { loadEarthSurface } from "../../data/earthSurface";
 import type { buildObserver, LensTarget } from "./observer";
+import { createPortraitReveal } from "./portraitReveal";
+import { portraitAxis } from "./pixelGrid";
 import { createTextReveal, typeDurationMs } from "./textReveal";
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
@@ -58,6 +60,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   if (site) site.inert = true;
   document.documentElement.classList.add("intro-playing");
   stage.focus({ preventScroll: true });
+  const mosaic = portrait && photo ? createPortraitReveal(portrait, photo) : undefined;
   const lettering = site ? createTextReveal(site) : undefined;
 
   function finish() {
@@ -73,13 +76,14 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     portraitBox = portrait?.getBoundingClientRect();
     target = portraitBox?.width ? {
       x: portraitBox.left + portraitBox.width * .5,
-      y: portraitBox.top + portraitBox.height * .405,
+      y: portraitBox.top + portraitBox.height * portraitAxis,
       radius: portraitBox.width * .44,
     } : { x: width / 2, y: height / 2, radius: Math.min(width,height)*.23 };
     const ratio = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2700000 / (width * height)));
     glass.width = Math.round(width * ratio); glass.height = Math.round(height * ratio);
     ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
     rig?.resize(width, height);
+    if (portraitBox) mosaic?.measure(portraitBox, target.radius);
     lettering?.measure();
     eye = null;
   }
@@ -121,28 +125,17 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     previousRig?.dispose();
   }
   function revealPortrait(t: number, eye: Lens) {
-    // Behind the fading lens the portrait occupies the same circle. The
-    // fallback has no daylight shader, so give its background a longer fade.
-    const release = ease(t,rig ? .626 : .546,.827);
-    scene.style.opacity = String(1-release);
-    const silhouette = smooth(.65,.697,t);
-    if (photo) photo.style.opacity = String(silhouette);
-    if (photo && portraitBox?.width && silhouette > 0) {
-      const open = smooth(.742,.982,t);
-      const {width:w, height:h} = portraitBox;
-      const side = (w/2-target.radius)*(1-open);
-      const top = (h*.405-target.radius)*(1-open);
-      const bottom = (h*.595-target.radius)*(1-open);
-      const size = 1+(eye.rx*.80/target.radius-1)*(1-open);
-      photo.style.transformOrigin = "50% 40.5%";
-      photo.style.transform = `translate(${eye.x-target.x}px,${eye.y-target.y}px) scale(${size})`;
-      photo.style.clipPath = `inset(${top}px ${side}px ${bottom}px round ${target.radius*(1-open)}px)`;
-      photo.style.filter = t < .852 ? `blur(${(1-ease(t,.682,.852))*18}px)` : "none";
+    scene.style.opacity = String(1 - ease(t, rig ? .626 : .546, .827));
+    const scale = eye.rx * .8 / target.radius;
+    if (mosaic) {
+      mosaic.paint(t, `translate(${eye.x-target.x}px,${eye.y-target.y}px) scale(${scale})`);
+    } else if (photo) {
+      photo.style.opacity = String(smooth(.72, .93, t));
     }
   }
   function revealType(ms: number) {
     lettering?.paint(ms);
-    site?.style.setProperty("--intro-header", String(ease(ms,1540,1810)));
+    site?.style.setProperty("--intro-header", String(ease(ms,1270,1550)));
   }
   function draw(progress: number) {
     const t = shotTime(progress);
@@ -155,7 +148,8 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     }
     const zoom = smooth(.196,.552,t);
     const focus = ease(t,Math.max(.182,reflectionStart),Math.max(.419,reflectionStart+.14));
-    const softness = .81 * (1-ease(t,.198,.417)) + ease(t,.59,.698);
+    // Preserve the coastlines inside the matrix until the face takes over.
+    const softness = .81 * (1-ease(t,.198,.417)) + (rig ? .18 : 1) * ease(t,.59,.75);
     const longitude = -.49 + 2.32 * ease(t,.073,.766);
     if (t < .828 || !eye || lastRigT < .828) {
       const fallbackZoom = smooth(.171,.813,t);
@@ -165,7 +159,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
       lastRigT = t;
       if (!rig) still.style.opacity = String(smooth(-.131,.077,t));
     }
-    revealPortrait(t,eye);
+    revealPortrait((progress * durationMs - leadInMs) / orbitMs, eye);
     revealType(progress * durationMs - nameStartMs);
     if (glassPainted) ctx!.clearRect(0,0,width,height);
     const reflection = !rig && t < .828 && focus > 0 ? surface : null;
@@ -230,6 +224,10 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
       e.preventDefault(); drive((e.key.endsWith("Up") || e.key === "ArrowLeft" ? -1 : 1) * (e.key.startsWith("Page") ? 355 : 60));
     }
   }, { signal });
+  photo?.addEventListener("load", () => {
+    if (portraitBox) mosaic?.measure(portraitBox, target.radius);
+    if (started) schedule();
+  }, { signal });
   window.addEventListener("resize", () => {
     if (completing) return;
     measure();
@@ -272,9 +270,8 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     rig?.dispose(); rig = null;
     lettering?.dispose();
     document.documentElement.classList.remove("intro-playing");
-    if (photo) {
-      for (const prop of ["transform-origin","transform","clip-path","filter","opacity"]) photo.style.removeProperty(prop);
-    }
+    mosaic?.dispose();
+    photo?.style.removeProperty("opacity");
     if (site) { site.inert = wasInert; site.style.removeProperty("--intro-header"); }
     if (returnFocus instanceof HTMLElement && returnFocus.isConnected && returnFocus !== document.body) {
       returnFocus.focus({ preventScroll: true });

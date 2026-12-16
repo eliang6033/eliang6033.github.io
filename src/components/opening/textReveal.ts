@@ -1,6 +1,11 @@
 // Trace the rendered text instead of duplicating copy or guessing line breaks.
 // Only the temporary dots are drawn here. Native type takes over at the end.
-type Cell = { x: number; y: number; color: string; coverage: number; delay: number };
+import { grain, smooth } from "./pixelGrid";
+
+type Cell = {
+  x: number; y: number; color: string; coverage: number;
+  delay: number; dx: number; dy: number;
+};
 
 function typeset(group: HTMLElement, box: DOMRect, pitch: number, title: boolean) {
   const mask = document.createElement("canvas");
@@ -52,8 +57,8 @@ function sampleDots({ mask, scale, origin }: NonNullable<ReturnType<typeof types
   ctx.drawImage(mask, 0, 0, grid.width, grid.height);
   const data = ctx.getImageData(0, 0, grid.width, grid.height).data;
   const cells: Cell[] = [];
-  let reach = 1;
   let nearest: Cell | undefined;
+  let closest = Infinity;
   for (let i = 0; i < data.length; i += 4) {
     const coverage = data[i + 3] / 255;
     if (coverage < .06) continue;
@@ -61,17 +66,19 @@ function sampleDots({ mask, scale, origin }: NonNullable<ReturnType<typeof types
     const y = (Math.floor(i / 4 / grid.width) + .5) * pitch;
     const distance = Math.hypot(x - origin.x, y - origin.y);
     const color = `rgb(${data[i]},${data[i + 1]},${data[i + 2]})`;
-    const cell = { x, y, color, coverage, delay: distance };
+    // Birth times are independent of the reading direction. Short captions,
+    // navigation and both lines of the name assemble across their whole width.
+    const id = i / 4;
+    const cell = {
+      x, y, color, coverage,
+      delay: .035 + .345 * grain(id, 37),
+      dx: (grain(id, 17) - .5) * 4.6 * pitch,
+      dy: (grain(id, 53) - .5) * 4.6 * pitch,
+    };
     cells.push(cell);
-    reach = Math.max(reach, distance);
-    if (!nearest || distance < nearest.delay) nearest = cell;
+    if (distance < closest) { closest = distance; nearest = cell; }
   }
-  // A little fixed variation breaks up the circular wave without flicker
-  // or changing the lettering when the playhead is scrubbed backwards.
-  for (const cell of cells) {
-    const offset = (cell.x * .618 + cell.y * .414) % 1;
-    cell.delay = cell === nearest ? 0 : .07 + .29 * cell.delay / reach + .04 * offset;
-  }
+  if (nearest) nearest.delay = 0;
   return cells;
 }
 
@@ -97,10 +104,11 @@ function letterGroup(group: HTMLElement, title: boolean) {
     canvas.width = Math.ceil(box.width * ratio);
     canvas.height = Math.ceil(box.height * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    pitch = title ? 2 * Math.max(2, Math.round(parseFloat(getComputedStyle(group).fontSize) / 30)) : 1.5;
+    const em = parseFloat(getComputedStyle(group).fontSize);
+    pitch = title ? 2 * Math.max(2, Math.round(em / 30)) : em >= 18 ? 3 : 2;
     const mask = typeset(group, box, pitch, title);
     dots = mask ? sampleDots(mask, pitch) : [];
-    fine = title && mask ? sampleDots(mask, pitch / 2) : [];
+    fine = mask ? sampleDots(mask, pitch / 2) : [];
     // Complementary coverage between coarse and fine cells keeps strokes
     // equally dark as a single pixel resolves into four smaller ones.
     ctx.globalCompositeOperation = "lighter";
@@ -110,34 +118,37 @@ function letterGroup(group: HTMLElement, title: boolean) {
   const paint = (progress: number) => {
     if (progress === lastProgress) return;
     lastProgress = progress;
-    const ink = title ? smooth((progress - .815) / .185) : smooth((progress - .57) / .42);
+    const ink = smooth((progress - .81) / .19);
     const native = dots.length ? 1 - (1 - ink) ** 2 : smooth(progress);
     group.style.setProperty("--ink-progress", native * 100 + "%");
-    group.style.setProperty("--ink-layer", title ? "1" : String(smooth(progress / .3)));
+    group.style.setProperty("--ink-layer", String(smooth(progress / .14)));
     const visible = dots.length > 0 && progress > 0 && ink < 1;
     canvas.style.visibility = visible ? "visible" : "hidden";
     if (!visible) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Hold the complete matrix, subdivide once, then return to native text.
+    // Refinement is synchronised across the line, never a left-to-right wipe.
+    const solid = smooth((progress - .61) / .15);
+    const divide = smooth((progress - .717) / .13);
     for (const layer of [dots, fine]) {
       const coarse = layer === dots;
+      const opacity = (coarse ? 1 - divide : divide) * (1 - ink * ink);
+      if (!opacity) continue;
       for (const cell of layer) {
-        // All dots have landed by 49%. Hold the complete matrix for ~270ms,
-        // then close the gaps and resolve the fine strokes from left to right.
-        const bloom = coarse ? smooth((progress - cell.delay) / .09) : 1;
-        const refine = progress - .14 * cell.delay;
-        const solid = coarse ? smooth((refine - .65) / .12) : 1;
-        const divide = title ? smooth((refine - .74) / .125) : 0;
-        const opacity = (coarse ? bloom * (1 - divide) : divide) * (1 - ink * ink);
-        if (!opacity) continue;
-        const side = coarse ? pitch * bloom * (.64 + .36 * solid) : pitch / 2;
+        const bloom = coarse ? smooth((progress - cell.delay) / .16) : 1;
+        if (!bloom) continue;
+        const side = coarse ? pitch * bloom * (.68 + .32 * solid) : pitch / 2;
+        const travel = (1 - bloom) ** 2;
+        const x = cell.x + cell.dx * travel - side / 2;
+        const y = cell.y + cell.dy * travel - side / 2;
         ctx.fillStyle = cell.color;
-        ctx.globalAlpha = opacity * Math.pow(cell.coverage, coarse ? .48 + .52 * solid : 1);
+        ctx.globalAlpha = opacity * bloom * Math.pow(cell.coverage, coarse ? .46 + .54 * solid : 1);
         if (title && solid < 1 && typeof ctx.roundRect === "function") {
           ctx.beginPath();
-          ctx.roundRect(cell.x - side / 2, cell.y - side / 2, side, side, side / 2 * (1 - solid));
+          ctx.roundRect(x, y, side, side, side / 2 * (1 - solid));
           ctx.fill();
         } else {
-          ctx.fillRect(cell.x - side / 2, cell.y - side / 2, side, side);
+          ctx.fillRect(x, y, side, side);
         }
       }
     }
@@ -151,24 +162,19 @@ function letterGroup(group: HTMLElement, title: boolean) {
   return { measure, paint, dispose };
 }
 
-function smooth(value: number) {
-  const x = Math.max(0, Math.min(1, value));
-  return x * x * (3 - 2 * x);
-}
-
 // Offset and duration in milliseconds from the first point of the name.
 // The last two groups are visible only in particularly tall viewports.
 const sequence = [
-  ["#name", 0, 1700],
-  [".intro .kicker", 1010, 860],
-  [".intro .degree", 1250, 790],
-  [".intro .school", 1340, 770],
-  [".intro .research-focus", 1410, 750],
-  [".intro .actions", 1490, 730],
-  [".intro .social", 1560, 720],
-  [".mast", 1570, 780],
-  ["#research > .sectionhead", 1610, 730],
-  ["#research > .pub", 1660, 690],
+  ["#name", 0, 1780],
+  [".intro .kicker", 535, 1480],
+  [".intro .degree", 860, 1470],
+  [".intro .school", 975, 1450],
+  [".intro .research-focus", 1070, 1440],
+  [".intro .actions", 1190, 1380],
+  [".intro .social", 1300, 1340],
+  [".mast", 1360, 1360],
+  ["#research > .sectionhead", 1390, 1330],
+  ["#research > .pub, #research > .current, #experience > .sectionhead, .roles li", 1450, 1290],
 ] as const;
 
 export const typeDurationMs = Math.max(...sequence.map(([, start, duration]) => start + duration));

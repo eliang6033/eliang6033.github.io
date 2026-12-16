@@ -212,7 +212,7 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   const cy=lerp(lerp(startY,h*.466,track),target.y,land);
   cam.setViewOffset(w,h,x-cx,y-cy,w,h);
   uniforms.focalDistance.value=distance+.05+4.2*(1-smoothstep(t,-.079,.104));
-  lens.shoot(cam,t);
+  lens.shoot(cam,t,cx,cy,planet);
   return {x:cx,y:cy,rx:planet/.8};
  }
  function dispose(){

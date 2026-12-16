@@ -8,7 +8,7 @@ import type { TravelView } from "./travelDots";
 import "../styles/travel-preview.css";
 
 interface JourneyPreviewProps {
-  onOpenJourney: (view: TravelView, canvas: HTMLCanvasElement | null) => void;
+  onOpenJourney: (view: TravelView) => void;
   onPreloadJourney?: () => void;
 }
 
@@ -76,7 +76,7 @@ export function JourneyPreview({ onOpenJourney, onPreloadJourney }: JourneyPrevi
           if (event.detail === 0 || !preventClick.current) {
             // Safari doesn't always focus a button on pointer activation.
             event.currentTarget.focus({ preventScroll: true });
-            onOpenJourney({ ...view.current }, canvas.current);
+            onOpenJourney({ ...view.current });
           }
           preventClick.current = false;
         }}>

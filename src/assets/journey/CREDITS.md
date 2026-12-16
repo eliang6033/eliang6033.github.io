@@ -22,9 +22,12 @@ extents in `scripts/terrain-extents.json`; the Alaska inset wraps across 180°.
 
 ## Travel · Hainan to orbit
 
-The camera starts over [Haikou](https://ungegn.un.org/dashboard/cities/details?id=2058).
-All layers use locally encoded historical satellite composites, not live map
-requests. The flights are illustrative and do not represent recorded itineraries.
+The opening photograph, `hainan-shore.webp`, is a locally encoded copy of
+[Bells Mayer's Hainan beach photograph](https://unsplash.com/photos/green-coconut-palm-tree-on-beach-shore-during-daytime-YHUcRiTNGPw)
+([Unsplash License](https://unsplash.com/license)). The dot map uses Haikou
+as the departure point. The flights are illustrative, not recorded itineraries.
+
+Archived satellite imagery (not loaded by the dot-map sequence):
 
 - `clouds.webp` — Reto Stöckli, NASA Goddard,
   [Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/),

@@ -5,7 +5,7 @@ import { JourneyPreview } from "./components/JourneyPreview";
 import { Navbar } from "./components/Navbar";
 import Opening from "./components/Opening";
 import { Projects } from "./components/Projects";
-import { JourneySession, type Departure } from "./components/journey/JourneySession";
+import { JourneySession } from "./components/journey/JourneySession";
 import type { TravelView } from "./components/travelDots";
 import { preloadJourneyExperience } from "./utils/preloadJourney";
 
@@ -21,16 +21,16 @@ function shouldShowIntro() {
 export default function App() {
   const [intro, setIntro] = useState(shouldShowIntro);
   const [journeyOpen, setJourneyOpen] = useState(travelHash);
-  const [departure, setDeparture] = useState<Departure>();
+  const [departure, setDeparture] = useState<TravelView>();
   const site = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLElement | null>(null);
   const scrollOrigin = useRef(0);
   const closeIntro = useCallback(() => setIntro(false), []);
-  const openJourney = useCallback((pose?: TravelView, canvas?: HTMLCanvasElement | null) => {
+  const openJourney = useCallback((pose?: TravelView) => {
     origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     scrollOrigin.current = window.scrollY;
     setIntro(false);
-    setDeparture(pose && canvas ? { pose, canvas, bounds: canvas.getBoundingClientRect() } : undefined);
+    setDeparture(pose);
     setJourneyOpen(true);
     preloadJourneyExperience();
   }, []);
