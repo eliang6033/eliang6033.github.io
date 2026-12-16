@@ -88,9 +88,12 @@ export function academicReel(root: HTMLElement) {
     // Keep the bio below the moving lines until the rest of the hero fades.
     const part = stacked ? y - originY + h * .1 * lift : smooth(.015, .2, p) * .1 * h;
     home.style.setProperty("--part", (echoOnly ? 0 : part) + "px");
-    // On phones let the lifted sentence settle before exchanging words.
-    // Keep both copies on exactly the same clock through the handoff.
-    const swap = stacked ? p - .055 : p;
+    // Hold the enlarged quote for another 7.5% of the phone shot (~280 ms).
+    // Ease both copies back toward the original timing before the title lifts.
+    const beat = stacked ? p - .055 : p;
+    const swap = root.hasAttribute("data-mobile-reel")
+      ? beat - .075 * (1 - smooth(.30, .66, beat))
+      : beat;
     echo.style.setProperty("--rest", String(1 - smooth(.227, .298, swap)));
     const travel = smooth(.272, .443, swap);
     const rise = smooth(stacked ? .278 : .334, .447, swap);
