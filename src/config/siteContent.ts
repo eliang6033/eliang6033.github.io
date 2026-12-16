@@ -30,6 +30,7 @@ export const siteContent = {
     researchFocus: "Embodied Intelligence",
     name: "Qifeng (Eli) Liang",
     nameParts: ["Qifeng", "(Eli)", "Liang"],
+    statement: "I explore the world,\nand I teach machines to understand it.",
     degrees: "Mathematics–Computer Science & Cognitive Science",
     school: "University of California San Diego",
     primaryAction: "Publications",

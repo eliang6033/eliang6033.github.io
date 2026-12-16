@@ -42,7 +42,7 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) #menu {display:none}
 /* Name and portrait share one grid. The portrait always keeps its source aspect ratio. */
 :where(.portfolio-root) .intro {
- --portrait-width:clamp(400px,34vw,458px);
+ --portrait-width:clamp(416px,34vw,458px);
  --intro-space:clamp(54px,6.2vw,96px);
  position:relative;isolation:isolate;
  display:grid;grid-template-columns:1.08fr 1fr;grid-template-rows:auto auto;align-content:center;
@@ -71,8 +71,12 @@ body:has(#guide[open]) { overflow:hidden; }
 }
 :where(.portfolio-root) h1 {font-size:clamp(70px,7.65vw,110px);line-height:1.02;letter-spacing:-.058em}
 :where(.portfolio-root) h1 span {display:block;white-space:nowrap;padding-bottom:.025em}
+:where(.portfolio-root) .statement {
+ margin-top:clamp(12px,1.35vw,20px);color:var(--forest);
+ font:400 clamp(16px,5.65cqi,24px)/1.26 var(--display);letter-spacing:-.015em;white-space:pre-line;
+}
 :where(.portfolio-root) .bio {grid-area:2/1;align-self:start}
-:where(.portfolio-root) .degree {margin-top:clamp(20px,2vw,30px);font-weight:500;text-wrap:pretty}
+:where(.portfolio-root) .degree {margin-top:14px;font-weight:500;text-wrap:pretty}
 :where(.portfolio-root) .school {margin-top:3px;color:var(--low)}
 :where(.portfolio-root) .research-focus {margin-top:10px;color:var(--accent);font:400 20px/1.25 var(--display)}
 :where(.portfolio-root) .portrait {grid-area:1/2/3/3;align-self:center;justify-self:end;width:min(100%,var(--portrait-width))}
@@ -88,10 +92,18 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) .social {margin:14px 0 -9px;gap:2px 21px;flex-wrap:wrap}
 :where(.portfolio-root) .social a {min-height:40px;gap:6px;font-size:var(--action-size)}
 :where(.portfolio-root) .social svg {width:15px;height:15px;flex:none}
+@media(min-width:721px){
+ /* Align the caps and link underlines to the photo, not their line and hit boxes. */
+ :where(.portfolio-root) .title-block {align-self:stretch;display:grid;align-content:space-between;padding-top:1px}
+ :where(.portfolio-root) .kicker {text-box:trim-start cap alphabetic}
+ @supports not (text-box:trim-start cap alphabetic){
+  :where(.portfolio-root) .kicker {margin-top:-.4em}
+ }
+ :where(.portfolio-root) .bio {align-self:end}
+}
 @media(min-width:901px) and (max-height:780px){
  :where(.portfolio-root) .intro {padding-block:clamp(35px,6.8svh,54px);--portrait-width:clamp(400px,calc((100svh - 162px)*.8),448px)}
  :where(.portfolio-root) h1 {font-size:clamp(75px,min(7.65vw,13.3svh),106px)}
- :where(.portfolio-root) .degree {margin-top:24px}
  :where(.portfolio-root) .actions {margin-top:22px}
  :where(.portfolio-root) .social {margin-top:12px}
 }
@@ -139,14 +151,17 @@ body:has(#guide[open]) { overflow:hidden; }
  :where(.portfolio-root) .pub, :where(.portfolio-root) .roles li, :where(.portfolio-root) .current {grid-template-columns:18% 1fr 12%;gap:3%}
  :where(.portfolio-root) .roles .dates, :where(.portfolio-root) .pubMeta {font-size:var(--note-size)}
  :where(.portfolio-root) .pub .links {flex-direction:column;gap:9px;align-items:end}
- :where(.portfolio-root) .social {column-gap:14px}
+ :where(.portfolio-root) .social {column-gap:14px;margin-bottom:-10.5px}
 }
 @media(max-width:900px) and (min-width:721px){
  :where(.portfolio-root) .intro {grid-template-columns:1.08fr 1fr;column-gap:3%}
- :where(.portfolio-root) .social {gap:0 13px}
+ :where(.portfolio-root) .social {gap:0 13px;margin-top:5px}
  :where(.portfolio-root) .social svg {display:none}
- :where(.portfolio-root) .intro h1 {font-size:8.2vw}
- :where(.portfolio-root) .actions {gap:22px}
+ :where(.portfolio-root) .intro h1 {font-size:7.65vw}
+ :where(.portfolio-root) .bio {font-size:var(--note-size);line-height:1.35}
+ :where(.portfolio-root) .degree {letter-spacing:min(0px, .9vw - .5em);margin-top:12px}
+ :where(.portfolio-root) .research-focus {margin-top:5px}
+ :where(.portfolio-root) .actions {gap:22px;margin-top:14px}
 }
 @media(max-width:720px){
  :where(.portfolio-root) .mast {--header:60px}
@@ -163,7 +178,7 @@ body:has(#guide[open]) { overflow:hidden; }
  :where(.portfolio-root) h1 {font-size:clamp(51px,14.6vw,77px)}
  :where(.portfolio-root) .degree {margin:0}
  :where(.portfolio-root) .actions {margin-top:15px;gap:25px}
- :where(.portfolio-root) .social {margin-top:11px;column-gap:14px} .social svg{display:none}
+ :where(.portfolio-root) .social {margin:11px 0 -9px;column-gap:14px} .social svg{display:none}
  :where(.portfolio-root) .social a {gap:4px}
  :where(.portfolio-root) .social a svg {width:13px}
  :where(.portfolio-root) .sectionhead {padding-bottom:16px;flex-wrap:wrap;gap:9px 12px}

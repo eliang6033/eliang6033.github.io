@@ -167,6 +167,7 @@ function letterGroup(group: HTMLElement, title: boolean) {
 const sequence = [
   ["#name", 0, 1780],
   [".intro .kicker", 535, 1480],
+  [".intro .statement", 690, 1490],
   [".intro .degree", 860, 1470],
   [".intro .school", 975, 1450],
   [".intro .research-focus", 1070, 1440],

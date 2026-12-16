@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { siteContent } from "../config/siteContent";
-import portrait from "../assets/folio/eli-portrait.jpg";
+import portrait from "../assets/folio/eli-portrait-sage.webp";
 import { SocialLinks } from "./SocialLinks";
 import { preloadJourneyExperience } from "../utils/preloadJourney";
 
@@ -12,6 +12,7 @@ export function Hero({ onTravel }: { onTravel: () => void }) {
       <div className="title-block">
         <p className="kicker">{hero.eyebrow}</p>
         <h1 id="name" aria-label={hero.name}><span>{first}</span> <span><i>{preferred}</i> {last}</span></h1>
+        <p className="statement">{hero.statement}</p>
       </div>
       <div className="bio">
         <p className="degree">{hero.degrees}</p>
