@@ -35,6 +35,68 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
   .opening-backdrop { object-position: 39% bottom; }
 }
 .opening-still img { max-width: none; width: auto; height: auto; display: block; transform-origin: top left; }
+.opening-exposure, .opening-location { position:absolute; inset:0; pointer-events:none; }
+.opening-exposure { background:#000; }
+.opening-location {
+  opacity:0;
+  background:radial-gradient(ellipse 39% 32% at 11% 83%, rgba(3,14,9,.50), rgba(3,14,9,.21) 52%, transparent 100%);
+}
+.opening-caption {
+  position:absolute; left:max(6.15%,env(safe-area-inset-left)); bottom:max(10.3%,env(safe-area-inset-bottom));
+  color:#fbfaf4; text-align:left;
+  text-shadow:0 .05em .5em rgba(2,11,7,.45),0 1px 3px rgba(4,12,8,.3);
+}
+.opening-caption > :first-child { font:400 clamp(32px,3.25vw,70px)/1.09 var(--display); letter-spacing:-.022em; }
+.opening-caption > :nth-child(2) {
+  margin:.47em 0 0 .09em; font:400 clamp(13px,1.24vw,26px)/1.35 var(--sans); letter-spacing:.12em; color:#f3f4ed;
+}
+.opening-caption time {
+  display:block; margin:.25em 0 0 .09em; font:400 clamp(13px,1.19vw,25px)/1.35 var(--sans); letter-spacing:.12em; color:#e6eae1;
+}
+/* Fixed valley highlights, independent of the footage. Keep the hit area 44px tall. */
+.opening-skip {
+  position:absolute; right:max(env(safe-area-inset-right),clamp(10px,2.65%,40px)); bottom:max(env(safe-area-inset-bottom),clamp(8px,3.1%,32px));
+  display:grid; place-items:center; padding:0; min-height:44px; border-radius:999px;
+  opacity:0; cursor:pointer; background:none; border:0; touch-action:manipulation;
+  color:#fff; font:500 clamp(12px,.98vw,14px)/1 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  letter-spacing:.012em; -webkit-tap-highlight-color:transparent;
+}
+.opening-skip span {
+  isolation:isolate; position:relative; display:inline-flex; justify-content:center;
+  align-items:center; gap:.55em; width:clamp(68px,6.1vw,86px); height:clamp(30px,2.6vw,36px);
+  border-radius:inherit;
+  text-shadow:0 1px 3px #09140eaa;
+  box-shadow:0 2px 5px #020b0724, 0 5px 16px #04110b1a, 0 0 0 .5px #04090632;
+  transition:transform .32s cubic-bezier(.18,.83,.24,1.16);
+}
+.opening-skip span::before,.opening-skip span::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:-1; }
+.opening-skip span::before {
+  background:
+    radial-gradient(ellipse 58% 65% at 20% -8%, #bfc6a88a, transparent 80%),
+    radial-gradient(ellipse 67% 63% at 75% 112%, #9fb7966e, transparent 79%),
+    radial-gradient(ellipse 35% 60% at 38% 55%, #15240866, transparent),
+    linear-gradient(164deg, #4d5d38, #304325 36%, #283919 65%, #182d14);
+  box-shadow:inset 0 0 0 1px #ffffff38, inset 0 1.2px 1px #ffffff4f, inset 0 -1px 1px #eefdf03d,
+    inset 1.2px 0 2px #ffffff2e, inset -1.3px 0 1px #ffffff1a, inset 0 0 7px #eaf9f124;
+}
+.opening-skip span::after {
+  background:radial-gradient(ellipse 53% 53% at 25% -10%,#fff6,transparent),
+             radial-gradient(ellipse 54% 41% at 80% 110%,#e9fff94a,transparent);
+}
+.opening-skip span svg { width:.85em; height:.85em; filter:drop-shadow(0 1px 1px #02150c80); }
+.opening-skip span i {
+  position:absolute; inset:0; border-radius:inherit; pointer-events:none; padding:1px;
+  background:linear-gradient(148deg, #fff3 3%,#fffffff0 19%,#fff1 42%,#fff0 53%,#fffc 81%,#fff2);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor; mask-composite:exclude;
+}
+@media (hover:hover) { .opening-skip:hover span { transform:scale(1.045); } }
+.opening-skip:active span { transform:scale(.94); transition-duration:.1s; }
+@media (prefers-reduced-motion:reduce) {
+  .opening-skip span { transition:none; transform:none; }
+}
+.opening-skip:focus-visible { outline:2px solid white; outline-offset:2px; }
 .opening-controls {
   opacity: 0;
   position: absolute; bottom: max(18px,env(safe-area-inset-bottom)); left: 50%;

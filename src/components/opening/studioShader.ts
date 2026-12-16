@@ -6,10 +6,11 @@ export const studioShader = `
 varying vec3 n,v,p,world;
 varying float materialIndex;
 layout(location=1) out highp vec4 lensData;
-uniform float focalDistance;
+uniform float focalDistance, vista, glassMix, openingView, warp, planetIn;
 uniform vec3 headCentre, headAxis;
 uniform float alive,focus,longitude,softness,roomLight,passage,discRadius,daylight;
 uniform sampler2D earth,studio;
+uniform vec4 framing;
 uniform vec3 plate;
 uniform vec2 screenSize;
 // Keep the original 3:4 reflection framing independently of the wide plate.
@@ -60,7 +61,7 @@ vec3 objective(vec3 R,vec3 V,float rim,bool primary){
   float r = length(uv);
   float theta = atan(uv.y,uv.x);
   float wake = alive*(.78+.22*focus);
-  float visible = primary?focus:0.;
+  float visible = primary?planetIn:0.;
   float through = primary?passage:0.;
   vec3 jade = vec3(.205,.755,.587);
   vec2 centre = V.xy*.116*(1.-visible);
@@ -133,91 +134,118 @@ float headShade(vec3 light) {
   return 1.-smoothstep(.91-softness,.91+softness,d);
 }
 
+// The environment is a photograph rather than an HDR cube. The treeline
+// crosses it just below halfway up. Fold the rear hemisphere onto the plate
+// with a small azimuth offset, keeping the ridge continuous around a bevel.
+vec3 valleyFinish(vec3 r,float roughness) {
+  vec2 uv=vec2(.5+.46*r.x-.13*r.z,.46+.41*r.y);
+  vec3 sampleColor=textureLod(studio,reflectionUV(uv),roughness).rgb;
+  return mix(vec3(.35,.44,.47),sampleColor,roomLight);
+}
+
+// Object-space satin enamel. Suppress each scale before it falls below
+// one pixel: a distant moving part must not sparkle like sand.
+vec3 enamel(vec3 N,vec3 V,vec3 light,float shadow,float footprint) {
+  vec2 uv=p.xy+vec2(.51,.83)*p.z;
+  float resolved=1.-smoothstep(.006,.023,footprint);
+  vec2 peel=vec2(weatherNoise(uv*44.),weatherNoise(uv.yx*49.+13.))*resolved;
+  vec3 coatNormal=normalize(N+vec3(.026*peel,0.));
+  vec3 reflected=reflect(-V,coatNormal);
+  float facing=clamp(dot(N,V),0.,1.);
+  float grazing=pow(1.-facing,3.);
+  float sky=.5+.5*N.y;
+  vec3 dome=textureLod(studio,reflectionUV(vec2(.5+.37*N.x,.82)),6.).rgb;
+  vec3 meadow=textureLod(studio,reflectionUV(vec2(.5+.38*N.x,.139)),6.).rgb;
+  vec3 spruce=textureLod(studio,vec2(.5+.43*N.x,.21),5.).rgb;
+  vec3 ground=vec3(.049,.054,.039)+.145*meadow+.122*spruce;
+  vec3 overhead=vec3(.284,.295,.313)+.286*dome;
+  float key=max(0.,dot(N,light))*(1.-.88*shadow);
+  float back=max(0.,dot(N,normalize(vec3(-.91,.42,-.49))));
+  // Sum the broad sources before returning to the plate's display space.
+  vec3 diffuse=mix(ground,overhead,sky)+vec3(1.,.956,.861)*(.774*key+.183*back);
+  vec3 c=vec3(.963,.965,.949)*sqrt(diffuse);
+  float lod=3.81+1.3*peel.y+1.45*(1.-resolved);
+  vec3 coat=valleyFinish(reflected,lod);
+  c=mix(c,coat*(.82+.58*coat),.123+.38*grazing);
+  vec2 plateUV=(gl_FragCoord.xy/screenSize+.026*N.xy)*framing.xy+framing.zw;
+  vec3 bounce=textureLod(studio,plateUV,4.).rgb;
+  c=mix(c,bounce,roomLight*(.29*grazing+.04*(1.-sky)));
+  c+=vec3(.843,.946,1.)*(.06+.14*sky)*grazing;
+  c+=skylight(reflected,.086)*.094;
+  c+=vec3(1.,.94,.825)*(.64*bell(reflected,light,185.)+.126*bell(reflected,light,24.))*(1.-shadow);
+  c+=sun*.25*bell(reflected,vec3(-.84,.39,-.33),36.);
+  return c+.024*peel.x;
+}
+
 void main(){
   vec3 N=normalize(n), V=normalize(v);
   if(dot(N,V)<0.) N=-N;
   vec3 R=reflect(-V,N);
   float rim=pow(1.-clamp(dot(N,V),0.,1.),2.7);
-  vec3 light=normalize(vec3(-.68,.94,.45));
+  vec3 light=normalize(vec3(-.68,.94,.18));
   float shadow=world.y < -.85 ? headShade(light)*(1.-smoothstep(-1.25,-.85,world.y)) : 0.;
   float key=max(0.,dot(N,light))*(1.-.84*shadow);
-  float back=max(0.,dot(N,normalize(vec3(-.91,.42,-.49))));
   float sky=dot(N,vec3(.0,.8,.29))*.5+.5;
   float m=materialIndex;
   vec3 c;
-  // Object-space grain: stays attached to the surface as the head tilts.
-  float grainValue = grain(floor((p.xy+p.z*vec2(.531,.85))*935.));
-  float glint=bell(R,vec3(-.84,.39,-.33),28.);
-  float floorBounce=pow(max(-R.y,0.),4.);
+  float footprint=max(length(dFdx(p)),length(dFdy(p)));
+  float grainValue=weatherNoise((p.xy+p.z*vec2(.531,.85))*155.)*
+    (1.-smoothstep(.003,.009,footprint));
   if (m<.5) {
-    // Pearl powder coat: broad sky fill, warm key, and a soft reflection
-    // of the same ridge as the front glass. Keep detail below white clipping.
-    vec3 ceramic=vec3(.943,.945,.923);
-    // Sample broad patches of this photograph, not a fixed studio palette.
-    // Upward-facing planes catch blue sky, the underside catches the meadow.
-    vec3 dome=textureLod(studio,reflectionUV(vec2(.5+.37*N.x,.82)),6.).rgb;
-    vec3 meadow=textureLod(studio,reflectionUV(vec2(.5+.38*N.x,.139)),6.).rgb;
-    vec3 spruce=textureLod(studio,vec2(.5+.43*N.x,.21),5.).rgb;
-    vec3 ambient=mix(vec3(.136,.144,.118)+.36*meadow+.27*spruce+vec3(.021,.012,.022),vec3(.38,.388,.373)+.262*dome,sky);
-    vec3 direct=vec3(1.,.963,.872)*(.48*key+.145*back);
-    vec3 soft=landscape(R,3.7);
-    vec3 coat=landscape(R,1.65);
-    float grazing=pow(1.-max(dot(N,V),0.),2.);
-    float strip=bell(R,vec3(-.64,.79,.16),22.);
-    c=ceramic*(ambient+direct+soft*.155);
-    c+=coat*(.069+grazing*.22)+skylight(R,.12)*.057;
-    // The rolled edges pick up local sky, rocks or foliage behind them.
-    vec2 uv=(gl_FragCoord.xy/screenSize+.045*N.xy)*plate.xy+vec2(plate.z,0.);
-    vec3 bounce=textureLod(studio,uv,4.).rgb;
-    c=mix(c,bounce,roomLight*(.37*grazing+.065*(1.-sky)));
-    c+=sun*(.38*glint+.16*strip+.105*pow(key,20.)+.12*pow(back,6.));
-    c+=vec3(.79,.884,.92)*grazing*(.052+.12*sky);
-    // Vary finish in object space. Filter the tiny flecks during motion.
-    vec2 surface=p.xy+vec2(.51,.83)*p.z;
-    float tooth=weatherNoise(surface*145.);
-    float fleck=grain(floor(surface*450.));
-    float resolved=1.-smoothstep(.002,.006,length(fwidth(surface)));
-    c+=(.029*tooth+.044*fleck*resolved)*(.68+.52*sky);
-    if (world.y < -1.5) {
-      float collar=length(world.xz);
-      float contact=1.-smoothstep(.54,.89,collar);
+    c=enamel(N,V,light,shadow,footprint)+.043*grainValue;
+    if (world.y < -1.37) {
       // The torso and shoulder caps rotate together, so use local coordinates
       // for their opposing contact shadows rather than a fixed screen mask.
-      float socket=0.;
       if (p.z < -1.54) {
+        float collar=1.-smoothstep(.566,.79,length(p.xy));
         vec3 toJoint=vec3(abs(p.x)-1.475,(p.z+2.305)*.89,p.y);
-        socket=1.-smoothstep(.67,.98,length(toJoint));
-      } else if (world.y > -3.09) {
-        socket=smoothstep(.06,.58,-sign(world.x)*p.x);
+        float socket=1.-smoothstep(.67,.98,length(toJoint));
+        float seat=length(vec2(max(0.,abs(p.x)-.478),p.z+2.64));
+        c*=1.-.61*collar-.51*socket;
+        c*=1.-.38*(1.-smoothstep(.182,.285,seat))*smoothstep(.75,1.1,-p.y);
+        c*=1.-.21*band(p.z,-1.76,.003,.026);
+        c*=1.-.19*max(band(p.z,-3.25,.023,.042),band(p.z,-3.58,.023,.042));
+      } else {
+        float cap=smoothstep(-3.2,-2.9,world.y)*smoothstep(-.715,-.58,p.y);
+        float outward=sign(world.x)*p.x;
+        float socket=smoothstep(.06,.58,-outward);
+        c*=1.-cap*(.48*socket+.23*band(outward,.059,.008,.045));
       }
-      c*=1.-.44*contact-.47*socket;
-      c*=1.-.206*shadow;
-      c+=.08*meadow*(1.-sky);
-      float seat=length(vec2(max(0.,abs(p.x)-.478),p.z+2.64));
-      c*=1.-.34*(1.-smoothstep(.185,.26,seat))*smoothstep(.75,1.1,-p.y);
-      c*=.73+.27*smoothstep(-2.87,-1.61,world.y);
+      c*=1.-.16*shadow;
+      c*=.842+.158*smoothstep(-2.87,-1.61,world.y);
     } else {
       float rimDistance=length(vec2(max(abs(p.x)-.724,0.),p.y));
       if(p.z>.57) c*=.50+.50*smoothstep(.66,.733,rimDistance);
-      // A fine change in roughness at the joint seats the steel gasket.
-      c*=1.-.18*band(p.z,.301,.004,.021);
+      float bearing=length(p.yz+vec2(.06,.07));
+      c*=1.-.39*smoothstep(1.38,1.5,abs(p.x))*(1.-smoothstep(.354,.486,bearing));
+      c*=1.-.26*band(p.z,.301,.004,.028);
+      c+=.047*band(p.z,.318,.001,.008)*key;
     }
   } else if(m<1.5){
     float d=length(vec2(abs(p.x)-.647,p.y));
     float border=.68-length(vec2(max(abs(p.x)-.724,0.),p.y));
+    // The focusing barrels project short soft shadows onto the recessed mask.
+    vec2 shade=p.xy+.163*vec2(dot(light,headAxis),dot(light,cross(N,headAxis)));
+    float occlusion=1.-smoothstep(.475,.582,length(vec2(abs(shade.x)-.647,shade.y)));
     c=vec3(.061,.075,.071)*(.43+sky*.52+key*.49);
-    c+=landscape(R,4.)*.073+skylight(R,.12)*.033+grainValue*.025;
+    c+=valleyFinish(R,4.6)*.092+skylight(R,.12)*.033+grainValue*.048;
+    c*=1.-.38*occlusion;
     c*=.29+.71*smoothstep(.49,.584,d);
     c*=.52+.48*smoothstep(.0,.103,border);
     c+=vec3(.22,.136,.077)*band(d,.526,.001,.014);
   } else if(m<2.5 || m>6.5) {
-    float radius=length(p.xy);
-    float brush=grain(vec2(floor(radius*1800.),floor(atan(p.y,p.x)*56.)));
-    vec3 metal = m>7.5 ? vec3(.35,.397,.397) : (m>6.5 ? vec3(.72,.45,.24) : vec3(1.,.804,.552));
-    vec3 env=landscape(R,1.5);
-    vec3 lobe = .064+.073*sky+.12*key+.042*brush+.018*grainValue+env*(.73*env+.28);
-    lobe += .69*skylight(R,.045)+.52*sun*floorBounce+vec3(.21)*rim;
-    lobe += .55*bell(R,vec3(.7,.62,-.23),16.)+1.8*glint;
+    // Fine concentric machining catches a moving streak across the bevel.
+    float brush=weatherNoise(vec2(length(p.xy)+.64*p.z,.032*p.z)*178.)*
+      (1.-smoothstep(.002,.008,footprint));
+    vec3 metal = m>7.5 ? vec3(.47,.508,.525) : (m>6.5 ? vec3(.72,.45,.24) : vec3(1.,.817,.569));
+    // Pre-filter tightly curved rims by the angular width of a pixel too.
+    float slope=max(length(dFdx(R)),length(dFdy(R)));
+    float lod=(m>7.5 ? 3.57 : 3.06)+1.18*brush+1.42*smoothstep(.003,.025,footprint);
+    vec3 env=valleyFinish(R,max(lod,log2(1.+slope*298.)));
+    vec3 lobe=.077+.066*sky+.095*key+.092*brush+.029*grainValue+env*(.81*env+.34);
+    lobe+=.59*skylight(R,.045)+.203*sun*pow(max(-R.y,0.),4.)+vec3(.21)*rim;
+    lobe+=.43*bell(R,vec3(.7,.62,-.23),16.)+1.57*bell(R,vec3(-.84,.39,-.33),38.);
+    lobe+=1.35*bell(R,light,318.)*(1.-shadow);
     c = metal*lobe+vec3(.41,.376,.30)*bell(R,vec3(-.55,.45,.65),105.);
     if (world.y < -1.0) {
       c*=(.71+.29*smoothstep(.18,.67,length(world.xz)))*(1.-.26*shadow);
@@ -238,6 +266,30 @@ void main(){
   // Compress only the highlights, retaining the warm shoulder of daylight.
   vec3 excess=max(c-.76,vec3(0.));
   c = min(c,vec3(.76))+.24*(1.-exp(-4.16*excess));
+  // Start inside the right objective. Allow the bevel, coating and then
+  // the iris to resolve, from the edge of the glass inward.
+  if(m>3.5 && m<4.1 && vista>.00001){
+    vec2 q = p.xy/.389;
+    float r2 = dot(q,q);
+    vec2 uv = gl_FragCoord.xy / screenSize;
+    vec2 bent = q * (.99-.165*r2);
+    vec2 reflection = vec2(.5,.483) + vec2(.546,.694-.116*r2)*bent + vec2(.0,.018)*r2;
+    reflection += vec2(.048,-.016)*(V.xy-q*.12);
+    vec2 valleyFrame = mix(uv,vec2(.52,.51),.028*openingView)*plate.xy + vec2(plate.z,0.);
+    // Keep the scale near the skyline stable as the 16:9 plate curves
+    // into the round objective. The offset and its slope vanish at both ends.
+    vec2 at = mix(valleyFrame,reflection,warp);
+    at += q*vec2(.054,.355) * warp*(1.-warp)*(1.-.19*r2);
+    vec3 scene = texture2D(studio,at).rgb;
+    float edge=smoothstep(.35,1.,r2);
+    float layer = vista*(1.-glassMix*.95*smoothstep(.64,1.,r2));
+    vec3 hue = mix(vec3(1.),vec3(.74,1.015,.97),glassMix);
+    scene *= hue * (1.-glassMix*(.08+.55*edge));
+    vec2 glint = q - vec2(-.39,.44);
+    float spec = exp(-22.*dot(glint,glint));
+    scene += glassMix*(.22*spec*vec3(1.,.969,.84)+.014*fill);
+    c = mix(c,scene,layer) + c*.18*layer*glassMix;
+  }
   float depth = abs(v.z-focalDistance);
   // Hold both objectives, the neck and the shoulders in the same focal band.
   float coc = .25*smoothstep(1.68,3.98,depth);

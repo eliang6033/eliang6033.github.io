@@ -16,7 +16,7 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  const shell=group(scene),pivot=group(shell,0,-.82,0),head=group(pivot,0,.82,0);
  const surface = new T.Texture();
  surface.wrapS = T.RepeatWrapping;
- // Only the reflections need a GPU copy. Keep the full-resolution view in <picture>.
+ // One texture for both the full-frame valley and the reflected valley.
  const reflection = document.createElement("canvas");
  const studio = new T.Texture();
  const plate = new T.Vector3();
@@ -32,7 +32,8 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  function updateRoom() {
   const ctx = reflection.getContext("2d");
   if (!ctx || !room.naturalWidth) return;
-  reflection.height = 1024;
+  const aspect = room.naturalWidth / room.naturalHeight;
+  reflection.height = Math.min(1840,Math.floor(renderer.capabilities.maxTextureSize/Math.max(1,aspect)));
   reflection.width = Math.round(room.naturalWidth / room.naturalHeight * reflection.height);
   ctx.drawImage(room, 0, 0, reflection.width, reflection.height);
   framePlate();
@@ -41,9 +42,11 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  }
  updateRoom();
  room.addEventListener("load", updateRoom);
- const lens=studioLens(renderer,scene);
+ const framing = new T.Vector4();
+ const lens=studioLens(renderer,scene,studio,framing);
  const uniforms={
-   focalDistance:{value:0},plate:{value:plate},screenSize:{value:screen},
+   openingView:{value:0},vista:{value:0},glassMix:{value:0},warp:{value:0},planetIn:{value:0},
+   focalDistance:{value:0},framing:{value:framing},plate:{value:plate},screenSize:{value:screen},
    headCentre:{value:new T.Vector3()},headAxis:{value:new T.Vector3()},
    studio:{value:studio},roomLight:{value:0},alive:{value:0},
    earth:{value:surface},focus:{value:0},longitude:{value:0},softness:{value:0},
@@ -115,7 +118,7 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  spindle(shell,.40,.13,0,-1.392,0,8);
  spindle(shell,.435,.099,0,-1.465,0,2);
  spindle(shell,.597,.08,0,-1.518,0,8);
- const torso=part(shell,rings([[-9.7,1.12],[-2.46,1.16],[-2.19,1.125],[-1.99,1.042],[-1.79,.922],[-1.64,.775],[-1.57,.66],[-1.55,.5],[-1.55,0]],.33,160),0);
+ const torso=part(shell,rings([[-3.68,1.16],[-2.46,1.16],[-2.19,1.125],[-1.99,1.042],[-1.79,.922],[-1.64,.775],[-1.57,.66],[-1.55,.5],[-1.55,0]],.33,160),0);
  torso.rotation.x=-Math.PI/2;
  // Inset acoustic grille with a rolled lip. The lower assembly is mostly
  // visible on taller phones, where the shoulders stay in the opening shot.
@@ -126,15 +129,11 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   const seam=part(shell,rings([[0,1.141],[.024,1.17],[.068,1.17],[.082,1.145]],.33),8,0,y);
   seam.rotation.x=-Math.PI/2;
  }
- const base=part(shell,rings([[-9.72,1.15],[-3.68,1.203],[-3.54,1.19],[-3.52,1.16]],.33),0);
- base.rotation.x=-Math.PI/2;
  for(const sign of [-1,1]){
   const ax=group(shell,sign*1.13,-2.375,0);ax.rotation.z=sign*.25;
   spindle(ax,.675,.37,0,0,0,2,'x');
   const shoulder=part(ax,new T.SphereGeometry(1,96,64),0,sign*.35,-.02,0);
   shoulder.scale.set(.585,.744,.696);
-  spindle(shell,.46,5.3,sign*1.57,-5.41,0,8);
-  spindle(shell,.49,4.82,sign*1.57,-5.528,0,0,'y',.13);
  }
  addHardware({head,pivot,shell,eyes,part,rings,spindle});
  function resize(width: number,height: number){
@@ -154,22 +153,42 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   surface.image=image;
   surface.needsUpdate=true;
  }
- function frame(t:number, zoom:number, focus:number, longitude:number, softness:number, target:LensTarget) {
+ function frame(seconds:number, t:number, zoom:number, focus:number, longitude:number, softness:number, target:LensTarget) {
   const {smoothstep,lerp} = T.MathUtils;
-  const reveal = T.MathUtils.smootherstep(t,-.182,.127);
-  const approach = 1-reveal;
+  const s=seconds, E=(a:number,b:number)=>T.MathUtils.smootherstep(s,a,b);
+  // One continuous move: the camera leaves the right glass, travels
+  // laterally across the bridge at the widest point and enters the left.
+  const pull=E(.21,3.78);
+  const fromGlass=E(.42,2.03);
+  const bridge=E(1.58,5.04);
+  const rack=.84+.16*bridge;
+  const bgScale=1.51-.18*pull+.02*E(3.6,5.66);
+  const bgX=.028-.035*E(.3,3.6)+.027*bridge;
+  const bgY=-.087+.04*pull;
+  const inv = 1/bgScale;
+  room.style.transform="translate("+bgX*100+"%,"+(.45*(bgScale-1)+bgY)*100+"%) scale("+bgScale+")";
+  framing.set(plate.x*inv,plate.y*inv,plate.z+.5*plate.x*(1-inv)-plate.x*bgX*inv,
+    plate.y*(.5*(1-inv)+bgY*inv));
+  room.style.filter="blur("+(rack*h*.0044)+"px)";
+  // A gentle pullback in the landscape, flowing into the glass.
+  uniforms.openingView.value=1-smoothstep(s,-3.8,.63);
+  uniforms.vista.value=(1-.24*fromGlass)*(1-E(2.68,4.99));
+  uniforms.glassMix.value=E(.26,1.53);
+  // The coating can catch light before the reflected terrain starts to bend.
+  uniforms.warp.value=E(.34,1.68);
+  // Let the iris open and camera start moving before the coastlines resolve.
+  uniforms.planetIn.value=surface.image ? smoothstep(t,.164,.443) : 0;
   const pan = smoothstep(t,.016,.338);
-  const turn = smoothstep(t,.047,.301);
-  const tilt = smoothstep(t,.044,.206)*(1-smoothstep(t,.212,.47));
   const pass = smoothstep(t,.453,.708);
   const land = smoothstep(t,.525,.816);
   const dolly = smoothstep(t,.09,.631);
   const wake = smoothstep(t,.033,.229);
   pivot.rotation.order='YXZ';
-  pivot.rotation.x=.235*(1-turn)-.077*tilt;
-  pivot.rotation.y=.485*(1-pan)-.1*tilt+.322*approach;
-  pivot.rotation.z=-.056*(1-turn)+.147*tilt;
-  shell.rotation.y=.135*(1-pan)+.16*approach;
+  // Let the gaze follow the dolly by a few degrees. The bearings stay
+  // level and the shoulders never reverse as the lens changes direction.
+  const follow=1-E(1.73,4.99);
+  pivot.rotation.set(.012*follow,.052*follow,-.009*follow,"YXZ");
+  shell.rotation.set(0,0,0);
   // The front barrel moves forward a fraction as focus comes in.
   eyes[0].position.z=.046*focus;
   eyes[1].position.z=.023*wake;
@@ -181,9 +200,8 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   uniforms.passage.value=smoothstep(t,.466,.653);
   uniforms.daylight.value=smoothstep(t,.478,.792);
 
-  // Truck left past the near foreground while the distant peaks barely shift.
-  cam.position.set(-.647-.84*(1-pan)+.51*tilt+1.22*approach,
-    .32*(1-turn)-.115*tilt+.19*approach,8.15-4.58*dolly-1.31*pass-1.28*approach);
+  cam.position.set(.647-1.294*bridge,.055*(1-bridge),
+    5.42+2.73*pull-4.58*dolly-1.31*pass);
   scene.updateMatrixWorld(true);
   uniforms.headCentre.value.setFromMatrixPosition(head.matrixWorld);
   uniforms.headAxis.value.setFromMatrixColumn(head.matrixWorld,0);
@@ -192,30 +210,43 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   const distance=cam.position.z-centre.z;
   // Keep the reflected planet on its own, deeper focal plane. As the camera
   // crosses the outer ring it sweeps out of frame, but Earth is still in focus.
-  const opening=scale*(1+.094*pan+.216*approach);
+  // Keep the base of the model below the frame on tall phones.
+  const opening=Math.max(scale,h*.205)*(1+.094*pan);
   const heroRadius=Math.min(w*.359,h*.302);
   const planet=lerp(lerp(opening*.307,heroRadius,zoom),target.radius,land);
   const barrel=lerp(planet/.79,Math.hypot(w,h)*1.04,pass);
   const fraction=planet/barrel;
-  const focal=barrel*(distance+.113*fraction*fraction)/.389;
+  const closeFocal=barrel*(distance+.113*fraction*fraction)/.389;
+  const otherEye=eyes[1].localToWorld(new T.Vector3(0,0,.847));
+  const rearLens=cam.position.z-otherEye.z;
+  const arcDepth=lerp(rearLens,distance,bridge);
+  // Fill ultrawide corners at the start, and fit both lenses on portrait screens.
+  const startRadius=Math.max(h*1.098,Math.hypot(w,h)*.538);
+  const wideRadius=Math.max(h*.063,Math.min(h*1.098*Math.exp(-2.39),w*.137));
+  const revealFocal=startRadius*Math.pow(wideRadius/startRadius,pull)*(arcDepth+.112)/.389;
+  const focal=lerp(revealFocal,closeFocal,E(3.01,4.54));
   uniforms.discRadius.value=fraction;
 
   cam.fov=2*Math.atan(h/(2*focal))*180/Math.PI;
   cam.clearViewOffset();cam.updateProjectionMatrix();cam.updateMatrixWorld();
   const [x,y]=project(eye,0,0,.847);
-  const [axisX,axisY]=project(head,0,0,.25);
-  const track=smoothstep(t,.204,.539);
-  const startX=w*(.5+.051*(1-pan))+(x-axisX)*opening*.389/barrel
-    -approach*(.54*w+2.36*opening);
-  const startY=h*(w/h<.85?.405:.397)+(y-axisY)+.168*h*approach;
-  const cx=lerp(lerp(startX,w*.492,track),target.x,land);
-  const cy=lerp(lerp(startY,h*.466,track),target.y,land);
+  const [otherX,otherY]=project(eyes[1],0,0,.847);
+  // Frame by optical centres, not by the body. This removes the secondary
+  // sideways pan that previously interrupted the reflection handoff.
+  const anchorX=w*(.50-.008*bridge);
+  const portrait=1-smoothstep(w/h,.5,.84);
+  const anchorY=h*(.50-(.081-.072*portrait)*E(1.48,3.54)+.047*E(3.35,5.63));
+  const cx=lerp(anchorX+(x-otherX)*(1-bridge),target.x,land);
+  const cy=lerp(anchorY+(y-otherY)*(1-bridge),target.y,land);
   cam.setViewOffset(w,h,x-cx,y-cy,w,h);
-  uniforms.focalDistance.value=distance+.05+4.2*(1-smoothstep(t,-.079,.104));
+  uniforms.focalDistance.value=arcDepth+.05;
   lens.shoot(cam,t,cx,cy,planet);
   return {x:cx,y:cy,rx:planet/.8};
  }
  function dispose(){
+  room.style.removeProperty("transform");
+  room.style.removeProperty("filter");
+
   lens.dispose();
   scene.traverse(object=>{if(object instanceof T.Mesh)object.geometry.dispose()});
   room.removeEventListener("load",updateRoom);

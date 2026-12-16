@@ -16,12 +16,11 @@ const smooth = (lo: number, hi: number, t: number) => {
   const x = clamp((t - lo) / (hi - lo));
   return x ** 3 * (10 + x * (-15 + 6 * x));
 };
-// The camera runs at its original speed. Only the type gets extra time.
-const leadInMs = 1070, orbitMs = 4650;
-const nameStartMs = 4270;
-const durationMs = nameStartMs + typeDurationMs;
+// Time zero for the camera is the end of the establishing shot.
+const pullbackMs = 4800, leadInMs = pullbackMs + 3500, orbitMs = 4650;
+const nameStartMs = leadInMs + 3200;
+const durationMs = Math.max(14800, nameStartMs + typeDurationMs);
 const shotTime = (progress: number) => Math.min(1, (progress * durationMs - leadInMs) / orbitMs);
-
 type Lens = { x: number; y: number; rx: number };
 
 // Timeline state lives outside React's render cycle. The Three module is optional:
@@ -29,6 +28,9 @@ type Lens = { x: number; y: number; rx: number };
 export function startOpening(stage: HTMLElement, onClose: () => void) {
   const site = document.getElementById("site");
   const scene = stage.querySelector<HTMLElement>(".opening-scene")!;
+  const exposure = scene.querySelector<HTMLElement>(".opening-exposure")!;
+  const location = scene.querySelector<HTMLElement>(".opening-location")!;
+  const [title, region, month] = stage.querySelectorAll<HTMLElement>(".opening-caption > *");
   const portrait = site?.querySelector<HTMLElement>(".portrait");
   const photo = portrait?.querySelector("img");
   const still = stage.querySelector<HTMLElement>(".opening-still")!;
@@ -138,36 +140,39 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     site?.style.setProperty("--intro-header", String(ease(ms,1270,1550)));
   }
   function draw(progress: number) {
-    const t = shotTime(progress);
-    // Follow the lateral camera move, but the far ridge travels much less
-    // than the near subject. The opening frame and foot of the trail stay put.
-    if (t < .53 || lastRigT < .53) {
-      const truck = smooth(-.187,.28,t);
-      const dolly = smooth(-.12,.53,t);
-      room.style.transform = `translateX(${.56*truck}%) scale(${1+.013*truck+.009*dolly})`;
+    const ms = progress * durationMs;
+    exposure.style.opacity = String(1 - ease(ms, 650, 2750));
+    location.style.opacity = String(ease(ms, 1840, 2440) * (1 - smooth(4090, 4780, ms)));
+    title.style.opacity = String(ease(ms, 2040, 2780));
+    region.style.opacity = String(ease(ms, 2230, 2930));
+    month.style.opacity = String(ease(ms, 2360, 3040));
+
+    // Tie Skip to the landscape, not to pointer activity or a timeout.
+    skip.hidden = ms <= 3200 || ms >= pullbackMs;
+    if (!skip.hidden) {
+      skip.style.opacity = String(ease(ms, 3200, 3620) * (1 - ease(ms, 4350, pullbackMs)));
     }
+
+    const t = shotTime(progress);
     const zoom = smooth(.196,.552,t);
-    const focus = ease(t,Math.max(.182,reflectionStart),Math.max(.419,reflectionStart+.14));
+    const focus = ease(t,Math.max(.068,reflectionStart),Math.max(.419,reflectionStart+.14));
     // Preserve the coastlines inside the matrix until the face takes over.
     const softness = .81 * (1-ease(t,.198,.417)) + (rig ? .18 : 1) * ease(t,.59,.75);
     const longitude = -.49 + 2.32 * ease(t,.073,.766);
     if (t < .828 || !eye || lastRigT < .828) {
       const fallbackZoom = smooth(.171,.813,t);
       try {
-        eye = rig?.frame(t,zoom,focus,longitude,softness,target) ?? fallbackLens(fallbackZoom);
+        eye = rig?.frame((ms-pullbackMs)/1000,t,zoom,focus,longitude,softness,target) ?? fallbackLens(fallbackZoom);
       } catch { showStill(); eye = fallbackLens(fallbackZoom); }
       lastRigT = t;
-      if (!rig) still.style.opacity = String(smooth(-.131,.077,t));
+      if (!rig) still.style.opacity = String(smooth(pullbackMs, leadInMs, ms));
     }
-    revealPortrait((progress * durationMs - leadInMs) / orbitMs, eye);
-    revealType(progress * durationMs - nameStartMs);
+    revealPortrait((ms - leadInMs) / orbitMs, eye);
+    revealType(ms - nameStartMs);
     if (glassPainted) ctx!.clearRect(0,0,width,height);
     const reflection = !rig && t < .828 && focus > 0 ? surface : null;
     glassPainted = !!reflection;
     if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude);
-    // Leave the foreground path clear until the robot arrives. Hover,
-    // keyboard focus and pause still reveal the controls immediately.
-    if (playing) bar.style.opacity = String(.84 * ease(t,-.068,.04) * (1-ease(t,.798,.88)));
     seek.value = String(Math.round(progress * 1000)); seek.style.setProperty("--fill", progress * 100 + "%");
   }
   function tick(now: number) {
@@ -208,7 +213,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     e.preventDefault(); drive(e.deltaY * (e.deltaMode === 1 ? 22 : e.deltaMode === 2 ? height : 1));
   }, { signal, passive: false });
   stage.addEventListener("touchstart", e => {
-    touchY = e.touches.length === 1 && !bar.contains(e.target as Node) ? e.touches[0].clientY : null;
+    touchY = e.touches.length === 1 && !bar.contains(e.target as Node) && !skip.contains(e.target as Node) ? e.touches[0].clientY : null;
   }, { signal, passive: true });
   stage.addEventListener("touchmove", e => {
     if (touchY === null || e.touches.length !== 1) return;
@@ -237,8 +242,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   document.addEventListener("visibilitychange", () => { previous = 0; if (!document.hidden) schedule(); }, { signal });
   window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", e => { if (e.matches) finish(); }, { signal });
   model.addEventListener("webglcontextlost", () => { if (live) showStill(); }, { signal });
-  // Decide between the photograph and the 3D rig before the first visible frame.
-  // A slow import must never replace a moving robot with a different pose.
+  // Allow late WebGL initialization only while the valley is still black.
   function begin() {
     if (started || !live || completing) return;
     started = true;
@@ -257,12 +261,12 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     if (started) schedule();
   }).catch(() => { /* The original lens works without a map. */ });
   void Promise.all([import("./observer"), room.decode().catch(() => {})]).then(([{ buildObserver }]) => {
-    if (!live || completing || position > 0) return;
+    if (!live || completing || position * durationMs >= 650 || !room.naturalWidth) return;
     rig = buildObserver(model,room);
     if (rig) {
       if (surface) rig.setSurface(surface);
-      rig.resize(width, height); eye = null; draw(position);
-      model.hidden = !rig; still.hidden = !!rig;
+      rig.resize(width, height); eye = null; still.hidden = true; draw(position);
+      model.hidden = !rig;
     }
   }).catch(() => { if (live) showStill(); }).finally(begin);
   return () => {

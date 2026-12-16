@@ -13,7 +13,8 @@ const fullscreen = `
 
 const lens = `
   varying vec2 coord;
-  uniform sampler2D photograph, focusMap;
+  uniform sampler2D photograph, focusMap, valley;
+  uniform vec4 framing;
   uniform vec2 texel;
   uniform float travel, rise, sampleMix;
   uniform vec4 grid;
@@ -22,6 +23,18 @@ const lens = `
     if(base.a<.001){gl_FragColor=vec4(0.);return;}
     float coc=texture2D(focusMap,coord).r/base.a;
     vec3 c=base.rgb/base.a;
+    // An actual exposure has a little light spill across silhouettes.
+    // Look up the plate behind the edge, not a constant rim colour.
+    if (travel < 1. && framing.x > 0.) {
+      vec2 dx=vec2(texel.x,0.), dy=vec2(0.,texel.y);
+      float air = 1.-.25*(texture2D(photograph,coord+dx).a+texture2D(photograph,coord-dx).a
+        +texture2D(photograph,coord+dy).a+texture2D(photograph,coord-dy).a);
+      if (air > .002) {
+        vec3 nearby=textureLod(valley,coord*framing.xy+framing.zw,3.25).rgb;
+        float lum=dot(nearby,vec3(.22,.71,.07));
+        c=mix(c,nearby,(.17+.48*lum)*air*(1.-travel));
+      }
+    }
     // Fermat spiral, avoiding a second blur over the iris or map.
     if(coc>.049) {
       vec2 sampleDir=vec2(0.,1.);
@@ -60,7 +73,7 @@ const lens = `
   }
 `;
 
-export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene) {
+export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Texture, framing:T.Vector4) {
   const image = new T.WebGLRenderTarget(1,1,{ samples:4, count:2 });
   image.textures[1].format = T.RedFormat;
   const quad = new T.PlaneGeometry(2,2);
@@ -70,6 +83,7 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene) {
     vertexShader:fullscreen, fragmentShader:lens, depthWrite:false,depthTest:false,
     uniforms:{
       photograph:{value:image.texture},focusMap:{value:image.textures[1]},
+      valley:{value:valley},framing:{value:framing},
       texel:{value:texel},travel:{value:0},rise:{value:0},
       grid:{value:new T.Vector4()},sampleMix:{value:0},
     },
@@ -89,7 +103,7 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene) {
     const {width, height} = renderer.getSize(viewport);
     optics.uniforms.grid.value.set(x/width,1-y/height,pitch/width,pitch/height);
     optics.uniforms.sampleMix.value=T.MathUtils.smoothstep(t,.525,.646);
-    optics.uniforms.travel.value=T.MathUtils.smoothstep(t,.096,.393);
+    optics.uniforms.travel.value=1.-T.MathUtils.smootherstep(t,-.697,-.468)+T.MathUtils.smoothstep(t,.096,.393);
     optics.uniforms.rise.value=T.MathUtils.smoothstep(t,.56,.73);
     renderer.setRenderTarget(image);
     renderer.render(scene,camera);

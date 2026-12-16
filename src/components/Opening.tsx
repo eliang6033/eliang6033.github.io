@@ -34,11 +34,27 @@ export default function Opening({ onClose }: { onClose: () => void }) {
         <div className="opening-still"><img alt="" /></div>
         <canvas className="opening-model" aria-hidden="true" hidden />
         <canvas className="opening-glass" role="img" aria-label={copy.scene} />
+        <div className="opening-location">
+          <div className="opening-caption">
+            <div lang="de">{copy.location.name}</div>
+            <div>{copy.location.region}</div>
+            <time dateTime={copy.location.date}>{copy.location.month}</time>
+          </div>
+        </div>
+        <div className="opening-exposure" aria-hidden="true" />
       </div>
+      <button type="button" className="opening-skip" hidden>
+        <span>
+          {copy.skip}
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3.5 12.5l9-9m-8 .05h8v8" />
+          </svg>
+          <i aria-hidden="true" />
+        </span>
+      </button>
       <div className="opening-controls">
         <button type="button" className="opening-pause" aria-label={copy.pause}>Ⅱ</button>
         <input className="opening-seek" aria-label={copy.progress} type="range" min="0" max="1000" step="1" defaultValue="0" />
-        <button type="button" className="opening-skip">{copy.skip} &nbsp;↗</button>
       </div>
     </section>
   );
