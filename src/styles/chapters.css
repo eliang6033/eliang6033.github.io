@@ -61,6 +61,79 @@
   color: var(--low);
 }
 @media screen and (prefers-reduced-motion: no-preference) {
+  #site [data-scene="experience"] { margin-top: clamp(200px, 35svh, 480px); }
+  #site [data-scene="travel"] { margin-top: clamp(440px, 77svh, 880px); }
+  .chapter--travel { top: 0; padding-top: var(--header); overflow: clip; }
+  .coast-prefix, .coast-word, .coast-word > span { display: inline-block; }
+  .coast-prefix { white-space: pre; }
+  .coast-window {
+    display: none;
+    position: absolute;
+    inset: 0;
+    width: calc(100% + 2px); height: calc(100% + 2px);
+    font-family: var(--display);
+  }
+  [data-coast] .coast-window { display: block; }
+  [data-coast] .coast-word { opacity: 0; }
+  [data-coast] .coast-prefix, [data-coast] .chapter-line > i {
+    opacity: calc(1 - var(--parting));
+    translate: calc(-10vw * var(--parting)) 0;
+  }
+  [data-coast] .chapter-line > i { translate: calc(16vw * var(--parting)) 0; }
+  #site [data-coast] .travel-shore {
+    visibility: visible;
+    width: var(--coast-width);
+    height: auto;
+    max-width: none;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  /* The period stays in the line; only its ink travels. Keep the painted
+     circle at actual pixel size rather than magnifying a tiny font glyph. */
+  #site [data-scene="contact"] { margin-top: clamp(220px, 42svh, 600px); }
+  .chapter--contact i { white-space: nowrap; }
+  .chapter-stop { position: relative; display: inline-block; color: transparent; }
+  .chapter-stop > span {
+    position: absolute;
+    width: .108em; height: .108em;
+    left: 50%; bottom: .19em;
+    transform: translateX(-50%);
+  }
+  .chapter-stop > span::after {
+    content: "";
+    position: absolute;
+    left: 50%; top: 50%;
+    width: var(--ink-size, 100%); height: var(--ink-size, 100%);
+    transform: translate(-50%, -50%);
+    translate: var(--ink-offset, none);
+    background: var(--accent);
+    border-radius: 50%;
+    opacity: var(--pigment, 1);
+    pointer-events: none;
+  }
+  .chapter--contact .chapter-line i > span:first-child { display: inline-block; }
+  [data-fold] .chapter-line > span, [data-fold] .chapter-line i > span:first-child {
+    opacity: var(--words);
+    translate: var(--line-offset);
+  }
+  .travel-dock .reel-plane[data-fold] { background: none; box-shadow: none; }
+  [data-fold] .journey-mode::before {
+    background: radial-gradient(ellipse 70% 72% at 50% 47%, var(--sage-light), transparent);
+    opacity: var(--light) !important;
+  }
+  [data-fold] .star-field { opacity: var(--sky) !important; }
+  [data-fold] :is(.journey-mode__topbar, .journey-directory, .journey-map-key,
+                  .selection-note, .country-toast, .current-marker, .scene-tooltip) {
+    /* Leave atlas opacity and its regional transitions untouched on rewind. */
+    filter: opacity(var(--labels));
+  }
+  [data-fold] .journey-globe-stage {
+    translate: var(--orbit);
+    scale: var(--disc);
+    opacity: var(--surface);
+  }
+
   /* Match the actual signature, independent of the receding portrait. */
   .chapter--publications, .chapter--experience { overflow: clip; }
   [data-match-cut] .chapter--publications, [data-bridge] .chapter--experience { opacity: 1; }
@@ -84,6 +157,7 @@
   [data-bridge] .writing :is(.pub, .sectionhead) { translate: 0 var(--recede); }
   [data-bridge] .writing .current { opacity: var(--tail); }
   [data-bridge] .experience .sectionhead { opacity: var(--heading); }
+  [data-bridge] .experience .roles { translate: 0 calc(32px * var(--unfold)); }
   .chapter--experience::after {
     content: "";
     position: absolute;
@@ -91,7 +165,7 @@
     width: min(90%, 1176px);
     height: 1px;
     background: color-mix(in srgb, var(--ink) calc(100% * var(--weight)), var(--rule));
-    transform: translate3d(0, var(--line-y), 0) scaleX(var(--line-width));
+    transform: translate3d(0, var(--line-y), 0) scale(var(--line-width), calc(1 + .68 * var(--gather)));
   }
   .chapter--experience .chapter-line {
     opacity: var(--words);
@@ -120,7 +194,8 @@
     /* Extra native scroll distance, not a timed animation. The first cut
        has two complete sentences to read, unlike the later intertitles. */
     #site [data-scene="publications"] { margin-top: clamp(660px, 110svh, 1040px); }
-    #site [data-scene="experience"], #site [data-scene="travel"] { margin-top: clamp(300px, 52svh, 540px); }
+    #site [data-scene="experience"] { margin-top: clamp(300px, 52svh, 540px); }
+    #site [data-scene="travel"] { margin-top: clamp(480px, 84svh, 900px); }
     #site [data-scene="contact"] { margin-top: clamp(180px, 32svh, 320px); }
     #site .reel-step .intro { padding-bottom: clamp(16px, var(--frame) - 300px, .34 * var(--frame)); }
     #site .reel-step .writing { padding-bottom: max(28px, .2 * var(--frame)); }

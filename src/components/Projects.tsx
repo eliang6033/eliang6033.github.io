@@ -3,6 +3,15 @@ import { siteContent, socialLinks } from "../config/siteContent";
 import { internshipEntries, researchEntries } from "../data/projects";
 import type { EntryLink } from "../types/content";
 import { Chapter } from "./Chapter";
+import "../styles/paper-word.css";
+
+// Keep the paper's original capitalization and spacing. A different lead
+// paper without the shared word falls back to the regular chapter dissolve.
+function leadTitle(title: string) {
+  const word = title.match(/\bworld\b/i);
+  if (word?.index == null) return title;
+  return <>{title.slice(0, word.index)}<span className="paper-word">{word[0]}</span>{title.slice(word.index + word[0].length)}</>;
+}
 
 function EntryLinks({ links = [] }: { links?: EntryLink[] }) {
   return <div className="links">{links.map(link =>
@@ -22,9 +31,9 @@ export function Projects() {
         <div className="sectionhead"><h2 id="publications">{copy.publications}</h2>
           {scholar && <a className="line-link" href={scholar.href} target="_blank" rel="noreferrer">{scholar.label} ↗</a>}
         </div>
-        {researchEntries.map(entry => <article className="pub" id={entry.id} key={entry.id}>
+        {researchEntries.map((entry, index) => <article className="pub" id={entry.id} key={entry.id}>
           <div className="pubMeta"><span>{entry.credit}</span><small>{entry.status}</small></div>
-          <div className="pubTitle"><h3>{entry.title}</h3>
+          <div className="pubTitle"><h3>{index === 0 ? leadTitle(entry.title) : entry.title}</h3>
             {entry.authors?.length ? <details>
               <summary>{copy.authors}</summary>
               <p>{entry.authors.map((author, i) => <Fragment key={author.name}>

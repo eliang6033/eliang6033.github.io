@@ -4,7 +4,7 @@ type Shot = { start: number; end: number; duration: number };
 // One gesture plays one shot. Extra reading stops keep tall sections (including
 // expanded author lists) reachable without tying playback to swipe velocity.
 const timings: Record<string, number> = {
-  publications: 3750, experience: 2100, travel: 2100, contact: 1550,
+  publications: 3750, experience: 2450, travel: 3400, contact: 2500,
 };
 
 function shots(cuts: Cut[], viewport: number) {

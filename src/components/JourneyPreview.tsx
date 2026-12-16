@@ -32,13 +32,17 @@ export function JourneyPreview() {
       preload.disconnect();
       warm();
     }, { rootMargin: "95% 0px" });
-    const start = new IntersectionObserver(([entry]) => {
-      if (entry.intersectionRatio < .72) return;
+    const start = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.intersectionRatio >= .72)) return;
       start.disconnect();
       setStarted(true);
     }, { threshold: .72 });
     preload.observe(stage);
     start.observe(stage);
+    // A direct jump to Contact can bypass the entire dock. Prepare the same
+    // globe for the reverse shot without starting it on the home page.
+    const footer = document.getElementById("contact");
+    if (footer && !matchMedia("(prefers-reduced-motion: reduce)").matches) start.observe(footer);
     return () => { preload.disconnect(); start.disconnect(); };
   }, []);
 

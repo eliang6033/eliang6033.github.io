@@ -1,6 +1,8 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { siteContent } from "../config/siteContent";
 import { academicReel } from "./academicReel";
+import { coastReel } from "./coastReel";
+import { globeEnding } from "./globeEnding";
 import { mobilePlayback } from "./mobilePlayback";
 import "../styles/chapters.css";
 
@@ -22,6 +24,8 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       name: step.dataset.scene!, last: NaN, extra: 0,
     }));
     const academic = academicReel(root);
+    const coast = coastReel(frames[3].title!, frames[3].plane, smooth);
+    const ending = globeEnding(frames[3].plane, frames[4].plane, smooth);
     const heightFor = (name: string, h: number) =>
       name === "publications" || name === "experience" ? academic.height : h;
     let raf = 0;
@@ -40,17 +44,20 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
           frame.extra = parseFloat(getComputedStyle(frame.step).marginTop) || 0;
         }
         academic.measure(top);
+        coast.measure();
         measure = false;
       }
       const progress = frames.map(({ step, name, extra }) => {
         const height = heightFor(name, h);
         return Math.max(0, Math.min(1, 1 - (step.getBoundingClientRect().top - top) / (height + extra)));
       });
+      const folding = ending.draw(progress[4], top, h + frames[4].extra);
       frames.forEach(({ name, title, plane, last, extra }, i) => {
         const enter = progress[i], exit = progress[i + 1] ?? 0;
         const pos = enter + exit;
         if (last === pos) return;
         frames[i].last = pos;
+        if (folding && (name === "travel" || name === "contact")) return;
         if (name === "publications") academic.match(enter);
         if (name === "experience") academic.bridge(enter);
         // Cancel only the extra distance the document has moved. Both sides
@@ -59,10 +66,10 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         if (academic.position(name, plane, enter, exit, offset)) return;
         const travel = name === "travel";
         const closing = name === "contact";
-        // The travel title is completely gone before the coast comes in.
-        const arrive = travel ? smooth(.705, 1, enter)
+        const arrive = travel ? smooth(.435, .49, enter)
           : closing ? smooth(.29, .505, enter) : smooth(.545, .84, enter);
-        const leave = travel ? smooth(0, .55, exit) : smooth(.16, .466, exit);
+        const leave = travel ? smooth(0, .55, exit)
+          : name === "experience" ? smooth(.095, .33, exit) : smooth(.16, .466, exit);
         const alpha = arrive * (1 - leave);
         const depth = 1 - alpha;
         // Let the globe move with the document, even for the first pixel of
@@ -80,23 +87,17 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
           ? `blur(${depth * 8}px)` : "";
         const detail = closing ? smooth(.52, .85, enter) : alpha;
         if (closing) plane.style.setProperty("--details", String(detail));
-        plane.toggleAttribute("data-passing", detail < (travel ? .25 : .65));
-        if (title && travel) {
-          const reveal = smooth(.235, .425, enter);
-          const release = smooth(.53, .705, enter);
-          title.style.opacity = String(reveal * (1 - release));
-          title.style.setProperty("--rise", `${(1 - reveal) * 9 - release * 12}svh`);
-          title.style.setProperty("--size", String(.9 + .1 * reveal - .13 * release));
-          title.style.setProperty("--focus", `${(1 - reveal) * 7 + release * 3}px`);
-        }
+        plane.toggleAttribute("data-passing", travel ? enter < .97 || detail < .25 : detail < .65);
+        if (title && travel) coast.draw(enter);
       });
       root.style.setProperty("--page-light", String(smooth(.16,.58,progress[1])));
       root.style.setProperty("--page-mist", String(smooth(.12,.67,progress[2])));
-      const night = smooth(.705,1,progress[3]) * (1 - smooth(.11,.47,progress[4]));
+      const dawn = folding ? smooth(.17,.61,progress[4]) : smooth(.11,.47,progress[4]);
+      const night = smooth(.812,.966,progress[3]) * (1 - dawn);
       root.style.setProperty("--page-night", String(night));
       // Dissolve the glass during the title, then bring back just the blur
       // as the directory passes beneath the links on the way to Contact.
-      const glass = 1 - smooth(.32,.83,progress[3]) * (1 - smooth(.01,.19,progress[4]));
+      const glass = 1 - smooth(.32,.83,progress[3]) * (1 - (folding ? dawn : smooth(.01,.19,progress[4])));
       nav.style.setProperty("--glass", String(glass));
       nav.toggleAttribute("data-over-film", night >= .36);
       root.style.setProperty("--page-end", String(smooth(.1,.62,progress[4])));
@@ -104,6 +105,8 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
     const reset = () => {
       academic.reset();
+      coast.reset();
+      ending.reset();
       measure = true;
       nav.style.removeProperty("--glass");
       nav.removeAttribute("data-over-film");
@@ -124,7 +127,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     const focus = (event: FocusEvent) => {
       if (!(event.target instanceof HTMLElement) || !event.target.matches(":focus-visible")) return;
       const frame = frames.find(f => f.plane.contains(event.target as Node));
-      if (frame && Number(frame.plane.style.opacity || 1) < .8) {
+      if (frame && (frame.plane.matches("[data-fold][data-passing]") || Number(frame.plane.style.opacity || 1) < .8)) {
         // Returning focus to a map control should reveal the map, not rewind to the shore.
         frame.step.scrollIntoView({ behavior: "instant", block: frame.name === "travel" ? "end" : "start" });
       }
@@ -184,9 +187,28 @@ export function matchWords(text: string) {
 export function Chapter({ name }: { name: keyof typeof siteContent.chapters }) {
   const { lead, emphasis } = siteContent.chapters[name];
   const text = name === "publications" ? matchWords : (value: string) => value;
+  const ending = name === "contact" && emphasis.endsWith(".");
+  if (name === "travel") {
+    const split = lead.lastIndexOf(" ") + 1;
+    const world = lead.slice(split);
+    return <div className="chapter chapter--travel">
+      <svg className="coast-window" aria-hidden="true" focusable="false">
+        <mask id="coast-type" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+          <rect width="100%" height="100%" fill="white" />
+          <text fill="black" stroke="black" strokeLinejoin="round">{world}</text>
+        </mask>
+        <rect width="100%" height="100%" fill="var(--ink)" opacity="var(--dye)" />
+        <rect width="100%" height="100%" fill="var(--mist)" opacity="var(--paper-veil)" mask="url(#coast-type)" />
+      </svg>
+      <p className="chapter-line"><span><span className="coast-prefix">{lead.slice(0, split)}</span><span
+        className="coast-word">{world}<span /></span></span>{" "}<i>{emphasis}</i></p>
+    </div>;
+  }
   return <div className={`chapter chapter--${name}`}>
     {name === "publications" &&
       <p className="signature-echo" aria-hidden="true">{matchWords(siteContent.hero.statement)}</p>}
-    <p className="chapter-line"><span>{text(lead)}</span>{" "}<i>{text(emphasis)}</i></p>
+    <p className="chapter-line"><span>{text(lead)}</span>{" "}<i>{ending
+      ? <><span>{emphasis.slice(0, -1)}</span><span className="chapter-stop">{emphasis.slice(-1)}<span /></span></>
+      : text(emphasis)}</i></p>
   </div>;
 }

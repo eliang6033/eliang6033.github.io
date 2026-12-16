@@ -21,6 +21,7 @@ export function academicReel(root: HTMLElement) {
   const experience = find(".chapter--experience");
   const bridgeTitle = find(".chapter--experience .chapter-line");
   const writing = find('[data-scene="publications"]');
+  const paperWord = writing.querySelector<HTMLElement>(".paper-word");
   const research = find('[data-scene="experience"]');
   const firstRule = find(".writing .sectionhead");
   const lastRule = find(".writing .pub:last-of-type");
@@ -29,11 +30,13 @@ export function academicReel(root: HTMLElement) {
   let first = 0, last = 0, next = 0, middle = 0;
   let stacked = false, echoOnly = false;
   let words: Word[] = [];
+  let landing: { from: HTMLElement; start: DOMRect; end: DOMRect; typeScale: number } | undefined;
 
   function reset() {
     root.removeAttribute("data-match-cut");
     root.removeAttribute("data-bridge");
     home.style.removeProperty("--part");
+    writing.style.removeProperty("--typeset");
     for (const el of [echo, title, experience, publications, ...words.flatMap(w => [w.from, w.to])]) {
       el.removeAttribute("style");
     }
@@ -66,6 +69,16 @@ export function academicReel(root: HTMLElement) {
       const to = title.querySelector<HTMLElement>(`[data-match="${from.dataset.match}"]`);
       return to ? [{ from, to, start: from.getBoundingClientRect(), end: to.getBoundingClientRect() }] : [];
     });
+    const world = words.find(word => word.to.dataset.match === "world");
+    landing = undefined;
+    if (world && paperWord) {
+      // The paper can rewrap when a font loads or the column width changes.
+      // Capture its final typeset position independently of document scroll.
+      const end = paperWord.getBoundingClientRect();
+      end.y += header - writing.getBoundingClientRect().top;
+      const typeScale = parseFloat(getComputedStyle(paperWord).fontSize) / parseFloat(getComputedStyle(world.to).fontSize);
+      landing = { from: world.to, start: world.end, end, typeScale };
+    }
     first = firstRule.getBoundingClientRect().bottom - writing.getBoundingClientRect().top;
     last = lastRule.getBoundingClientRect().bottom - writing.getBoundingClientRect().bottom + h;
     next = nextRule.getBoundingClientRect().bottom - research.getBoundingClientRect().top;
@@ -74,8 +87,12 @@ export function academicReel(root: HTMLElement) {
     for (const word of words) word.start.y -= header;
   }
 
+  // Once the flying word reaches the paper, both move the last few pixels
+  // together. Use the same translation for the real line and the title.
+  const paperLift = (p: number) => Math.min(42, .055 * h) * (1 - smooth(.78, 1, p));
+
   function match(p: number) {
-    const active = p > 0 && p < .86;
+    const active = p > 0 && p < (landing ? .97 : .86);
     root.toggleAttribute("data-match-cut", active);
     if (!active) return;
 
@@ -98,6 +115,7 @@ export function academicReel(root: HTMLElement) {
     const travel = smooth(.272, .443, swap);
     const rise = smooth(stacked ? .278 : .334, .447, swap);
     const handoff = smooth(.34, .38, swap);
+    const fade = landing ? smooth(stacked ? .65 : .575, stacked ? .747 : .689, p) : 0;
     for (const { from, to, start, end } of words) {
       // The two lines exchange reading order on narrow screens. Make room
       // horizontally before crossing their baselines, then settle into type.
@@ -111,7 +129,27 @@ export function academicReel(root: HTMLElement) {
       from.style.transform = `translate3d(${(dx * travel + bend) / zoom}px,${dy * rise / zoom}px,0) scale(${mix(1,sx,size)},${mix(1,sy,size)})`;
       to.style.transform = `translate3d(${dx * (travel - 1) + bend}px,${dy * (rise - 1)}px,0) scale(${mix(1/sx,1,size)},${mix(1/sy,1,size)})`;
       from.style.opacity = String(1 - handoff);
-      to.style.opacity = String(handoff);
+      to.style.opacity = String(handoff * (1 - fade));
+    }
+    if (landing) {
+      const { from, start, end, typeScale } = landing;
+      title.style.setProperty("--rest", String(smooth(.433, .506, swap) * (1 - fade)));
+      const flight = smooth(stacked ? .697 : .63, stacked ? .86 : .827, p);
+      if (flight) {
+        const dx = cx(end) - cx(start);
+        const dy = cy(end) + paperLift(p) - cy(start);
+        const bow = Math.min(35, Math.abs(dx) * .12) * 4 * flight * (1 - flight);
+        const sx = mix(1, end.width / start.width, flight);
+        const sy = mix(1, typeScale, flight);
+        from.style.transform = `translate3d(${dx * flight}px,${dy * flight - bow}px,0) scale(${sx},${sy})`;
+      }
+      // Move a feathered join across the two typefaces once they register.
+      // A simple dissolve would leave double letters if we paused halfway.
+      const join = (122 * smooth(.907, .965, p) - 11) + "%";
+      from.style.opacity = String(handoff);
+      from.style.setProperty("--typeset", join);
+      writing.style.setProperty("--typeset", join);
+      return;
     }
     const release = smooth(stacked ? .66 : .565, .81, p);
     title.style.setProperty("--rest", String(smooth(.433, .506, swap)));
@@ -123,20 +161,25 @@ export function academicReel(root: HTMLElement) {
   // The bottom hairline of the last paper stays in focus under the intertitle
   // and becomes the heading rule of Research & Internships.
   function rule(p: number) {
-    return mix(last, middle, smooth(0, .47, p)) + (next - middle) * smooth(.51, 1, p);
+    return mix(last, middle, smooth(.02, .425, p)) + (next - middle) * smooth(.56, 1, p);
   }
   function bridge(p: number) {
     root.toggleAttribute("data-bridge", p > 0 && p < 1);
     if (p <= 0 || p >= 1) return;
-    const arrive = smooth(.178, .45, p);
-    const leave = smooth(.529, .749, p);
-    const width = 1 - .26 * smooth(.1, .445, p) * (1 - smooth(.535, .845, p));
+    const arrive = smooth(.213, .435, p);
+    const leave = smooth(.56, .742, p);
+    // The quiet beat at the center is a short, inked rule. Its ends
+    // unfold to the width of the real section, independently of row count.
+    const tuck = smooth(.085, .413, p) * (1 - smooth(.559, .913, p));
+    const full = Math.min(1176, width * .9);
+    const short = Math.min(112, Math.max(52, width * .091));
     experience.style.setProperty("--line-y", rule(p) + "px");
-    experience.style.setProperty("--line-width", String(width));
-    experience.style.setProperty("--weight", String(smooth(.34, .83, p)));
-    experience.style.setProperty("--words", String(smooth(.177, .346, p) * (1 - leave)));
-    experience.style.setProperty("--size", String(.88 + .12 * arrive + .055 * leave));
-    experience.style.setProperty("--drift", `${(1 - arrive) * .04 * h - leave * Math.max(175, .215 * h)}px`);
+    experience.style.setProperty("--line-width", String(mix(1, short / full, tuck)));
+    experience.style.setProperty("--weight", String(smooth(.09, .376, p)));
+    experience.style.setProperty("--gather", String(tuck));
+    experience.style.setProperty("--words", String(arrive * (1 - leave)));
+    experience.style.setProperty("--size", String(.945 + .055 * arrive));
+    experience.style.setProperty("--drift", `${(1 - arrive) * .055 * h - leave * .075 * h}px`);
   }
 
   function position(name: string, plane: HTMLElement, enter: number, exit: number, offset: number) {
@@ -147,16 +190,19 @@ export function academicReel(root: HTMLElement) {
       y = exit * h * .72;
       scale = 1 - .065 * (1 - opacity);
     } else if (name === "publications" && enter < 1) {
-      opacity = stacked ? smooth(.68, .85, enter) : smooth(.612, .803, enter);
-      y = (h * .7 - first) * (1 - smooth(stacked ? .65 : .57, 1, enter)) - (1 - enter) * h;
+      opacity = landing ? smooth(stacked ? .85 : .815, .973, enter)
+        : stacked ? smooth(.68, .85, enter) : smooth(.612, .803, enter);
+      const dy = landing ? paperLift(enter) : (h * .7 - first) * (1 - smooth(stacked ? .65 : .57, 1, enter));
+      y = dy - (1 - enter) * h;
     } else if (name === "publications" && exit > 0) {
-      opacity = 1 - smooth(.065, .338, exit);
+      opacity = 1 - smooth(.045, .247, exit);
       y = h * exit + rule(exit) - last;
-      plane.style.setProperty("--recede", `${-Math.max(560, h * .75) * exit}px`);
-      plane.style.setProperty("--tail", String(1 - smooth(.07, .234, exit)));
+      plane.style.setProperty("--recede", `${-Math.min(115, h * .148) * smooth(0, .27, exit)}px`);
+      plane.style.setProperty("--tail", String(1 - smooth(.018, .165, exit)));
     } else if (name === "experience" && enter < 1) {
-      opacity = smooth(.547, .782, enter);
-      plane.style.setProperty("--heading", String(smooth(.598, .727, enter)));
+      opacity = smooth(.675, .929, enter);
+      plane.style.setProperty("--heading", String(smooth(.718, .843, enter)));
+      plane.style.setProperty("--unfold", String(1 - smooth(.69, .97, enter)));
       y = rule(enter) - next - h * (1 - enter);
     } else return false;
 
