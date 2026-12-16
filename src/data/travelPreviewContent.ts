@@ -2,7 +2,6 @@ export const travelPreviewContent = {
   origin: "Hainan, China",
   heading: "Beyond Research",
   title: "Travel",
-  replay: "Back to Hainan",
   countLabel: "countries visited",
   action: "Explore my travels",
   globeHint: "Drag to rotate · Click to explore",

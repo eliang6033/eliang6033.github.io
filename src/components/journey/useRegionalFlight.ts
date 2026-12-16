@@ -26,7 +26,7 @@ function fly(
   const arc = Math.hypot(focus.lat - start.lat, longitude * .8);
   const turn = Math.min(1050, 240 + arc * 5.7);
   const overlap = turn * .74;
-  const unfold = 1080;
+  const unfold = 1960;
   const total = overlap + unfold;
   // The globe and the transfer canvas are siblings in the same atlas scene.
   const stageRect = () => new DOMRect(stage.offsetLeft, stage.offsetTop, stage.clientWidth, stage.clientHeight);
@@ -58,30 +58,31 @@ function fly(
     const lng = start.lng + rotation * longitude;
     const home = fit();
     const fromRadius = home * mix(zoom, 1, rotation);
-    const radius = mix(fromRadius, projection?.finalRadius ?? home * 2, smooth(.015, .87, u));
+    const radius = mix(fromRadius, projection?.finalRadius ?? home * 2, smooth(0, .79, u));
     // Stop moving the actual camera once the chart has fully taken over.
-    if (u < .65) {
+    if (u < .5) {
       globe.pointOfView({ lat, lng, altitude: focalLength() / radius - 1 }, 0);
     }
-    const isolate = smooth(.13, .53, u);
+    const isolate = smooth(.09, .42, u);
     const directory = returning && aligned
       ? smooth(turn * .3, overlap + 310, departureTime) * smooth(overlap, Math.min(overlap + 440, departureTime), time)
       : smooth(turn * .3, overlap + 310, time);
     index.style.opacity = String(1 - directory);
     index.style.visibility = directory > .96 ? "hidden" : "";
     index.style.translate = `0 ${-10 * directory}px`;
-    stage.style.opacity = String(1 - smooth(.25, .62, u));
+    stage.style.opacity = String(1 - smooth(.17, .46, u));
     // Feather the horizon before the growing sphere reaches the stage edges.
     const edge = home * mix(1.18, .78, isolate);
     stage.style.maskImage = u > .04
       ? `radial-gradient(circle, black ${edge * (1 - isolate * .46)}px, transparent ${edge}px)`
       : "";
     projection?.draw(rect.x + rect.width / 2, rect.y + rect.height / 2, radius, u);
-    map.style.setProperty("--plate", String(smooth(.52, .91, u)));
-    map.style.setProperty("--relief", String(smooth(.64, .9, u)));
-    map.style.setProperty("--type", String(smooth(.76, 1, u)));
-    map.style.setProperty("--legend", String(smooth(.65, 1, u)));
-    map.style.visibility = u > .52 ? "visible" : "hidden";
+    map.style.setProperty("--air", String(smooth(.28, .74, u)));
+    map.style.setProperty("--relief", String(smooth(.5, .69, u)));
+    map.style.setProperty("--borders", String(smooth(.665, .865, u)));
+    map.style.setProperty("--type", String(smooth(.76, .965, u)));
+    map.style.setProperty("--legend", String(smooth(.78, 1, u)));
+    map.style.visibility = u > .28 ? "visible" : "hidden";
   }
 
   function advance(now: number) {
@@ -117,9 +118,11 @@ function fly(
       disposed = true;
       cancelAnimationFrame(frame);
       resize.disconnect();
+      // Leaving via the site navigation bypasses the reverse flight.
+      if (time > overlap) globe.pointOfView({ ...focus, altitude: focalLength() / fit() - 1 }, 0);
       controls.enabled = true;
       map.style.removeProperty("visibility");
-      for (const name of ["--plate", "--relief", "--type", "--legend"]) map.style.removeProperty(name);
+      for (const name of ["--air", "--relief", "--borders", "--type", "--legend"]) map.style.removeProperty(name);
       stage.style.removeProperty("opacity");
       stage.style.removeProperty("mask-image");
       index.style.removeProperty("opacity");
@@ -134,6 +137,36 @@ export function useRegionalFlight(country: Country | undefined, phase: MapPhase,
   const root = useRef<HTMLDivElement>(null);
   const globeRef = useRef<GlobeMethods>();
   const controller = useRef<ReturnType<typeof fly>>();
+  useLayoutEffect(() => {
+    const scene = root.current;
+    if (!country || !scene) return;
+    // A country can be opened just as the map starts to scroll out of view.
+    // Keep an already pinned globe at its exact Hainan playhead.
+    const dock = scene.closest(".travel-dock");
+    const mast = document.querySelector("#site header");
+    if (dock && mast) {
+      const delta = dock.getBoundingClientRect().top - mast.getBoundingClientRect().bottom;
+      if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: "instant" });
+    }
+    // The regional layer owns the scroll lock. Release it also for same-hash
+    // links, history navigation and keyboard users tabbing out of the atlas.
+    const leave = () => finish(true);
+    const navigate = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('#site header a[href^="#"]')) leave();
+    };
+    const focusOutside = (event: FocusEvent) => {
+      if (event.target instanceof Element && !scene.contains(event.target) &&
+          !event.target.closest("#site header")) leave();
+    };
+    document.addEventListener("click", navigate);
+    document.addEventListener("focusin", focusOutside);
+    window.addEventListener("hashchange", leave);
+    return () => {
+      document.removeEventListener("click", navigate);
+      document.removeEventListener("focusin", focusOutside);
+      window.removeEventListener("hashchange", leave);
+    };
+  }, [country, finish]);
   useLayoutEffect(() => {
     if (!country || !root.current || !globeRef.current || instant) return;
     const trip = fly(root.current, globeRef.current, country, finish);

@@ -157,8 +157,6 @@
 }
 .selection-note button:hover {color: var(--tier-edge)}
 .journey-globe-unavailable { padding: 20px; width: min(100%, 28rem); text-align: center; text-wrap: balance }
-.china-regional-mode__map-frame {grid-template: minmax(0,1fr) / minmax(0,1fr)}
-.china-regional-mode__map-frame .china-region-map { width: 95%; height: 95%; min-height: 0; min-width: 0 }
 @media (max-width: 760px) {
   .journey-mode {
     --list-height: clamp(180px, 36dvh, 355px);

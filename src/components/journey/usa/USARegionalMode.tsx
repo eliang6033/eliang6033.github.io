@@ -1,4 +1,4 @@
-import { ArrowLeft, Map } from "lucide-react";
+import { Map } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { siteContent } from "../../../config/siteContent";
 import type { USAMapData, USAStateCode } from "../../../types/usaState";
@@ -9,7 +9,6 @@ import { loadUSAMapData, preloadUSAMapData } from "./loadUSAMap";
 interface USARegionalModeProps {
   selectedStateCode: USAStateCode | null;
   onSelectState: (code: USAStateCode) => void;
-  onBack: () => void;
 }
 
 export { preloadUSAMapData as preloadUSARegionalMode };
@@ -17,7 +16,6 @@ export { preloadUSAMapData as preloadUSARegionalMode };
 export default function USARegionalMode({
   selectedStateCode,
   onSelectState,
-  onBack,
 }: USARegionalModeProps) {
   const content = siteContent.usaRegionalMode;
   const [data, setData] = useState<USAMapData | null>(null);
@@ -52,10 +50,6 @@ export default function USARegionalMode({
       aria-label={content.ariaLabel}
     >
       <div className="china-regional-mode__header">
-        <button type="button" onClick={onBack} className="china-regional-back">
-          <ArrowLeft aria-hidden="true" size={17} />
-          <span>{content.backButton}</span>
-        </button>
         <div>
           <p>{content.eyebrow}</p>
           <h2>{content.title}</h2>

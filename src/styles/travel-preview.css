@@ -54,16 +54,11 @@
   pointer-events: none;
 }
 .travel-dock:has(.ascent:not([data-waiting]), .journey-mode:not([data-leading]), [role=alert]) .travel-shore { visibility: hidden; }
-.travel-dock .journey-mode__topbar { justify-content: flex-start; gap: 8px; }
 .travel-dock .ascent-shore { transform: scale(1.25); }
 .travel-dock :is(.journey-directory__scroll, .china-regional-mode__places) { overscroll-behavior-y: auto; }
 @media(max-width:760px) {
-  .travel-dock .journey-mode__topbar { left: max(12px,env(safe-area-inset-left)); top: 12px; }
+  .travel-dock .journey-mode__topbar { left: max(12px,env(safe-area-inset-left)); top: max(18px,env(safe-area-inset-top)); }
   .travel-dock .journey-back { padding-inline: 9px; gap: 5px; font-size: .71rem; }
-}
-@media(max-height:500px) {
-  .travel-dock .journey-mode__topbar { top: 8px; }
-  .travel-dock .journey-replay { display: none; }
 }
 @media (prefers-reduced-motion:reduce) {
   .travel-shore { display: none; }

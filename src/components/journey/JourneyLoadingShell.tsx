@@ -22,10 +22,9 @@ export function JourneyLoadingShell({
           className="journey-back"
           type="button"
           onClick={onClose}
-          aria-label={content.backButtonAria}
         >
           <ArrowLeft aria-hidden="true" size={18} />
-          <span>{content.backButton}</span>
+          <span>{content.backToHome}</span>
         </button>
       </div>
 

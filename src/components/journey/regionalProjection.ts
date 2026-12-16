@@ -18,19 +18,24 @@ export function createProjection(
 ) {
   const ctx = canvas.getContext("2d");
   const image = svg.querySelector("image");
+  // A resize during flight must sample the destination, not the last frame.
+  svg.style.removeProperty("transform");
   const screen = svg.getScreenCTM();
   const bounds = canvas.getBoundingClientRect();
   if (!image || !ctx || !screen || !bounds.width || !bounds.height) return null;
   // Convert the SVG's viewport transform to canvas CSS pixels once, removing
   // any shared chapter translation and scale before the flight is sampled.
-  const matrix = new DOMMatrix()
+  const local = new DOMMatrix()
     .scale(canvas.clientWidth / bounds.width, canvas.clientHeight / bounds.height)
-    .translate(-bounds.left, -bounds.top)
-    .multiply(screen);
+    .translate(-bounds.left, -bounds.top);
+  const matrix = local.multiply(screen);
   const [west, south, east, north] = iso === "CHN" ? extents.china : extents.contiguous;
   const { x, y, width, height } = image.getBBox();
   const unitX = width / (east - west), unitY = height / (north - south);
   const origin = new DOMPoint(x + unitX * (focus.lng - west), y + unitY * (north - focus.lat)).matrixTransform(matrix);
+  const box = svg.getBoundingClientRect();
+  const corner = new DOMPoint(box.left, box.top).matrixTransform(local);
+  svg.style.transformOrigin = `${origin.x - corner.x}px ${origin.y - corner.y}px`;
   const finalRadius = matrix.d * unitY / rad;
   const cb = Math.cos(focus.lat * rad), sb = Math.sin(focus.lat * rad);
   function project({ lng, lat }: TravelView) {
@@ -61,9 +66,12 @@ export function createProjection(
 
   const draw = (cx: number, cy: number, radius: number, t: number) => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const appear = smooth(.24, .44, t);
+    // The flat photograph and the last spherical samples now use a single
+    // lens. Zoom continues through the dissolve without a second coastline.
+    svg.style.transform = t > .38 && t < 1 ? `scale(${radius / finalRadius})` : "";
+    const appear = smooth(.15, .32, t);
     if (!appear || t >= 1) return;
-    const flatten = smooth(.34, .85, t);
+    const flatten = smooth(.22, .53, t);
     const ox = mix(cx, origin.x, flatten), oy = mix(cy, origin.y, flatten);
     ctx.beginPath();
     for (const ring of rings) {
@@ -75,17 +83,17 @@ export function createProjection(
       }
       ctx.closePath();
     }
-    ctx.globalAlpha = appear * (1 - smooth(.66, .92, t));
-    ctx.fillStyle = atlasInks.plate;
+    ctx.globalAlpha = appear * (1 - smooth(.51, .73, t));
+    ctx.fillStyle = atlasInks["globe-rim"];
     ctx.fill("evenodd");
-    ctx.globalAlpha = appear * (1 - smooth(.78, 1, t)) * .9;
+    ctx.globalAlpha = appear * (1 - smooth(.58, .86, t)) * .83;
     ctx.strokeStyle = atlasInks["chapter-edge"];
     ctx.lineWidth = 1.15;
     ctx.stroke();
     for (const p of dots) {
       // Dissolve into the relief from west to east, never all at once.
-      const sweep = .1 * p.flatX;
-      const reveal = smooth(.66 + sweep, .93 + sweep, t);
+      const sweep = .16 * p.flatX + .055 * p.flatY;
+      const reveal = smooth(.53 + sweep, .8 + sweep, t);
       const side = radius * p.size * (1 - .86 * reveal);
       ctx.globalAlpha = appear * (1 - reveal);
       ctx.fillStyle = palettes[1][p.shade];

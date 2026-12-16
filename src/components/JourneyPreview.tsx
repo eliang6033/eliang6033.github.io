@@ -13,9 +13,6 @@ export function JourneyPreview() {
     else location.hash = "home";
     document.querySelector<HTMLElement>(".mast .identity")?.focus({ preventScroll: true });
   }, []);
-  const replayJourney = useCallback(() => {
-    document.getElementById("interests")?.scrollIntoView({ behavior: "instant" });
-  }, []);
 
   useEffect(() => {
     const stage = dock.current!;
@@ -50,7 +47,7 @@ export function JourneyPreview() {
       <div className="travel-dock" ref={dock}>
         <div className="reel-plane">
           {near && <img className="travel-shore" src={shoreUrl} alt="" decoding="async" />}
-          {started && <JourneySession onClose={goHome} onReplay={replayJourney} />}
+          {started && <JourneySession onClose={goHome} />}
         </div>
       </div>
     </section>

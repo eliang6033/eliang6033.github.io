@@ -51,6 +51,8 @@ export function mobilePlayback(root: HTMLElement, cuts: () => Cut[], paint: () =
 
   function tick(now: number) {
     if (!shot) return;
+    // A regional flight pins the dock, even if tapped during a shot.
+    if (root.querySelector(".china-regional-stage")) return stop();
     // A stalled frame must not cause the next frame to skip the title.
     const dt = Math.min(34, Math.max(0, now - previous));
     previous = now;
@@ -83,8 +85,8 @@ export function mobilePlayback(root: HTMLElement, cuts: () => Cut[], paint: () =
     }
     const el = event.target;
     if (!(el instanceof Element) || root.inert || el.closest(
-      'dialog, input, textarea, select, #menu-links, .journey-directory__scroll, .china-regional-stage'
-    ) || root.querySelector('#menu[aria-expanded="true"]')) return;
+      'dialog, input, textarea, select, #menu-links, .journey-directory__scroll'
+    ) || root.querySelector('#menu[aria-expanded="true"], .china-regional-stage')) return;
     const touch = event.touches[0];
     gesture = { x: touch.clientX, y: touch.clientY, direction: 0, globe: !!el.closest(".travel-globe") };
   }

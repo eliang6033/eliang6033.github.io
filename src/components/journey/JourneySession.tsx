@@ -8,7 +8,7 @@ import { HainanPassage, landingView, type PassageStage } from "./HainanPassage";
 import { StarBackground } from "./StarBackground";
 import "../../styles/journey-directory.css";
 
-export function JourneySession({ onClose, onReplay }: { onClose: () => void; onReplay: () => void }) {
+export function JourneySession({ onClose }: { onClose: () => void }) {
   const [Journey, setJourney] = useState(() => lazy(loadJourneyMode));
   const [ready, setReady] = useState(false);
   const reduced = useReducedMotionPreference();
@@ -27,7 +27,7 @@ export function JourneySession({ onClose, onReplay }: { onClose: () => void; onR
       <JourneyLoadBoundary onClose={onClose} onRetry={() => setJourney(lazy(loadJourneyMode))}>
         {passage && <HainanPassage ready={ready} onStage={setStage} onFailure={skip} />}
         <Suspense fallback={<JourneyLoadingShell onClose={onClose} />}>
-          <Journey onClose={onClose} onReplay={passage ? onReplay : undefined}
+          <Journey onClose={onClose}
             passageStage={view} initialView={landingView} onReady={onReady} />
         </Suspense>
       </JourneyLoadBoundary>

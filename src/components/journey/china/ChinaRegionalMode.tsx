@@ -1,4 +1,4 @@
-import { ArrowLeft, Map } from "lucide-react";
+import { Map } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { siteContent } from "../../../config/siteContent";
 import type {
@@ -12,7 +12,6 @@ import { loadChinaMapData, preloadChinaMapData } from "./loadChinaMap";
 interface ChinaRegionalModeProps {
   selectedRegionCode: ChinaRegionCode | null;
   onSelectRegion: (code: ChinaRegionCode) => void;
-  onBack: () => void;
 }
 
 export { preloadChinaMapData as preloadChinaRegionalMode };
@@ -20,7 +19,6 @@ export { preloadChinaMapData as preloadChinaRegionalMode };
 export default function ChinaRegionalMode({
   selectedRegionCode,
   onSelectRegion,
-  onBack,
 }: ChinaRegionalModeProps) {
   const content = siteContent.chinaRegionalMode;
   const [data, setData] = useState<ChinaMapData | null>(null);
@@ -55,10 +53,6 @@ export default function ChinaRegionalMode({
       aria-label={content.ariaLabel}
     >
       <div className="china-regional-mode__header">
-        <button type="button" onClick={onBack} className="china-regional-back">
-          <ArrowLeft aria-hidden="true" size={17} />
-          <span>{content.backButton}</span>
-        </button>
         <div>
           <p>{content.eyebrow}</p>
           <h2>{content.title}</h2>

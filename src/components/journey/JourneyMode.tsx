@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ChevronDown, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, X } from "lucide-react";
 import {
   Component,
   type ReactNode,
@@ -13,7 +13,6 @@ import {
   useState,
 } from "react";
 import { siteContent, uiStatusText } from "../../config/siteContent";
-import { travelPreviewContent } from "../../data/travelPreviewContent";
 import {
   getTravelMapTier,
   travelGroups,
@@ -49,13 +48,12 @@ class GlobeBoundary extends Component<{ children: ReactNode; onFail: () => void 
 
 interface JourneyModeProps {
   onClose: () => void;
-  onReplay?: () => void;
   passageStage: PassageStage;
   onReady: () => void;
   initialView?: { lat: number; lng: number };
 }
 
-export default memo(function JourneyMode({ onClose, onReplay, onReady, initialView, passageStage }: JourneyModeProps) {
+export default memo(function JourneyMode({ onClose, onReady, initialView, passageStage }: JourneyModeProps) {
   const content = siteContent.journeyMode;
   const reduceMotion = useReducedMotionPreference();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -215,17 +213,12 @@ export default memo(function JourneyMode({ onClose, onReplay, onReady, initialVi
         <button
           className="journey-back"
           type="button"
-          onClick={onClose}
+          onClick={country ? backToGlobe : onClose}
           ref={closeButtonRef}
-          aria-label={content.backButtonAria}
         >
           <ArrowLeft aria-hidden="true" size={18} />
-          <span>{content.backButton}</span>
+          <span>{country ? content.backToGlobe : content.backToHome}</span>
         </button>
-        {onReplay && phase === "globe" &&
-          <button type="button" className="journey-back journey-replay" onClick={onReplay}>
-            <RotateCcw aria-hidden="true" size={15} />{travelPreviewContent.replay}
-          </button>}
       </div>
 
       <nav
@@ -309,19 +302,17 @@ export default memo(function JourneyMode({ onClose, onReplay, onReady, initialVi
         <div key={country} className={country === "USA" ? "china-regional-stage usa-regional-stage" : "china-regional-stage"}
           aria-hidden={phase !== "map"}>
           {country === "CHN" ? (
-            <Suspense fallback={<ChinaRegionalLoadingShell onBack={backToGlobe} />}>
+            <Suspense fallback={<ChinaRegionalLoadingShell />}>
               <ChinaRegionalMode
                 selectedRegionCode={selectedChinaRegionCode}
                 onSelectRegion={setSelectedChinaRegionCode}
-                onBack={backToGlobe}
               />
             </Suspense>
           ) : (
-            <Suspense fallback={<USARegionalLoadingShell onBack={backToGlobe} />}>
+            <Suspense fallback={<USARegionalLoadingShell />}>
               <USARegionalMode
                 selectedStateCode={selectedUSAStateCode}
                 onSelectState={setSelectedUSAStateCode}
-                onBack={backToGlobe}
               />
             </Suspense>
           )}
@@ -364,15 +355,11 @@ export default memo(function JourneyMode({ onClose, onReplay, onReady, initialVi
   );
 });
 
-function ChinaRegionalLoadingShell({ onBack }: { onBack: () => void }) {
+function ChinaRegionalLoadingShell() {
   const content = siteContent.chinaRegionalMode;
   return (
     <section className="china-regional-mode" aria-label={content.ariaLabel}>
       <div className="china-regional-mode__header">
-        <button type="button" onClick={onBack} className="china-regional-back">
-          <ArrowLeft aria-hidden="true" size={17} />
-          <span>{content.backButton}</span>
-        </button>
         <div>
           <p>{content.eyebrow}</p>
           <h2>{content.title}</h2>
@@ -390,7 +377,7 @@ function ChinaRegionalLoadingShell({ onBack }: { onBack: () => void }) {
   );
 }
 
-function USARegionalLoadingShell({ onBack }: { onBack: () => void }) {
+function USARegionalLoadingShell() {
   const content = siteContent.usaRegionalMode;
   return (
     <section
@@ -398,10 +385,6 @@ function USARegionalLoadingShell({ onBack }: { onBack: () => void }) {
       aria-label={content.ariaLabel}
     >
       <div className="china-regional-mode__header">
-        <button type="button" onClick={onBack} className="china-regional-back">
-          <ArrowLeft aria-hidden="true" size={17} />
-          <span>{content.backButton}</span>
-        </button>
         <div>
           <p>{content.eyebrow}</p>
           <h2>{content.title}</h2>

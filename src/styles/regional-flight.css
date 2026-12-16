@@ -1,3 +1,5 @@
+@import "./regional-atlas.css";
+
 .atlas-scene { position: absolute; inset: 0 }
 .atlas-scene:not([data-phase="globe"]) .journey-globe-stage { pointer-events: none }
 .atlas-scene:not([data-phase="globe"]) .journey-directory { transition: none }
@@ -14,22 +16,21 @@
   pointer-events: none;
 }
 
-/* Keep the exact final grid measurable while the projection unwinds.
-   Only opacity moves on the map itself: transformed bounds would drift. */
 .atlas-scene:not([data-phase="map"]) .china-regional-stage {
   visibility: hidden;
   pointer-events: none;
-  --plate: 0;
+  --air: 0;
+  --borders: 0;
   --relief: 0;
   --legend: 0;
   --type: 0;
 }
 .atlas-scene:not([data-phase="map"]) .china-regional-stage * { pointer-events: none }
-.china-regional-stage .china-regional-mode__map-frame { opacity: var(--plate, 1) }
 .china-regional-stage .china-region-map { opacity: var(--relief, 1) }
+.china-regional-stage .china-region-map__shape { opacity: var(--borders, 1) }
 .china-regional-stage :is(.china-region-map__label, .china-region-map__leader, .china-region-map__anchor,
-    .usa-state-map__inset, [data-zone="alaska"]) { opacity: var(--type, 1) }
-.china-regional-stage :is(.china-regional-mode__header, .china-regional-mode__places) {
+    .usa-state-map__inset, .usa-state-map__inset + .regional-terrain, [data-zone="alaska"]) { opacity: var(--type, 1) }
+.china-regional-stage :is(.china-regional-mode__header > *, .china-regional-mode__places) {
   opacity: var(--legend, 1);
   translate: 0 calc(10px * (1 - var(--legend, 1)));
 }
