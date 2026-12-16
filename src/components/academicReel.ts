@@ -159,7 +159,8 @@ export function academicReel(root: HTMLElement) {
 
     plane.style.transform = opacity ? `translate3d(0,${y + offset}px,0) scale(${scale})` : "";
     plane.style.opacity = String(opacity);
-    plane.style.filter = name === "home" && opacity > 0 && opacity < 1 ? `blur(${(1 - opacity) * 6}px)` : "";
+    plane.style.filter = name === "home" && opacity > 0 && opacity < 1 && !root.hasAttribute("data-mobile-reel")
+      ? `blur(${(1 - opacity) * 6}px)` : "";
     plane.toggleAttribute("data-passing", opacity < .65);
     return true;
   }

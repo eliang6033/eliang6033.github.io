@@ -20,6 +20,7 @@
 #site > main::after { background: var(--atlas-globe-rim); opacity: var(--page-night,0); }
 #site .reel-step { position: relative; scroll-margin-top: -18px; background: none; }
 .reel-plane { position: relative; }
+#site[data-mobile-reel] .journey-directory__scroll { overscroll-behavior-y: contain; }
 .reel-plane[data-passing], .reel-plane[data-passing] * { pointer-events: none !important; }
 .chapter {
   position: fixed;

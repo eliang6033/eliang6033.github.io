@@ -1,6 +1,7 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { siteContent } from "../config/siteContent";
 import { academicReel } from "./academicReel";
+import { mobilePlayback } from "./mobilePlayback";
 import "../styles/chapters.css";
 
 const smooth = (a: number, b: number, t: number) => {
@@ -21,6 +22,8 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       name: step.dataset.scene!, last: NaN, extra: 0,
     }));
     const academic = academicReel(root);
+    const heightFor = (name: string, h: number) =>
+      name === "publications" || name === "experience" ? academic.height : h;
     let raf = 0;
     let measure = true;
     const draw = () => {
@@ -40,7 +43,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         measure = false;
       }
       const progress = frames.map(({ step, name, extra }) => {
-        const height = name === "publications" || name === "experience" ? academic.height : h;
+        const height = heightFor(name, h);
         return Math.max(0, Math.min(1, 1 - (step.getBoundingClientRect().top - top) / (height + extra)));
       });
       frames.forEach(({ name, title, plane, last, extra }, i) => {
@@ -73,7 +76,8 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
           `translate3d(0,${y}px,0) scale(${1 - depth * .075})`;
         if (travel) plane.style.setProperty("--shore-inset", `${(enter - 1) * h + offset}px`);
         plane.style.opacity = String(alpha);
-        plane.style.filter = !travel && depth && alpha ? `blur(${depth * 8}px)` : "";
+        plane.style.filter = !travel && depth && alpha && !root.hasAttribute("data-mobile-reel")
+          ? `blur(${depth * 8}px)` : "";
         const detail = closing ? smooth(.52, .85, enter) : alpha;
         if (closing) plane.style.setProperty("--details", String(detail));
         plane.toggleAttribute("data-passing", detail < (travel ? .25 : .65));
@@ -125,20 +129,46 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         frame.step.scrollIntoView({ behavior: "instant", block: frame.name === "travel" ? "end" : "start" });
       }
     };
-    const observer = new ResizeObserver(resize);
+    const observer = new ResizeObserver(entries => {
+      // The address bar can resize the distant travel dock mid-sentence.
+      // Only changes to the actual typography require rebuilding its geometry.
+      if (root.hasAttribute("data-mobile-reel") &&
+          entries.every(({ target }) => target === frames[3].step || target === frames[4].step)) schedule();
+      else resize();
+    });
     for (const { step } of frames) observer.observe(step);
     // Opening Authors can move the bottom rule without resizing the full page.
     root.querySelectorAll(".writing .pub").forEach(paper => observer.observe(paper));
     window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", resize);
+    const viewportChanged = () => {
+      // Safari emits resize as its toolbar slides. The stable type stage
+      // has its own observer, so this alone need not tear down the match cut.
+      if (root.hasAttribute("data-mobile-reel")) schedule();
+      else resize();
+    };
+    observer.observe(frames[1].title!);
+    observer.observe(nav);
+    window.addEventListener("resize", viewportChanged);
     reduced.addEventListener("change", reset);
     root.addEventListener("focusin", focus);
     reset();
+    const disposePlayback = mobilePlayback(root, () => {
+      const top = nav.offsetHeight;
+      return frames.slice(1).map(({ name, step, extra }) => {
+        const end = scrollY + step.getBoundingClientRect().top - top;
+        return { name, start: end - heightFor(name, innerHeight - top) - extra, end };
+      });
+    }, () => {
+      // Move the document and update the fixed type in the very same paint.
+      cancelAnimationFrame(raf);
+      draw();
+    });
     return () => {
+      disposePlayback();
       cancelAnimationFrame(raf);
       observer.disconnect();
       window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", viewportChanged);
       reduced.removeEventListener("change", reset);
       root.removeEventListener("focusin", focus);
     };
