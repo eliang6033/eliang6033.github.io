@@ -1,4 +1,4 @@
-import { travelLocationByIsoCode } from "../../data/travel";
+import { travelLocations } from "../../data/travel";
 import type { TravelView } from "../travelDots";
 
 export const flightOrigin = { lat: 20.028, lng: 110.33 };
@@ -9,17 +9,28 @@ function smooth(a: number, b: number, t: number) {
   return f * f * (3 - 2 * f);
 }
 
-// Illustrative departures, not an itinerary. Project each great circle onto
-// the current view; a slight cross-track bow separates the two easterly arcs.
-const flights = [
-  { iso: "SGP", start: .00, speed: .57, bow: .044 },
-  { iso: "JPN", start: .12, speed: .68, bow: .068 },
-  { iso: "DEU", start: .24, speed: .92, bow: .185 },
-  { iso: "USA", start: .36, speed: 1.42, bow: -.102 },
-].flatMap(flight => {
-  const place = travelLocationByIsoCode.get(flight.iso);
-  return place ? [{ ...flight, endPoint: place.coordinates }] : [];
-});
+// Illustrative departures, not an itinerary. Alternate headings at takeoff
+// and fan out the European routes before they converge near the horizon.
+type Flight = { start: number; speed: number; bow: number };
+const departures: Record<string, Flight> = {
+  SGP: { start: .000, speed: .45, bow:  .044 },
+  POL: { start: .032, speed: .91, bow:  .185 },
+  MEX: { start: .064, speed: .78, bow:  .600 },
+  AUT: { start: .096, speed: .87, bow: -.130 },
+  JPN: { start: .128, speed: .68, bow:  .050 },
+  DNK: { start: .160, speed: .96, bow:  .315 },
+  FRA: { start: .192, speed: .86, bow: -.490 },
+  USA: { start: .224, speed: 1.44, bow: .175 },
+  DEU: { start: .256, speed: 1.08, bow: .086 },
+  CHE: { start: .288, speed: 1.18, bow: -.285 },
+  CAN: { start: .320, speed: 1.38, bow: -.028 },
+  NLD: { start: .352, speed: 1.12, bow: -.075 },
+  CHN: { start: .384, speed: .73, bow:  .013 },
+};
+const flights = travelLocations.map(({ isoCode, coordinates }) => ({
+  ...(departures[isoCode] ?? { start: .2, speed: 1, bow: 0 }),
+  endPoint: coordinates,
+}));
 
 // Swept wings, nacelles and tail, with nose facing right. Cache the contours
 // lazily so importing the travel scene doesn't require a rendering context.
