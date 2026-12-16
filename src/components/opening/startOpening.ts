@@ -3,7 +3,7 @@ import tallPoster from "../../assets/folio/valley-fallback-tall.webp";
 import { loadEarthSurface } from "../../data/earthSurface";
 import type { buildObserver, LensTarget } from "./observer";
 import { createPortraitReveal } from "./portraitReveal";
-import { portraitAxis } from "./pixelGrid";
+import { lensPixelStart, portraitAxis } from "./pixelGrid";
 import { createTextReveal, typeDurationMs } from "./textReveal";
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
@@ -20,6 +20,7 @@ const titleFadeInMs = 510, titleHoldMs = 1290, titleFadeOutMs = 600;
 const filmTitleMs = titleFadeInMs + titleHoldMs + titleFadeOutMs;
 const pullbackMs = filmTitleMs + 3500;
 const leadInMs = pullbackMs + 3500, orbitMs = 4650;
+const skipEndMs = leadInMs + lensPixelStart * orbitMs;
 const nameStartMs = leadInMs + 3200;
 const durationMs = nameStartMs + Math.max(2900, typeDurationMs);
 const shotTime = (progress: number) => Math.min(1, (progress * durationMs - leadInMs) / orbitMs);
@@ -53,6 +54,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   let live = true, completing = false, started = false;
   let reflectionStart = 0;
   let width = 1, height = 1, position = 0, previous = 0;
+  let glassUntil = pullbackMs;
   let frame = 0;
   let eye: Lens | null = null, lastRigT = -1;
   let glassPainted = false;
@@ -148,11 +150,13 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     region.style.opacity = String(ease(valleyMs, 930, 1630));
     month.style.opacity = String(ease(valleyMs, 1060, 1740));
 
-    // Fade in with the first light on the trail, before the location caption.
-    const skipOpacity = ease(valleyMs, 300, 720) * (1 - ease(ms, pullbackMs - 450, pullbackMs));
+    // Fade the entire control out by the first pixel of the globe, even
+    // when the glass is awake or the button has keyboard focus.
+    const skipOpacity = ease(valleyMs, 300, 720) * (1 - ease(ms, skipEndMs - 350, skipEndMs));
     if (!skipOpacity && document.activeElement === skip) stage.focus({ preventScroll: true });
     skip.hidden = skipOpacity === 0;
     if (!skip.hidden) skip.style.opacity = String(skipOpacity);
+    skip.toggleAttribute("data-quiet", ms >= glassUntil);
 
     const t = shotTime(progress);
     const zoom = smooth(.196,.552,t);
@@ -186,11 +190,20 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     schedule();
   }
   function schedule() { if (!frame && live && !completing) frame = requestAnimationFrame(tick); }
+  // Use the film clock so pausing or replaying never leaves a stale timeout.
+  function wakeSkip() {
+    if (!skip.hidden) glassUntil = Math.max(glassUntil, position * durationMs + 2000);
+  }
+  for (const event of ["pointermove", "pointerdown", "wheel"]) {
+    stage.addEventListener(event, wakeSkip, { passive: true, signal });
+  }
   skip.addEventListener("click", finish, { signal });
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       finish();
+    } else if (["Tab", " ", "ArrowDown", "ArrowUp", "PageDown", "PageUp"].includes(e.key)) {
+      wakeSkip();
     }
   }, { signal });
   photo?.addEventListener("load", () => {

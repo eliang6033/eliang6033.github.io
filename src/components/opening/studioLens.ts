@@ -1,5 +1,5 @@
 import * as T from "three";
-import { cellsPerRadius } from "./pixelGrid";
+import { cellsPerRadius, lensPixelStart } from "./pixelGrid";
 
 // Let the browser composite the robot over the photograph at native screen
 // density. Keep the lens blur separate from antialiased silhouette coverage.
@@ -102,7 +102,7 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
     const pitch = radius / cellsPerRadius;
     const {width, height} = renderer.getSize(viewport);
     optics.uniforms.grid.value.set(x/width,1-y/height,pitch/width,pitch/height);
-    optics.uniforms.sampleMix.value=T.MathUtils.smoothstep(t,.525,.646);
+    optics.uniforms.sampleMix.value=T.MathUtils.smoothstep(t,lensPixelStart,.646);
     optics.uniforms.travel.value=1.-T.MathUtils.smootherstep(t,-.697,-.468)+T.MathUtils.smoothstep(t,.096,.393);
     optics.uniforms.rise.value=T.MathUtils.smoothstep(t,.56,.73);
     renderer.setRenderTarget(image);

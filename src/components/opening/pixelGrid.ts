@@ -2,6 +2,7 @@
 // coincides with the centre of a cell, even while the camera is moving.
 export const cellsPerRadius = 28;
 export const portraitAxis = .405;
+export const lensPixelStart = .525;
 
 // Spatial noise, never frame noise: dragging the timeline backwards returns
 // every point to exactly the same position and size.

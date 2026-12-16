@@ -70,11 +70,14 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
 }
 .opening-skip span {
   isolation:isolate; position:relative; display:inline-flex; justify-content:center;
-  align-items:center; gap:.55em; width:clamp(68px,6.1vw,86px); height:clamp(30px,2.6vw,36px);
+  align-items:center; gap:.55em; white-space:nowrap; padding-inline:1.15em; height:clamp(30px,2.6vw,36px);
   border-radius:inherit;
-  text-shadow:0 1px 3px #09140eaa;
-  box-shadow:0 2px 5px #020b0724, 0 5px 16px #04110b1a, 0 0 0 .5px #04090632;
-  transition:transform .32s cubic-bezier(.18,.83,.24,1.16);
+  text-shadow:var(--skip-shadow,0 1px 3px #09140eaa);
+  transition:transform .32s cubic-bezier(.18,.83,.24,1.16), text-shadow .2s;
+}
+.opening-skip span::before,.opening-skip span::after,.opening-skip span i {
+  opacity:var(--skip-glass,1);
+  transition:opacity var(--skip-fade,.18s) ease;
 }
 .opening-skip span::before,.opening-skip span::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:-1; }
 .opening-skip span::before {
@@ -83,7 +86,8 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
     radial-gradient(ellipse 67% 63% at 75% 112%, #9fb7966e, transparent 79%),
     radial-gradient(ellipse 35% 60% at 38% 55%, #15240866, transparent),
     linear-gradient(164deg, #4d5d38, #304325 36%, #283919 65%, #182d14);
-  box-shadow:inset 0 0 0 1px #ffffff38, inset 0 1.2px 1px #ffffff4f, inset 0 -1px 1px #eefdf03d,
+  box-shadow:0 2px 5px #020b0724, 0 5px 16px #04110b1a, 0 0 0 .5px #04090632,
+    inset 0 0 0 1px #ffffff38, inset 0 1.2px 1px #ffffff4f, inset 0 -1px 1px #eefdf03d,
     inset 1.2px 0 2px #ffffff2e, inset -1.3px 0 1px #ffffff1a, inset 0 0 7px #eaf9f124;
 }
 .opening-skip span::after {
@@ -98,9 +102,23 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
   mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   -webkit-mask-composite:xor; mask-composite:exclude;
 }
-@media (hover:hover) { .opening-skip:hover span { transform:scale(1.045); } }
+/* Keep the caption in place as the reflections fade. */
+.opening-skip[data-quiet] {
+  --skip-glass:0;
+  --skip-fade:.7s;
+  --skip-shadow:0 1px 3px #07140fea, 0 0 8px #03120cbc;
+}
+.opening-skip:is(:focus-visible,:active) span {
+  --skip-glass:1; --skip-fade:.18s; --skip-shadow:0 1px 3px #09140eaa;
+}
+@media (hover:hover) {
+  .opening-skip:hover span {
+    --skip-glass:1; --skip-fade:.18s; --skip-shadow:0 1px 3px #09140eaa;
+    transform:scale(1.045);
+  }
+}
 .opening-skip:active span { transform:scale(.94); transition-duration:.1s; }
 @media (prefers-reduced-motion:reduce) {
-  .opening-skip span { transition:none; transform:none; }
+  .opening-skip span,.opening-skip span::before,.opening-skip span::after,.opening-skip span i { transition:none; transform:none; }
 }
-.opening-skip:focus-visible { outline:2px solid white; outline-offset:2px; }
+.opening-skip:focus-visible { outline:2px solid white; outline-offset:2px; box-shadow:0 0 0 5px #10221bc2; }
