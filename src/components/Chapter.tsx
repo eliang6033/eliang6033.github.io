@@ -162,12 +162,6 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     root.addEventListener("focusin", focus);
     reset();
     const disposePlayback = mobilePlayback(root, () => {
-      const top = nav.offsetHeight;
-      return frames.slice(1).map(({ name, step, extra }) => {
-        const end = scrollY + step.getBoundingClientRect().top - top;
-        return { name, start: end - heightFor(name, innerHeight - top) - extra, end };
-      });
-    }, () => {
       // Move the document and update the fixed type in the very same paint.
       cancelAnimationFrame(raf);
       draw();
