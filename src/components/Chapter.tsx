@@ -175,7 +175,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
   }, [site]);
 }
 
-function matchWords(text: string) {
+export function matchWords(text: string) {
   const { match } = siteContent.chapters.publications;
   const parts = text.split(new RegExp(`\\b(${match.join("|")})\\b`));
   return parts.map((part, i) => <span key={i} data-match={i % 2 ? part : undefined}>{part}</span>);

@@ -43,6 +43,9 @@
 }
 .chapter-line > * { display: inline-block; }
 .chapter-line i { color: var(--accent); letter-spacing: -.055em; }
+/* Carry the title's two inks from the portrait through the moving words. */
+:is(.statement, .signature-echo) [data-match="world"] { color: var(--accent); }
+:is(.statement, .signature-echo) [data-match="machines"] { color: var(--ink); }
 .chapter--experience .chapter-line { font-size: min(6.3vw,10svh,96px); }
 .chapter--contact {
   position: static; opacity: 1; flex: 1;
