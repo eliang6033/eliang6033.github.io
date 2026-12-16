@@ -184,10 +184,17 @@ export const travelMapVisuals = {
   },
 } as const;
 
+const chapterOrder = ["CHN", "USA", "DEU", "SGP"];
+
+function directoryRank(location: TravelLocation) {
+  const chapter = chapterOrder.indexOf(location.isoCode);
+  return chapter >= 0 ? chapter : Number.parseInt(location.year, 10);
+}
+
 export const travelGroups = (["chapter", "visited"] as const).map(tier => ({
   tier,
   label: travelMapVisuals[tier].label,
   locations: travelLocations
     .filter(location => getTravelMapTier(location) === tier)
-    .sort((a, b) => a.name.localeCompare(b.name, "en")),
+    .sort((a, b) => directoryRank(a) - directoryRank(b) || a.name.localeCompare(b.name, "en")),
 }));
