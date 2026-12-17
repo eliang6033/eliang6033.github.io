@@ -8,6 +8,8 @@ function smooth(start: number, end: number, value: number) {
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const cx = (r: DOMRect) => r.x + r.width / 2;
 const cy = (r: DOMRect) => r.y + r.height / 2;
+// Travel past both ends of the 10% feather so only one face prints at rest.
+const inkEdge = (amount: number) => (122 * amount - 11) + "%";
 
 // The two chapter cards borrow ink from the pages on either side. Read
 // untransformed layout only on resize, never while scrubbing between frames.
@@ -89,14 +91,14 @@ export function academicReel(root: HTMLElement) {
 
   // Once the flying word reaches the paper, both move the last few pixels
   // together. Use the same translation for the real line and the title.
-  const paperLift = (p: number) => Math.min(42, .055 * h) * (1 - smooth(.78, 1, p));
+  const paperLift = (p: number) => Math.min(66, .09 * h) * (1 - smooth(.805, 1, p));
 
   function match(p: number) {
     const active = p > 0 && p < (landing ? .97 : .86);
     root.toggleAttribute("data-match-cut", active);
     if (!active) return;
 
-    const lift = echoOnly ? 1 : stacked ? smooth(0, .2, p) : smooth(.025, .236, p);
+    const lift = echoOnly ? 1 : smooth(stacked ? 0 : .015, .2, p);
     const x = mix(originX, liftX, lift);
     const y = echoOnly ? liftY + h * .045 * (1 - smooth(.1, .27, p)) : mix(originY, liftY, lift);
     const scale = mix(1, zoom, lift);
@@ -105,57 +107,57 @@ export function academicReel(root: HTMLElement) {
     // Keep the bio below the moving lines until the rest of the hero fades.
     const part = stacked ? y - originY + h * .1 * lift : smooth(.015, .2, p) * .1 * h;
     home.style.setProperty("--part", (echoOnly ? 0 : part) + "px");
-    // Hold the enlarged quote for another 7.5% of the phone shot (~280 ms).
-    // Ease both copies back toward the original timing before the title lifts.
-    const beat = stacked ? p - .055 : p;
-    const swap = root.hasAttribute("data-mobile-reel")
-      ? beat - .075 * (1 - smooth(.30, .66, beat))
-      : beat;
-    echo.style.setProperty("--rest", String(1 - smooth(.227, .298, swap)));
-    const travel = smooth(.272, .443, swap);
-    const rise = smooth(stacked ? .278 : .334, .447, swap);
-    const handoff = smooth(.34, .38, swap);
-    const fade = landing ? smooth(stacked ? .65 : .575, stacked ? .747 : .689, p) : 0;
+    // Budget a fifth of the scroll for the complete, stationary title.
+    // Only the exchange runs on local progress; no scroll snapping or timer.
+    const begin = stacked ? .34 : .265;
+    const ready = stacked ? .54 : .49;
+    const depart = ready + .2;
+    const swap = (p - begin) / (ready - begin);
+    echo.style.setProperty("--rest", String(1 - smooth(0, .235, swap)));
+    // Reveal the new face across each word, not on top of the old one.
+    // A user can pause mid-italic without seeing two sets of letters.
+    const edge = inkEdge(1 - smooth(.4, .655, swap));
+    echo.style.setProperty("--typeset", edge);
+    title.style.setProperty("--typeset", edge);
+    const fade = landing ? smooth(depart, depart + .09, p) : 0;
     for (const { from, to, start, end } of words) {
-      // The two lines exchange reading order on narrow screens. Make room
-      // horizontally before crossing their baselines, then settle into type.
-      const arc = stacked ? Math.sin(Math.PI * travel) * width * .17 : 0;
+      // On two lines, world clears the crossing before machines follows.
+      // Both move straight to their columns without swinging out and back.
+      const world = to.dataset.match === "world";
+      const travel = stacked
+        ? (world ? smooth(.11, .475, swap) : smooth(.54, .99, swap))
+        : (world ? smooth(.09, .91, swap) : smooth(.31, .87, swap));
+      const rise = stacked ? smooth(.35, .77, swap) : smooth(world ? .23 : .42, .9, swap);
+      const size = stacked ? smooth(world ? .54 : .625, .98, swap) : smooth(world ? .34 : .45, .92, swap);
       const dx = cx(end) - liftX - cx(start) * zoom;
       const dy = cy(end) - header - liftY - cy(start) * zoom;
-      const bend = cy(end) < header + h / 2 ? -arc : arc;
-      const size = smooth(stacked ? .36 : .325, .463, swap);
       const sx = end.width / (start.width * zoom);
       const sy = end.height / (start.height * zoom);
-      from.style.transform = `translate3d(${(dx * travel + bend) / zoom}px,${dy * rise / zoom}px,0) scale(${mix(1,sx,size)},${mix(1,sy,size)})`;
-      to.style.transform = `translate3d(${dx * (travel - 1) + bend}px,${dy * (rise - 1)}px,0) scale(${mix(1/sx,1,size)},${mix(1/sy,1,size)})`;
-      from.style.opacity = String(1 - handoff);
-      to.style.opacity = String(handoff * (1 - fade));
+      from.style.transform = `translate3d(${dx * travel / zoom}px,${dy * rise / zoom}px,0) scale(${mix(1,sx,size)},${mix(1,sy,size)})`;
+      to.style.transform = `translate3d(${dx * (travel - 1)}px,${dy * (rise - 1)}px,0) scale(${mix(1/sx,1,size)},${mix(1/sy,1,size)})`;
+      to.style.opacity = String(to === landing?.from ? 1 : 1 - fade);
     }
+    title.style.setProperty("--rest", String(smooth(.73, 1, swap) * (1 - fade)));
     if (landing) {
       const { from, start, end, typeScale } = landing;
-      title.style.setProperty("--rest", String(smooth(.433, .506, swap) * (1 - fade)));
-      const flight = smooth(stacked ? .697 : .63, stacked ? .86 : .827, p);
+      const flight = smooth(depart + .04, .89, p);
       if (flight) {
         const dx = cx(end) - cx(start);
         const dy = cy(end) + paperLift(p) - cy(start);
-        const bow = Math.min(35, Math.abs(dx) * .12) * 4 * flight * (1 - flight);
         const sx = mix(1, end.width / start.width, flight);
         const sy = mix(1, typeScale, flight);
-        from.style.transform = `translate3d(${dx * flight}px,${dy * flight - bow}px,0) scale(${sx},${sy})`;
+        from.style.transform = `translate3d(${dx * flight}px,${dy * flight}px,0) scale(${sx},${sy})`;
       }
-      // Move a feathered join across the two typefaces once they register.
-      // A simple dissolve would leave double letters if we paused halfway.
-      const join = (122 * smooth(.907, .965, p) - 11) + "%";
-      from.style.opacity = String(handoff);
-      from.style.setProperty("--typeset", join);
+      // Reverse the same join once the word registers with the paper.
+      const join = inkEdge(smooth(.915, .965, p));
+      from.style.setProperty("--typeset", flight ? join : edge);
       writing.style.setProperty("--typeset", join);
       return;
     }
-    const release = smooth(stacked ? .66 : .565, .81, p);
-    title.style.setProperty("--rest", String(smooth(.433, .506, swap)));
+    const release = smooth(depart, .85, p);
     title.style.setProperty("--rise", `${-release * .29 * h}px`);
     title.style.setProperty("--size", String(1 - release * .24));
-    title.style.opacity = String(1 - (stacked ? smooth(.68, .815, p) : smooth(.61, .766, p)));
+    title.style.opacity = String(1 - release);
   }
 
   // The bottom hairline of the last paper stays in focus under the intertitle
@@ -167,8 +169,8 @@ export function academicReel(root: HTMLElement) {
   function bridge(p: number) {
     root.toggleAttribute("data-bridge", p > 0 && p < 1);
     if (p <= 0 || p >= 1) return;
-    const arrive = smooth(.247, .405, p);
-    const leave = smooth(.56, .707, p);
+    const arrive = smooth(.245, .36, p);
+    const leave = smooth(.56, .66, p);
     // The quiet beat at the center is a short, inked rule. Its ends
     // unfold to the width of the real section, independently of row count.
     const tuck = smooth(.037, .413, p) * (1 - smooth(.559, .913, p));
@@ -191,8 +193,8 @@ export function academicReel(root: HTMLElement) {
       y = exit * h * .72;
       scale = 1 - .065 * (1 - opacity);
     } else if (name === "publications" && enter < 1) {
-      opacity = landing ? smooth(stacked ? .85 : .815, .973, enter)
-        : stacked ? smooth(.68, .85, enter) : smooth(.612, .803, enter);
+      opacity = landing ? smooth(.89, .985, enter)
+        : smooth(stacked ? .765 : .715, .9, enter);
       const dy = landing ? paperLift(enter) : (h * .7 - first) * (1 - smooth(stacked ? .65 : .57, 1, enter));
       y = dy - (1 - enter) * h;
     } else if (name === "publications" && exit > 0) {

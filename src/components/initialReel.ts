@@ -91,8 +91,8 @@ export function initialReel(root: HTMLElement, ease: Ease) {
     if (cut === "build") {
       // Clear the small label vertically, then turn inward above the rule.
       // On the second leg the heading and the letter ride the same rule.
-      const lift = ease(.019, .368, p);
-      const land = ease(.609, .77, p);
+      const lift = ease(.019, .36, p);
+      const land = ease(.63, .77, p);
       const rise = ruleShift(Math.max(.56, p)) - ruleShift(.56);
       const point = {
         x: mix(mix(start.x, learn.x, ease(.098, .31, p)), job.x, land),
@@ -105,7 +105,9 @@ export function initialReel(root: HTMLElement, ease: Ease) {
       paint(learn, point, serif * (1 - dock));
       paint(job, point, dock);
       paint(explore, point, 0);
-      follow(build, point, learn);
+      // Only the I leaves for Internships. The rest of the sentence fades
+      // above the rule without being dragged sideways by the departing I.
+      follow(build, p > .56 ? { ...learn, y: learn.y + rise } : point, learn);
     } else {
       // The upright stem turns into the italic pronoun. The actual travel
       // title takes over before the coast opens inside "world".
