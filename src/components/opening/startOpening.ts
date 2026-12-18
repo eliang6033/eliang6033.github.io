@@ -58,7 +58,6 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   let frame = 0;
   let eye: Lens | null = null, lastRigT = -1;
   let glassPainted = false;
-  let skipRequested = false;
   const priorFocus = document.activeElement;
   const returnFocus = priorFocus?.id === "replay" ? site?.querySelector<HTMLElement>(".identity") : priorFocus;
   const wasInert = site?.inert ?? false;
@@ -151,11 +150,14 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     region.style.opacity = String(ease(valleyMs, 930, 1630));
     month.style.opacity = String(ease(valleyMs, 1060, 1740));
 
-    // Fade the control out by the first pixel of the globe.
-    const skipOpacity = (skipRequested ? 1 : ease(valleyMs, 300, 720)) * (1 - ease(ms, skipEndMs - 350, skipEndMs));
-    if (!skipOpacity && document.activeElement === skip) stage.focus({ preventScroll: true });
-    skip.hidden = skipOpacity === 0;
-    if (!skip.hidden) skip.style.opacity = String(skipOpacity);
+    // Skip is visible even before the film is ready. Fade it only at the pixel reveal.
+    if (!skip.hidden && ms >= skipEndMs - 350) {
+      skip.style.opacity = String(1 - ease(ms, skipEndMs - 350, skipEndMs));
+      if (ms >= skipEndMs) {
+        if (document.activeElement === skip) stage.focus({ preventScroll: true });
+        skip.hidden = true;
+      }
+    }
 
     const t = shotTime(progress);
     const zoom = smooth(.196,.552,t);
@@ -198,20 +200,9 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   }
   function schedule() { if (!frame && live && !completing) frame = requestAnimationFrame(tick); }
   skip.addEventListener("click", finish, { signal });
-  // Leave the quiet title intact for viewers. An attempt to browse offers
-  // Skip immediately without using the gesture itself to dismiss the film.
-  function offerSkip() {
-    if (position * durationMs >= skipEndMs) return;
-    skipRequested = true;
-    skip.hidden = false;
-    skip.style.opacity = "1";
-  }
-  stage.addEventListener("wheel", offerSkip, { signal, passive: true });
-  stage.addEventListener("touchmove", offerSkip, { signal, passive: true });
   document.addEventListener("keydown", e => {
     if (e.key === "Tab" && !stage.hidden && position * durationMs < skipEndMs) {
       e.preventDefault();
-      offerSkip();
       skip.focus({ preventScroll: true });
     }
     if (e.key === "Escape" && !e.altKey && !e.ctrlKey && !e.metaKey) {

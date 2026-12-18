@@ -47,7 +47,7 @@ export default function Opening({ onClose }: { onClose: () => void }) {
           {copy.filmTitle.lead} <i>{copy.filmTitle.emphasis}</i>
         </p>
       </div>
-      <button type="button" className="opening-skip" hidden>
+      <button type="button" className="opening-skip">
         <span>
           <small>{copy.introLength(introLengthSeconds)}</small>{" "}
           {copy.skip}
