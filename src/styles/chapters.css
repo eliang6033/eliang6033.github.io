@@ -194,6 +194,7 @@
   .chapter--publications, .chapter--experience { overflow: clip; }
   [data-match-cut] .chapter--publications, [data-bridge] .chapter--experience { opacity: 1; }
   [data-match-cut] .intro .statement { opacity: 0; }
+  [data-match-cut] .intro .title-block { translate: 0 var(--name-shift); }
   [data-match-cut] .bio { translate: 0 var(--part); }
   .signature-echo {
     position: absolute;

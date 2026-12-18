@@ -1,3 +1,11 @@
+// Touch and pointer events both reach the atlas. Choose the same axis from
+// net travel, not from the first (often diagonal) sample of a resting finger.
+const touchSlop = 12;
+export function touchIntent(dx: number, dy: number) {
+  if (Math.max(Math.abs(dx), Math.abs(dy)) <= touchSlop) return;
+  return Math.abs(dx) > Math.abs(dy) ? "rotate" : "scroll";
+}
+
 // Let the finger scrub the same scroll-driven reel as desktop. Only real
 // touch displacement advances it; there is no momentum or next scene target.
 export function mobilePlayback(root: HTMLElement, paint: () => void) {
@@ -71,15 +79,24 @@ export function mobilePlayback(root: HTMLElement, paint: () => void) {
       if (gesture.edge === "top" ? dy > 0 : dy < 0) return stop();
       gesture.edge = undefined;
     }
-    if (gesture.globe && !gesture.dragging && Math.abs(touch.clientX - gesture.x) > Math.abs(dy)) {
-      return stop(); // Let horizontal drags turn the globe.
-    }
-    // Claim vertical input before native momentum starts. Only the first
-    // movement needs a tap threshold; reversing never has a dead zone.
-    event.preventDefault();
-    if (!gesture.dragging && Math.abs(dy) < 5) return;
-    gesture.dragging = true;
-    gesture.nextY = touch.clientY;
+    const tolerance = 2;
+    if (!gesture.dragging) {
+      const intent = gesture.globe ? touchIntent(touch.clientX - gesture.x, dy) : undefined;
+      if (intent === "rotate") return stop();
+      // Block native momentum even during the quiet lead-in. Discard that
+      // distance so crossing the threshold doesn't jump the reel forward.
+      event.preventDefault();
+      if (Math.abs(dy) <= touchSlop) return;
+      gesture.dragging = true;
+      gesture.y -= Math.sign(dy) * (touchSlop - tolerance);
+      gesture.nextY = gesture.y;
+    } else event.preventDefault();
+
+    // Follow the finger just inside a small band. Reversing a pixel or two
+    // while reading doesn't move the page, but a slow steady drag still does.
+    const drift = gesture.nextY - touch.clientY;
+    if (Math.abs(drift) <= tolerance) return;
+    gesture.nextY = touch.clientY + Math.sign(drift) * tolerance;
     if (!frame) frame = requestAnimationFrame(applyMove);
   }
 

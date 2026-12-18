@@ -9,6 +9,7 @@ import {
 import Globe, { type GlobeMethods } from "react-globe.gl";
 import type { PerspectiveCamera } from "three";
 import { atlasGlobe } from "../../config/atlasTheme";
+import { touchIntent } from "../mobilePlayback";
 import { defaultTravelView, globeRadiusRatio, loadTravelPoints } from "../travelDots";
 import { createLand, createSea } from "./dotAtlas";
 import {
@@ -110,7 +111,9 @@ export function TravelGlobe({
   const reduceMotion = useReducedMotionPreference();
   const containerRef = useRef<HTMLDivElement>(null);
   const hoveredFeature = useRef<CountryFeature | null>(null);
-  const tap = useRef<{ x: number; y: number } | null>(null);
+  const press = useRef<{
+    id: number; x: number; y: number; tap: boolean; intent?: ReturnType<typeof touchIntent>;
+  } | null>(null);
   const tapFrame = useRef(0);
   const entryView = useRef(initialView ?? defaultTravelView);
   const [rendererConfig, setRendererConfig] = useState<{
@@ -301,11 +304,11 @@ export function TravelGlobe({
 
   // globe.gl samples the hovered polygon at most once per 50 ms. A quick
   // touch has no prior hover: wait one sampling interval for its own hit.
-  // This never intercepts OrbitControls' drag or multi-touch events.
   useEffect(() => () => cancelAnimationFrame(tapFrame.current), []);
   const finishTap = () => {
-    if (!tap.current) return;
-    tap.current = null;
+    const tap = press.current?.tap;
+    press.current = null;
+    if (!tap) return;
     const after = performance.now() + 55;
     const check = () => {
       if (performance.now() < after) tapFrame.current = requestAnimationFrame(check);
@@ -328,13 +331,23 @@ export function TravelGlobe({
     <div className="travel-globe" ref={containerRef} data-tier={selectedLocation && getTravelMapTier(selectedLocation)}
       onPointerDownCapture={e => {
         cancelAnimationFrame(tapFrame.current);
-        tap.current = e.pointerType === "touch" && e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
+        press.current = e.isPrimary && e.button === 0
+          ? { id: e.pointerId, x: e.clientX, y: e.clientY, tap: e.pointerType === "touch" }
+          : null;
       }}
       onPointerMoveCapture={e => {
-        const start = tap.current;
-        if (start && Math.hypot(start.x - e.clientX, start.y - e.clientY) > 5) tap.current = null;
+        const start = press.current;
+        if (!start || start.id !== e.pointerId) return;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance > 5) start.tap = false;
+        // Don't feed hand tremor or a vertical page swipe to OrbitControls.
+        // A deliberate mouse drag still rotates in either direction.
+        start.intent ??= e.pointerType === "touch" ? touchIntent(dx, dy)
+          : distance > 4 ? "rotate" : undefined;
+        if (start.intent !== "rotate") e.stopPropagation();
       }}
-      onPointerCancelCapture={() => { tap.current = null; }}
+      onPointerCancelCapture={() => { press.current = null; }}
       onPointerUpCapture={finishTap}
     >
       {rendererConfig && countries.length > 0 ? (

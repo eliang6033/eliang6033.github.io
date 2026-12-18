@@ -36,6 +36,7 @@ export function academicReel(root: HTMLElement) {
     root.removeAttribute("data-match-cut");
     root.removeAttribute("data-bridge");
     home.style.removeProperty("--part");
+    home.style.removeProperty("--name-shift");
     for (const el of [echo, title, experience, publications, ...words.flatMap(w => [w.from, w.to])]) {
       el.removeAttribute("style");
     }
@@ -103,9 +104,11 @@ export function academicReel(root: HTMLElement) {
 
     const lift = echoOnly ? 1 : smooth(0, lifted, p);
     const x = mix(originX, liftX, lift);
-    // Clear the descenders of the name before lifting the line beneath it.
+    // Keep the gap below Liang even when scrubbing backwards through the fade.
     const rise = !stacked && liftY < originY ? lift ** 3 : lift;
     const y = echoOnly ? liftY + h * .045 * (1 - smooth(0, lifted, p)) : mix(originY, liftY, rise);
+    const nameShift = stacked || echoOnly ? 0 : Math.min(0, y - originY);
+    home.style.setProperty("--name-shift", nameShift + "px");
     const scale = mix(1, zoom, lift);
     echo.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
     echo.style.opacity = String(echoOnly ? smooth(.05, lifted, p) : 1);
