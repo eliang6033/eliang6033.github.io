@@ -20,7 +20,15 @@
 #site > main::after { background: var(--atlas-globe-rim); opacity: var(--page-night,0); }
 #site .reel-step { position: relative; scroll-margin-top: -18px; background: none; }
 .reel-plane { position: relative; }
-#site[data-mobile-reel] .journey-directory__scroll { overscroll-behavior-y: contain; }
+#site[data-mobile-reel] .journey-directory__scroll {
+  touch-action: pinch-zoom;
+  overscroll-behavior-y: none;
+}
+/* Suppress bottom rubber-banding once the epilogue is interactive. Keep
+   normal upward scrolling and the full footer on short screens. */
+html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
+  overscroll-behavior-y: none;
+}
 .reel-plane[data-passing], .reel-plane[data-passing] * { pointer-events: none !important; }
 .chapter {
   position: fixed;

@@ -57,7 +57,8 @@ export function globeEnding(travel: HTMLElement, contact: HTMLElement, ease: Eas
     travel.style.setProperty("--shore-inset", `${distance * t}px`);
     travel.style.setProperty("--sky", String(1 - ease(.09, .37, t)));
     travel.style.setProperty("--light", String(.65 * ease(.14,.37,t) * (1 - ease(.37,.6,t))));
-    travel.style.setProperty("--labels", String(1 - ease(0, .19, t)));
+    // Keep the directory at full contrast while its buttons are still live.
+    travel.style.setProperty("--labels", String(1 - ease(.035, .19, t)));
     travel.style.setProperty("--orbit", `${x}px ${y}px`);
     travel.style.setProperty("--disc", String(size / diameter));
     travel.style.setProperty("--surface", String(1 - ease(.58, .68, t)));

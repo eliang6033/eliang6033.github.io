@@ -4,6 +4,7 @@ export function wheelPlayback(root: HTMLElement, paint: () => void, reduced: Med
   const listeners = new AbortController();
   const { signal } = listeners;
   let lastWheel = -Infinity, travel = 0, continuous = false;
+  let inDirectory = false;
   let frame = 0, start = 0, from = 0, target = 0, written = 0;
 
   function stop() {
@@ -22,18 +23,31 @@ export function wheelPlayback(root: HTMLElement, paint: () => void, reduced: Med
   }
 
   function wheel(event: WheelEvent) {
-    if (event.timeStamp - lastWheel > 150) {
+    const directory = event.target instanceof Element && !!event.target.closest(".journey-directory__scroll");
+    if (event.timeStamp - lastWheel > 150 || directory !== inDirectory) {
       continuous = false;
       travel = 0;
     }
+    inDirectory = directory;
     lastWheel = event.timeStamp;
     const { deltaMode, deltaX, deltaY } = event;
     if (!event.cancelable || event.defaultPrevented || !deltaY || reduced.matches ||
         event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || root.inert ||
         root.hasAttribute("data-mobile-reel") || root.querySelector(".china-regional-stage") ||
         (event.target instanceof Element && event.target.closest(
-          "dialog, input, textarea, select, #menu-links, .journey-directory__scroll"
+          "dialog, input, textarea, select, #menu-links"
         ))) return stop();
+
+    // Filter touchpad pressure in the nested list too. Real scrolling here
+    // stays native; never send a wheel notch over a country to the page tween.
+    if (directory) {
+      stop();
+      if (!deltaMode && Math.abs(deltaX) <= Math.abs(deltaY) && Math.abs(travel) <= 12) {
+        travel += deltaY;
+        if (Math.abs(travel) <= 12) event.preventDefault();
+      }
+      return;
+    }
 
     const lines = deltaMode === 1 && Number.isInteger(deltaY);
     const pixels = deltaMode === 0 && (deltaY % 100 === 0 || deltaY % 120 === 0);

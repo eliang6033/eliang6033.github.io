@@ -16,7 +16,7 @@ export function mobilePlayback(root: HTMLElement, paint: () => void) {
   type ListEdge = "top" | "bottom";
   let gesture: {
     x: number; y: number; nextY: number; last: number;
-    dragging: boolean; globe: boolean; edge?: ListEdge;
+    dragging: boolean; globe: boolean; list: HTMLElement | null; edge?: ListEdge;
   } | undefined;
 
   function stop() {
@@ -30,14 +30,20 @@ export function mobilePlayback(root: HTMLElement, paint: () => void) {
     if (!gesture) return;
     if (root.inert || root.querySelector(".china-regional-stage")) return stop();
 
+    const distance = gesture.y - gesture.nextY;
+    gesture.y = gesture.nextY;
+    if (!distance) return;
+    if (gesture.list) {
+      // The list owns this entire drag, even if it reaches an edge.
+      const list = gesture.list;
+      list.scrollTop = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, list.scrollTop + distance));
+      return;
+    }
     // Follow ordinary drags 1:1. Cap a flick at 5% of a screen per frame
     // and discard excess travel rather than playing it after the finger stops.
     const dt = Math.min(1000 / 60, Math.max(0, now - gesture.last));
     const limit = innerHeight * .003 * dt;
-    const distance = gesture.y - gesture.nextY;
-    gesture.y = gesture.nextY;
     gesture.last = now;
-    if (!distance) return;
     window.scrollBy({ top: Math.max(-limit, Math.min(limit, distance)), behavior: "instant" });
     paint();
   }
@@ -51,20 +57,17 @@ export function mobilePlayback(root: HTMLElement, paint: () => void) {
     ) || root.querySelector('#menu[aria-expanded="true"], .china-regional-stage')) return;
     // A swipe that reaches an edge still belongs to the list. Only a new
     // touch starting there can scrub the page, even during elastic overscroll.
-    const list = el.closest(".journey-directory__scroll");
+    const list = el.closest<HTMLElement>(".journey-directory__scroll");
+    const bottom = list ? list.scrollHeight - list.clientHeight : 0;
     let edge: ListEdge | undefined;
-    if (list) {
-      const bottom = list.scrollHeight - list.clientHeight;
-      if (bottom > 1) {
-        if (list.scrollTop <= 1) edge = "top";
-        else if (list.scrollTop >= bottom - 1) edge = "bottom";
-        else return;
-      }
+    if (list && bottom > 1) {
+      if (list.scrollTop <= 1) edge = "top";
+      else if (list.scrollTop >= bottom - 1) edge = "bottom";
     }
     const touch = event.touches[0];
     gesture = {
       x: touch.clientX, y: touch.clientY, nextY: touch.clientY, last: performance.now(),
-      dragging: false, globe: !!el.closest(".travel-globe"), edge,
+      dragging: false, globe: !!el.closest(".travel-globe"), list: bottom > 1 ? list : null, edge,
     };
   }
 
@@ -73,24 +76,26 @@ export function mobilePlayback(root: HTMLElement, paint: () => void) {
     if (event.touches.length !== 1 || !event.cancelable) return stop();
     const touch = event.touches[0];
     const dy = gesture.y - touch.clientY;
-    if (gesture.edge) {
-      // Decide before canceling any movement so inward swipes stay native.
-      if (!dy) return;
-      if (gesture.edge === "top" ? dy > 0 : dy < 0) return stop();
-      gesture.edge = undefined;
-    }
     const tolerance = 2;
     if (!gesture.dragging) {
       const intent = gesture.globe ? touchIntent(touch.clientX - gesture.x, dy) : undefined;
       if (intent === "rotate") return stop();
-      // Block native momentum even during the quiet lead-in. Discard that
-      // distance so crossing the threshold doesn't jump the reel forward.
-      event.preventDefault();
-      if (Math.abs(dy) <= touchSlop) return;
+      if (Math.abs(dy) <= touchSlop) {
+        // The list's touch-action already excludes native panning. Leave a
+        // stationary touch alone so it can still activate a country button.
+        if (!gesture.list) event.preventDefault();
+        return;
+      }
+      // Only an intentional outward swipe that *started* on an edge can
+      // leave the directory. Decide once, after ignoring finger tremor.
+      if ((gesture.edge === "top" && dy < 0) || (gesture.edge === "bottom" && dy > 0)) {
+        gesture.list = null;
+      }
       gesture.dragging = true;
       gesture.y -= Math.sign(dy) * (touchSlop - tolerance);
       gesture.nextY = gesture.y;
-    } else event.preventDefault();
+    }
+    event.preventDefault();
 
     // Follow the finger just inside a small band. Reversing a pixel or two
     // while reading doesn't move the page, but a slow steady drag still does.
