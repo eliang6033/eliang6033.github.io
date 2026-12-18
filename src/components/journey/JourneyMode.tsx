@@ -13,6 +13,8 @@ import {
   useState,
 } from "react";
 import { siteContent, uiStatusText } from "../../config/siteContent";
+import { chinaRegions } from "../../data/chinaRegions";
+import { usaStates } from "../../data/usaStates";
 import {
   getTravelMapTier,
   travelGroups,
@@ -37,6 +39,21 @@ const loadChinaRegionalMode = () => import("./china/ChinaRegionalMode");
 const ChinaRegionalMode = lazy(loadChinaRegionalMode);
 const loadUSARegionalMode = () => import("./usa/USARegionalMode");
 const USARegionalMode = lazy(loadUSARegionalMode);
+
+function regionalMapCode(location: TravelLocation | null) {
+  if (location?.isoCode === "CHN") return "CHN";
+  if (location?.isoCode === "USA") return "USA";
+}
+
+function RegionalMapLabel({ location }: { location: TravelLocation }) {
+  const country = regionalMapCode(location);
+  if (!country) return null;
+  const copy = siteContent.journeyMode;
+  const label = country === "CHN"
+    ? copy.provincesVisited(chinaRegions.length)
+    : copy.statesVisited(usaStates.length);
+  return <span className="atlas-map-label">{label} <span aria-hidden="true">›</span></span>;
+}
 
 // Keep the directory and both regional maps usable if a renderer/chunk cannot initialize.
 class GlobeBoundary extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
@@ -76,8 +93,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
     null,
   );
   const [phase, setPhase] = useState<MapPhase>("globe");
-  const country = selectedLocation?.isoCode === "CHN" ? "CHN"
-    : selectedLocation?.isoCode === "USA" ? "USA" : undefined;
+  const country = regionalMapCode(selectedLocation);
   const finish = useCallback((back: boolean) => {
     if (back) setSelectedLocation(null);
     setPhase(back ? "globe" : "map");
@@ -115,7 +131,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
       return;
     }
     setSelectedLocation(location);
-    if (location?.isoCode === "CHN" || location?.isoCode === "USA") {
+    if (regionalMapCode(location)) {
       setFocusRequest(null);
       setPhase("approach");
     } else {
@@ -260,7 +276,9 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
                           handleSelectLocation(!country && selectedLocation === location ? null : location);
                         }}
                       >
-                        {location.name}<span className="atlas-year">{location.year}</span>
+                        {location.name}
+                        <span className="atlas-year">{location.year}</span>
+                        <RegionalMapLabel location={location} />
                       </button>
                     </li>
                   ))}
@@ -272,8 +290,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
       </nav>
 
       <div className="journey-map-key" hidden={Boolean(selectedLocation) || globeFailed}>
-        <p className="globe-gestures">{content.instructions}</p>
-        <p className="globe-gestures--touch">{content.touchInstructions}</p>
+        <p>{content.instructions}</p>
       </div>
 
       <div className="journey-globe-stage" aria-hidden={!!country}>

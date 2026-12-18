@@ -129,6 +129,12 @@
   width: 100%; min-height: clamp(30px, 5.1dvh, 42px); padding: 3px 5px;
   font: 400 clamp(14px,1.34vw,17px)/1.4 var(--folio-sans);
 }
+.journey-directory__index button:has(.atlas-map-label) {
+  flex-wrap: wrap; row-gap: 1px; padding-block: 6px;
+}
+.atlas-map-label {
+  flex-basis: 100%; color: var(--tier-edge); font-size: .78rem; line-height: 1.3;
+}
 .atlas-year { margin-left: auto; color: var(--atlas-muted) }
 .journey-directory__index button:is(:hover,:focus-visible,[aria-pressed=true]) {
   color: var(--tier-edge); background: color-mix(in srgb,var(--tier) 14%,transparent);
@@ -144,11 +150,6 @@
 .journey-map-key[hidden] {display: none}
 .journey-map-key p, .selection-note p, .journey-globe-unavailable { color: var(--atlas-muted) }
 .journey-map-key p { text-align: center }
-.journey-map-key .globe-gestures--touch { display: none }
-@media (pointer: coarse) {
-  .journey-map-key .globe-gestures { display: none }
-  .journey-map-key .globe-gestures--touch { display: block }
-}
 .selection-note { flex-direction: column; gap: 4px; text-align: center; bottom: max(8px,env(safe-area-inset-bottom)) }
 .selection-note div {
   display: flex; align-items: center; justify-content: center; gap: 12px;
