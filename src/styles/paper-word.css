@@ -5,7 +5,4 @@
   [data-match-cut] .chapter--publications .chapter-line [data-match] {
     mask-image: linear-gradient(90deg, transparent calc(var(--typeset) - 10%), black calc(var(--typeset) + 10%));
   }
-  @media (width > 720px) {
-    #site [data-scene="publications"] { margin-top: clamp(200px, 38svh, 540px); }
-  }
 }

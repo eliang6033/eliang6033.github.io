@@ -30,6 +30,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     const ending = globeEnding(frames[3].plane, frames[4].plane, smooth);
     const heightFor = (name: string, h: number) =>
       name === "publications" || name === "experience" ? academic.height : h;
+    let travelHold = 0;
     let raf = 0;
     let measure = true;
     const draw = () => {
@@ -42,9 +43,15 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       }
       const h = Math.max(1, innerHeight - top);
       if (measure) {
-        for (const frame of frames) {
-          frame.extra = parseFloat(getComputedStyle(frame.step).marginTop) || 0;
-        }
+        frames.forEach((frame, i) => {
+          const previous = frames[i - 1];
+          // The reading margin sits outside the animation. Only the spacer
+          // itself (or the final globe-to-contact gap) advances the title.
+          frame.extra = previous && previous.name !== "travel"
+            ? parseFloat(getComputedStyle(previous.step, "::after").height) || 0
+            : parseFloat(getComputedStyle(frame.step).marginTop) || 0;
+        });
+        travelHold = parseFloat(getComputedStyle(frames[3].step).marginTop) || 0;
         initial.reset();
         academic.measure(top);
         coast.measure();
@@ -52,8 +59,15 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         measure = false;
       }
       const progress = frames.map(({ step, name, extra }) => {
-        const height = heightFor(name, h);
-        return Math.max(0, Math.min(1, 1 - (step.getBoundingClientRect().top - top) / (height + extra)));
+        const span = heightFor(name, h) + extra;
+        const remaining = step.getBoundingClientRect().top - top;
+        // A browser may round a direct anchor jump to the nearest pixel.
+        if (remaining <= .5) return 1;
+        let p = 1 - remaining / span;
+        // The I has landed at .4. Spend the extra margin on the finished
+        // Chapter III, without retiming the coast opening or the globe.
+        if (name === "travel" && p < .4) p = Math.min(.4, p + travelHold / span);
+        return Math.max(0, p);
       });
       const folding = ending.draw(progress[4], top, h + frames[4].extra);
       initial.draw(progress[3], h);
@@ -65,10 +79,8 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         if (folding && (name === "travel" || name === "contact")) return;
         if (name === "publications") academic.match(enter);
         if (name === "experience") academic.bridge(enter);
-        // Cancel only the extra distance the document has moved. Both sides
-        // of a cut now share one reversible playhead, including on a fling.
-        const offset = (enter - 1) * extra + exit * (frames[i + 1]?.extra ?? 0);
-        if (academic.position(name, plane, enter, exit, offset, h)) return;
+        const offset = (enter - 1) * extra;
+        if (academic.position(name, plane, enter, exit, offset)) return;
         const travel = name === "travel";
         const closing = name === "contact";
         const arrive = travel ? smooth(.435, .49, enter)

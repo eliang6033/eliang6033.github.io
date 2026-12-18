@@ -97,8 +97,24 @@
   .chapter--publications .chapter-marker { opacity: var(--rest, 0); }
   [data-coast] .chapter-marker { opacity: calc(1 - var(--parting)); }
 
-  #site [data-scene="experience"] { margin-top: clamp(200px, 35svh, 480px); }
-  #site [data-scene="travel"] { margin-top: clamp(440px, 77svh, 880px); }
+  /* The outgoing page owns the space before the next scene. Keep its last
+     screen still using native sticky positioning, not a JS counter-scroll.
+     The margin is breathing room for reading; only the height runs the cut. */
+  .reel-step:is([data-scene="home"], [data-scene="publications"], [data-scene="experience"]) > .reel-plane {
+    position: sticky;
+    top: calc(var(--header) + var(--frame) - var(--page-height, var(--frame)));
+  }
+  .reel-step:is([data-scene="home"], [data-scene="publications"], [data-scene="experience"])::after {
+    content: "";
+    display: block;
+  }
+  [data-scene="home"]::after { height: clamp(420px, 85svh, 1060px); }
+  [data-scene="publications"]::after, [data-scene="experience"]::after {
+    margin-top: clamp(112px, 22svh, 250px);
+  }
+  [data-scene="publications"]::after { height: clamp(220px, 42svh, 540px); }
+  [data-scene="experience"]::after { height: clamp(440px, 77svh, 880px); }
+  #site [data-scene="travel"] { margin-top: clamp(120px, 22svh, 240px); }
   .chapter--travel { top: 0; padding-top: var(--header); overflow: clip; }
   .coast-prefix, .coast-word, .coast-word > span { display: inline-block; }
   .coast-prefix { white-space: pre; }
@@ -290,9 +306,9 @@
     .chapter--publications, .chapter--experience { height: var(--frame); }
     /* Extra native scroll distance, not a timed animation. The first cut
        has two complete sentences to read, unlike the later intertitles. */
-    #site [data-scene="publications"] { margin-top: clamp(660px, 110svh, 1040px); }
-    #site [data-scene="experience"] { margin-top: clamp(300px, 52svh, 540px); }
-    #site [data-scene="travel"] { margin-top: clamp(480px, 84svh, 900px); }
+    [data-scene="home"]::after { height: clamp(730px, 125svh, 1180px); }
+    [data-scene="publications"]::after { height: clamp(300px, 52svh, 540px); }
+    [data-scene="experience"]::after { height: clamp(480px, 84svh, 900px); }
     #site [data-scene="contact"] { margin-top: clamp(180px, 32svh, 320px); }
     #site .reel-step .intro { padding-bottom: clamp(16px, var(--frame) - 300px, .34 * var(--frame)); }
     #site .reel-step .writing { padding-bottom: max(28px, .2 * var(--frame)); }

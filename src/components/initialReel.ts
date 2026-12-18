@@ -14,7 +14,7 @@ export function initialReel(root: HTMLElement, ease: Ease) {
   const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
   const stage = find(".initial-reel");
   const travel = find(".chapter--travel .chapter-line");
-  const experience = find('[data-scene="experience"]');
+  const experience = find('[data-scene="experience"] .reel-plane');
   let ink: { job: Ink; explore: Ink } | undefined;
   let exitY = 0, height = 0, header = 0;
 
