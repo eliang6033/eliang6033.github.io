@@ -38,6 +38,7 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
 .opening-exposure, .opening-location { position:absolute; inset:0; pointer-events:none; }
 .opening-exposure { background:#000; }
 .opening-film-title {
+  --marker-color: #e6eae1;
   position:absolute; inset:44% 0 auto; transform:translateY(-50%); margin:0;
   opacity:0; pointer-events:none; text-align:center; color:#fbfaf4;
   font:400 clamp(30px,min(6.6vw + 15px,10vh),116px)/1.12 var(--display);
@@ -74,6 +75,10 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
   border-radius:inherit;
   text-shadow:var(--skip-shadow,0 1px 3px #09140eaa);
   transition:transform .32s cubic-bezier(.18,.83,.24,1.16), text-shadow .2s;
+}
+.opening-skip small {
+  font-size:.93em; font-weight:400; color:rgba(255,255,255,.86);
+  padding-right:.9em; margin-right:.25em; border-right:1px solid rgba(255,255,255,.36);
 }
 .opening-skip span::before,.opening-skip span::after,.opening-skip span i {
   opacity:var(--skip-glass,1);

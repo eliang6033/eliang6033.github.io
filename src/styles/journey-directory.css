@@ -143,6 +143,12 @@
 }
 .journey-map-key[hidden] {display: none}
 .journey-map-key p, .selection-note p, .journey-globe-unavailable { color: var(--atlas-muted) }
+.journey-map-key p { text-align: center }
+.journey-map-key .globe-gestures--touch { display: none }
+@media (pointer: coarse) {
+  .journey-map-key .globe-gestures { display: none }
+  .journey-map-key .globe-gestures--touch { display: block }
+}
 .selection-note { flex-direction: column; gap: 4px; text-align: center; bottom: max(8px,env(safe-area-inset-bottom)) }
 .selection-note div {
   display: flex; align-items: center; justify-content: center; gap: 12px;

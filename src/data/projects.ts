@@ -21,7 +21,7 @@ export const researchEntries: ResearchEntry[] = [
   {
     id: "w0",
     credit: "Co-first author",
-    status: "Preprint · 2026",
+    status: "ICLR 2027",
     title:
       "Ropedia W0: Scaling Loco-Manipulation World Models across Embodiments with Human Experience",
     authors: [

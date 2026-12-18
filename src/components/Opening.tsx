@@ -6,7 +6,7 @@ import valleyWide from "../assets/folio/valley-wide.avif";
 import valley5k from "../assets/folio/valley-5k.avif";
 import valleyMax from "../assets/folio/valley-max.avif";
 import { introContent as copy } from "../config/introContent";
-import { startOpening } from "./opening/startOpening";
+import { introLengthSeconds, startOpening } from "./opening/startOpening";
 import "../styles/opening.css";
 
 export default function Opening({ onClose }: { onClose: () => void }) {
@@ -42,10 +42,14 @@ export default function Opening({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="opening-exposure" aria-hidden="true" />
-        <p className="opening-film-title">{copy.filmTitle.lead} <i>{copy.filmTitle.emphasis}</i></p>
+        <p className="opening-film-title">
+          <span className="chapter-marker">{copy.filmTitle.marker}</span>
+          {copy.filmTitle.lead} <i>{copy.filmTitle.emphasis}</i>
+        </p>
       </div>
       <button type="button" className="opening-skip" hidden>
         <span>
+          <small>{copy.introLength(introLengthSeconds)}</small>{" "}
           {copy.skip}
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M3.5 12.5l9-9m-8 .05h8v8" />

@@ -61,7 +61,42 @@
   text-align: center;
   color: var(--low);
 }
+/* The opening, three chapters and epilogue share a caption without
+   shifting the measured baselines of the words or the final period. */
+.chapter-line { position: relative; }
+.chapter-marker, .chapter--experience {
+  --flank: clamp(24px, 3.1vw, 48px);
+}
+.chapter-marker {
+  position: absolute;
+  bottom: calc(100% + clamp(16px, 4svh, 44px));
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  color: var(--marker-color, var(--accent));
+  font: 500 clamp(11px, .96vw, 14px)/1 var(--sans);
+  letter-spacing: .24em;
+  text-transform: uppercase;
+}
+.chapter-marker b {
+  font: 400 1.55em/1 var(--display);
+  letter-spacing: .04em;
+  vertical-align: -.07em;
+}
+.chapter-marker::before, .chapter-marker::after {
+  content: "";
+  display: inline-block;
+  width: var(--flank);
+  margin-inline: 1.15em;
+  height: 1px;
+  background: currentColor;
+  opacity: .36;
+  vertical-align: .36em;
+}
 @media screen and (prefers-reduced-motion: no-preference) {
+  .chapter--publications .chapter-marker { opacity: var(--rest, 0); }
+  [data-coast] .chapter-marker { opacity: calc(1 - var(--parting)); }
+
   #site [data-scene="experience"] { margin-top: clamp(200px, 35svh, 480px); }
   #site [data-scene="travel"] { margin-top: clamp(440px, 77svh, 880px); }
   .chapter--travel { top: 0; padding-top: var(--header); overflow: clip; }
@@ -114,7 +149,8 @@
     pointer-events: none;
   }
   .chapter--contact .chapter-line i > span:first-child { display: inline-block; }
-  [data-fold] .chapter-line > span, [data-fold] .chapter-line i > span:first-child {
+  [data-fold] .chapter-marker { opacity: calc(var(--words) * var(--words)); }
+  [data-fold] .chapter-line > span:not(.chapter-marker), [data-fold] .chapter-line i > span:first-child {
     opacity: var(--words);
     translate: var(--line-offset);
   }
@@ -154,10 +190,29 @@
   .chapter--publications .chapter-line > * > span:not([data-match]) { opacity: var(--rest); }
 
   /* Keep one rule across the cut; the real borders take over at rest. */
+  [data-match-cut] .writing .sectionhead {
+    position: relative;
+    border-bottom-color: transparent;
+  }
+  [data-match-cut] .writing .sectionhead::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 1px;
+    background: var(--ink);
+    transform-origin: left;
+    transform: scaleX(var(--rule-extent, 1));
+  }
   [data-bridge] :is(.writing .pub:last-of-type, .experience .sectionhead) { border-bottom-color: transparent; }
   [data-bridge] .writing :is(.pub, .sectionhead) { translate: 0 var(--recede); }
   [data-bridge] .writing .current { opacity: var(--tail); }
-  [data-bridge] .experience .sectionhead { opacity: var(--heading); }
+  :is([data-match-cut] .writing, [data-bridge] .experience) .sectionhead h2 {
+    transform-origin: left bottom;
+    scale: var(--heading-scale, 1);
+  }
+  :is([data-match-cut] .writing, [data-bridge] .experience) :is(.pub, .current, .roles, .sectionhead .line-link) {
+    opacity: var(--body-ink, 1);
+  }
   [data-bridge] .experience .roles { translate: 0 calc(32px * var(--unfold)); }
   /* A single moving letter stays sharp above the dissolving lines. The
      native, selectable glyph takes over at both ends of each shot. */
@@ -177,14 +232,33 @@
     transform-origin: 0 0;
   }
   [data-handoff] .initial-reel { visibility: visible; }
-  [data-handoff] [data-initial="internships"],
-  [data-handoff="build"] :is([data-initial="progress"],[data-initial="learn"]),
+  [data-handoff="explore"] [data-initial="internships"],
   [data-handoff="explore"] [data-initial="explore"] { opacity: 0; }
   [data-handoff="explore"] .experience .sectionhead { opacity: var(--release); }
-  [data-handoff="build"] .chapter--experience .chapter-line,
   [data-handoff="explore"] .chapter--travel .chapter-line {
     transform: translate3d(var(--follow-x),var(--follow-y),0);
     filter: none;
+  }
+  /* One continuous stroke, including on fractional pixel grids. Open its
+     center only after it has drawn in to the padded marker's width. */
+  .chapter--experience .chapter-line { filter: none; }
+  .chapter--experience .chapter-line > :not(.chapter-marker) { opacity: var(--words); }
+  .chapter--experience .chapter-marker { padding-inline: 1.15em; opacity: var(--label); }
+  .chapter--experience .chapter-marker::before,
+  .chapter--experience .chapter-marker::after { content: none; }
+  .chapter--experience::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    width: 100%;
+    height: 1px;
+    --edge: calc(var(--reach) + var(--flank) * var(--gather));
+    --stroke: color-mix(in srgb, var(--accent) calc(100% * var(--rule-tone)), var(--rule));
+    background: linear-gradient(to right, transparent calc(50% - var(--edge)),
+      var(--stroke) 0 calc(50% - var(--gap)), transparent 0 calc(50% + var(--gap)),
+      var(--stroke) 0 calc(50% + var(--edge)), transparent 0);
+    opacity: var(--rule-alpha);
+    transform: translate3d(0, var(--join-y), 0);
   }
   .chapter--experience::after {
     content: "";
@@ -193,13 +267,8 @@
     width: min(90%, 1176px);
     height: 1px;
     background: color-mix(in srgb, var(--ink) calc(100% * var(--weight)), var(--rule));
-    transform: translate3d(0, var(--line-y), 0) scale(var(--line-width), calc(1 + .68 * var(--gather)));
-  }
-  .chapter--experience .chapter-line {
-    opacity: var(--words);
-    transform: translate3d(0, calc(var(--line-y) - var(--frame) * .55 - 50% + var(--drift)), 0)
-      scale(var(--size));
-    transform-origin: center bottom;
+    opacity: var(--line-alpha);
+    transform: translate3d(0, var(--line-y), 0) scaleX(var(--line-width));
   }
   .reel-step .reel-plane { min-height: var(--frame); }
   .reel-step .intro::before, .reel-step .experience::before { content: none; }

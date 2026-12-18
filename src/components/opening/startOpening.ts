@@ -23,6 +23,7 @@ const leadInMs = pullbackMs + 3500, orbitMs = 4650;
 const skipEndMs = leadInMs + lensPixelStart * orbitMs;
 const nameStartMs = leadInMs + 3200;
 const durationMs = nameStartMs + Math.max(2900, typeDurationMs);
+export const introLengthSeconds = Math.round(durationMs / 1000);
 const shotTime = (progress: number) => Math.min(1, (progress * durationMs - leadInMs) / orbitMs);
 type Lens = { x: number; y: number; rx: number };
 

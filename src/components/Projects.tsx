@@ -5,14 +5,6 @@ import type { EntryLink } from "../types/content";
 import { Chapter, initialI } from "./Chapter";
 import "../styles/paper-word.css";
 
-// Keep the paper's original capitalization and spacing. A different lead
-// paper without the shared word falls back to the regular chapter dissolve.
-function leadTitle(title: string) {
-  const word = title.match(/\bworld\b/i);
-  if (word?.index == null) return title;
-  return <>{title.slice(0, word.index)}<span className="paper-word">{word[0]}</span>{title.slice(word.index + word[0].length)}</>;
-}
-
 function EntryLinks({ links = [] }: { links?: EntryLink[] }) {
   return <div className="links">{links.map(link =>
     <a key={link.url} href={link.url} rel="noopener noreferrer" target="_blank">
@@ -31,9 +23,9 @@ export function Projects() {
         <div className="sectionhead"><h2 id="publications">{copy.publications}</h2>
           {scholar && <a className="line-link" href={scholar.href} target="_blank" rel="noreferrer">{scholar.label} ↗</a>}
         </div>
-        {researchEntries.map((entry, index) => <article className="pub" id={entry.id} key={entry.id}>
+        {researchEntries.map(entry => <article className="pub" id={entry.id} key={entry.id}>
           <div className="pubMeta"><span>{entry.credit}</span><small>{entry.status}</small></div>
-          <div className="pubTitle"><h3>{index === 0 ? leadTitle(entry.title) : entry.title}</h3>
+          <div className="pubTitle"><h3>{entry.title}</h3>
             {entry.authors?.length ? <details>
               <summary>{copy.authors}</summary>
               <p>{entry.authors.map((author, i) => <Fragment key={author.name}>
@@ -45,7 +37,7 @@ export function Projects() {
           </div>
           <EntryLinks links={entry.links} />
         </article>)}
-        <div className="current"><span>{initialI(copy.ongoing.status, "progress")}</span><span>{copy.ongoing.title}</span></div>
+        <div className="current"><span>{copy.ongoing.status}</span><span>{copy.ongoing.title}</span></div>
       </section>
     </div>
     <div className="initial-reel" aria-hidden="true" />

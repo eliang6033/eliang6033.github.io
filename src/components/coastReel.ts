@@ -50,7 +50,8 @@ export function coastReel(title: HTMLElement, plane: HTMLElement, ease: Ease) {
     aperture.setAttribute("transform", `translate(${left} ${base}) scale(${scale})`);
     aperture.setAttribute("stroke-width", String(cap * (.045 * move + .115 * push)));
     title.style.setProperty("--parting", String(part));
-    title.style.setProperty("--dye", String(1 - ease(.5, .68, p)));
+    // Glimpse the coast in the lettering while the chapter is still legible.
+    title.style.setProperty("--dye", String(1 - ease(.445, .565, p)));
     title.style.setProperty("--paper-veil", String(1 - ease(.811, .963, p)));
 
     // First fit the diagonal band of waves and palms into the type. Finish

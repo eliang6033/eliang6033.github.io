@@ -48,7 +48,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         initial.reset();
         academic.measure(top);
         coast.measure();
-        initial.measure(top, academic.height);
+        initial.measure(top);
         measure = false;
       }
       const progress = frames.map(({ step, name, extra }) => {
@@ -56,7 +56,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         return Math.max(0, Math.min(1, 1 - (step.getBoundingClientRect().top - top) / (height + extra)));
       });
       const folding = ending.draw(progress[4], top, h + frames[4].extra);
-      initial.draw(progress[2], progress[3], h, academic.ruleShift);
+      initial.draw(progress[3], h);
       frames.forEach(({ name, title, plane, last, extra }, i) => {
         const enter = progress[i], exit = progress[i + 1] ?? 0;
         const pos = enter + exit;
@@ -133,7 +133,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     const focus = (event: FocusEvent) => {
       if (!(event.target instanceof HTMLElement) || !event.target.matches(":focus-visible")) return;
       const frame = frames.find(f => f.plane.contains(event.target as Node));
-      if (frame && (frame.plane.matches("[data-fold][data-passing]") || Number(frame.plane.style.opacity || 1) < .8)) {
+      if (frame && (frame.plane.matches(":is(.writing, .experience, [data-fold])[data-passing]") || Number(frame.plane.style.opacity || 1) < .8)) {
         // Returning focus to a map control should reveal the map, not rewind to the shore.
         frame.step.scrollIntoView({ behavior: "instant", block: frame.name === "travel" ? "end" : "start" });
       }
@@ -185,15 +185,21 @@ export function matchWords(text: string) {
 }
 
 // Leave the letter inline so wrapping, selection and screen readers still
-// get the original words. Only its ink is borrowed during the three cuts.
-export function initialI(text: string, anchor: "progress" | "learn" | "internships" | "explore") {
+// get the original words. Only its ink is borrowed on the way to Travel.
+export function initialI(text: string, anchor: "internships" | "explore") {
   const index = text.search(/\bI/);
   if (index < 0) return text;
   return <>{text.slice(0, index)}<span data-initial={anchor}>{text[index]}</span>{text.slice(index + 1)}</>;
 }
 
 export function Chapter({ name }: { name: keyof typeof siteContent.chapters }) {
-  const { lead, emphasis } = siteContent.chapters[name];
+  const chapter = siteContent.chapters[name];
+  const { lead, emphasis } = chapter;
+  const marker = (
+    <span className="chapter-marker">{"numeral" in chapter
+      ? <>{siteContent.chapterLabel} <b>{chapter.numeral}</b></>
+      : chapter.marker}</span>
+  );
   const text = name === "publications" ? matchWords : (value: string) => value;
   const ending = name === "contact" && emphasis.endsWith(".");
   if (name === "travel") {
@@ -208,14 +214,14 @@ export function Chapter({ name }: { name: keyof typeof siteContent.chapters }) {
         <rect width="100%" height="100%" fill="var(--ink)" opacity="var(--dye)" />
         <rect width="100%" height="100%" fill="var(--mist)" opacity="var(--paper-veil)" mask="url(#coast-type)" />
       </svg>
-      <p className="chapter-line"><span><span className="coast-prefix">{lead.slice(0, split)}</span><span
+      <p className="chapter-line">{marker}<span><span className="coast-prefix">{lead.slice(0, split)}</span><span
         className="coast-word">{world}<span /></span></span>{" "}<i>{initialI(emphasis, "explore")}</i></p>
     </div>;
   }
   return <div className={`chapter chapter--${name}`}>
     {name === "publications" &&
       <p className="signature-echo" aria-hidden="true">{matchWords(siteContent.hero.statement)}</p>}
-    <p className="chapter-line"><span>{name === "experience" ? initialI(lead, "learn") : text(lead)}</span>{" "}<i>{ending
+    <p className="chapter-line">{marker}<span>{text(lead)}</span>{" "}<i>{ending
       ? <><span>{emphasis.slice(0, -1)}</span><span className="chapter-stop">{emphasis.slice(-1)}<span /></span></>
       : text(emphasis)}</i></p>
   </div>;

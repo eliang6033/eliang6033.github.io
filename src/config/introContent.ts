@@ -1,7 +1,7 @@
 // Controls for the opening sequence; the same labels apply to its static fallback.
 export const introContent = {
   title: "Introduction",
-  filmTitle: { lead: "The world", emphasis: "I see." },
+  filmTitle: { marker: "Prologue", lead: "The world", emphasis: "I see." },
   scene: "An alpine valley reflected in one of a robot’s lenses gives way to Earth in the other.",
   location: {
     name: "Königssee",
@@ -9,5 +9,6 @@ export const introContent = {
     date: "2025-07",
     month: "July 2025",
   },
-  skip: "Skip intro",
+  introLength: (seconds: number) => `${seconds}s intro`,
+  skip: "Skip",
 } as const;

@@ -272,7 +272,8 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
       </nav>
 
       <div className="journey-map-key" hidden={Boolean(selectedLocation) || globeFailed}>
-        <p>{content.instructions}</p>
+        <p className="globe-gestures">{content.instructions}</p>
+        <p className="globe-gestures--touch">{content.touchInstructions}</p>
       </div>
 
       <div className="journey-globe-stage" aria-hidden={!!country}>
