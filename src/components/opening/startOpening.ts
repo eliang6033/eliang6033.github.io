@@ -55,7 +55,6 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   let live = true, completing = false, started = false;
   let reflectionStart = 0;
   let width = 1, height = 1, position = 0, previous = 0;
-  let glassUntil = pullbackMs;
   let frame = 0;
   let eye: Lens | null = null, lastRigT = -1;
   let glassPainted = false;
@@ -151,13 +150,11 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     region.style.opacity = String(ease(valleyMs, 930, 1630));
     month.style.opacity = String(ease(valleyMs, 1060, 1740));
 
-    // Fade the entire control out by the first pixel of the globe, even
-    // when the glass is awake or the button has keyboard focus.
+    // Fade the control out by the first pixel of the globe.
     const skipOpacity = ease(valleyMs, 300, 720) * (1 - ease(ms, skipEndMs - 350, skipEndMs));
     if (!skipOpacity && document.activeElement === skip) stage.focus({ preventScroll: true });
     skip.hidden = skipOpacity === 0;
     if (!skip.hidden) skip.style.opacity = String(skipOpacity);
-    skip.toggleAttribute("data-quiet", ms >= glassUntil);
 
     const t = shotTime(progress);
     const zoom = smooth(.196,.552,t);
@@ -191,20 +188,11 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     schedule();
   }
   function schedule() { if (!frame && live && !completing) frame = requestAnimationFrame(tick); }
-  // Use the film clock so pausing or replaying never leaves a stale timeout.
-  function wakeSkip() {
-    if (!skip.hidden) glassUntil = Math.max(glassUntil, position * durationMs + 2000);
-  }
-  for (const event of ["pointermove", "pointerdown", "wheel"]) {
-    stage.addEventListener(event, wakeSkip, { passive: true, signal });
-  }
   skip.addEventListener("click", finish, { signal });
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       finish();
-    } else if (["Tab", " ", "ArrowDown", "ArrowUp", "PageDown", "PageUp"].includes(e.key)) {
-      wakeSkip();
     }
   }, { signal });
   photo?.addEventListener("load", () => {

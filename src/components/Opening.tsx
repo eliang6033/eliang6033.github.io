@@ -54,7 +54,6 @@ export default function Opening({ onClose }: { onClose: () => void }) {
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M3.5 12.5l9-9m-8 .05h8v8" />
           </svg>
-          <i aria-hidden="true" />
         </span>
       </button>
     </section>
