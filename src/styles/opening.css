@@ -80,7 +80,7 @@ html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behav
   transition:transform .32s cubic-bezier(.18,.83,.24,1.16), text-shadow .2s;
 }
 .opening-skip small {
-  font:inherit; color:rgba(255,255,255,.86);
+  font:inherit; color:inherit;
   padding-right:.8em; margin-right:.25em; border-right:1px solid rgba(255,255,255,.36);
 }
 .opening-skip span::before,.opening-skip span::after,.opening-skip span i {
