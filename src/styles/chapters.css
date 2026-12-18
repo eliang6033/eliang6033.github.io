@@ -140,6 +140,9 @@
     top: 50%; left: 50%;
     transform: translate(-50%, -50%);
   }
+  #site [data-coast]:has(.ascent:not([data-waiting])) .travel-shore {
+    opacity: calc(1 - var(--shore-arrival));
+  }
 
   /* The period stays in the line; only its ink travels. Keep the painted
      circle at actual pixel size rather than magnifying a tiny font glyph. */
@@ -251,15 +254,19 @@
   [data-handoff="explore"] [data-initial="internships"],
   [data-handoff="explore"] [data-initial="explore"] { opacity: 0; }
   [data-handoff="explore"] .experience .sectionhead { opacity: var(--release); }
+  [data-handoff="explore"] .experience .sectionhead .line-link { pointer-events: var(--cv-events); }
   [data-handoff="explore"] .chapter--travel .chapter-line {
     transform: translate3d(var(--follow-x),var(--follow-y),0);
     filter: none;
   }
   /* One continuous stroke, including on fractional pixel grids. Open its
      center only after it has drawn in to the padded marker's width. */
-  .chapter--experience .chapter-line { filter: none; }
+  .chapter--experience .chapter-line { filter: none; transform: translateY(var(--label-offset, 0)); }
   .chapter--experience .chapter-line > :not(.chapter-marker) { opacity: var(--words); }
-  .chapter--experience .chapter-marker { padding-inline: 1.15em; opacity: var(--label); }
+  .chapter--experience .chapter-marker {
+    padding-inline: 1.15em; opacity: var(--label);
+    clip-path: inset(-.15em max(0px, 50% - var(--gap, 0px)));
+  }
   .chapter--experience .chapter-marker::before,
   .chapter--experience .chapter-marker::after { content: none; }
   .chapter--experience::before {
@@ -295,6 +302,12 @@
     justify-content: center;
     padding-block: clamp(28px,6svh,80px);
   }
+  /* Reserve space for bylines below the list. Recentering the entire
+     section on every disclosure pulled the button out from under the reader. */
+  .reel-step .writing {
+    justify-content: flex-start;
+    padding-top: clamp(28px, 50svh - 320px, 15svh);
+  }
   /* Leave room to bring the last links of tall phone layouts into reach
      before the next title starts to take focus. */
   @media (max-width:720px) {
@@ -311,7 +324,7 @@
     [data-scene="experience"]::after { height: clamp(480px, 84svh, 900px); }
     #site [data-scene="contact"] { margin-top: clamp(180px, 32svh, 320px); }
     #site .reel-step .intro { padding-bottom: clamp(16px, var(--frame) - 300px, .34 * var(--frame)); }
-    #site .reel-step .writing { padding-bottom: max(28px, .2 * var(--frame)); }
+    #site .reel-step .writing { padding-block: 6svh max(28px, .2 * var(--frame)); }
   }
 }
 @media(max-width:720px) {

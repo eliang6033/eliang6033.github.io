@@ -52,9 +52,10 @@
 }
 .ascent-film { opacity: 0; }
 .ascent-location {
+  --guide-bottom: max(3.7svh, env(safe-area-inset-bottom));
   position:absolute; inset: 0;
   display: flex; flex-direction: column; justify-content: flex-end;
-  padding: 0 7vw max(10vh,env(safe-area-inset-bottom));
+  padding: 0 7vw max(10svh, var(--guide-bottom) + 34px);
   background: radial-gradient(ellipse 72% 52% at 14% 94%, #08251fe8, #061d186b 52%, transparent);
   color: #fffcf2;
   text-shadow: 0 1px 6px #08251fa8;
@@ -70,6 +71,18 @@
   margin-top: .65em;
   font: italic 400 clamp(20px,2vw,32px)/1.15 var(--folio-serif);
 }
+.ascent-guide {
+  position: absolute; bottom: var(--guide-bottom);
+  display: flex; align-items: center; gap: .5em;
+  font: 400 14px/1.35 var(--folio-sans);
+  opacity: var(--guide, 0);
+}
+.ascent-forward {
+  position: absolute; z-index: 8; left: 7vw; top: calc(var(--header) + 24px);
+  padding: .7rem 1rem; border: 0; background: var(--atlas-plate); color: var(--atlas-paper);
+  outline: 2px solid currentColor; outline-offset: 3px;
+}
+.ascent-forward:not(:focus-visible) { clip-path: inset(50%); pointer-events: none; }
 .journey-mode[data-leading] .scene-tooltip { display: none; }
 .journey-mode .travel-globe::before {
   content:""; position:absolute; inset:0; pointer-events:none;
@@ -112,7 +125,7 @@
 }
 .journey-directory__scroll {
   min-height: 0; overflow-y: auto; touch-action: pan-y;
-  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--atlas-rule) transparent;
+  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--atlas-muted) transparent;
 }
 .journey-directory__scroll h3 {
   display: flex; align-items: center; gap: 8px; padding: 6px 5px;
@@ -139,6 +152,7 @@
 .journey-directory__index button:is(:hover,:focus-visible,[aria-pressed=true]) {
   color: var(--tier-edge); background: color-mix(in srgb,var(--tier) 14%,transparent);
 }
+.journey-directory__index button[aria-pressed=true] { box-shadow: inset 2px 0 var(--tier-edge); }
 .journey-directory button:focus-visible { outline: 2px solid var(--tier-edge,var(--atlas-paper)); outline-offset: -2px }
 .journey-directory__toggle {display: none}
 .journey-map-key, .selection-note {

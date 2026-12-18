@@ -145,9 +145,10 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     const focus = (event: FocusEvent) => {
       if (!(event.target instanceof HTMLElement) || !event.target.matches(":focus-visible")) return;
       const frame = frames.find(f => f.plane.contains(event.target as Node));
-      if (frame && (frame.plane.matches(":is(.writing, .experience, [data-fold])[data-passing]") || Number(frame.plane.style.opacity || 1) < .8)) {
+      if (frame && (frame.plane.hasAttribute("data-passing") || Number(frame.plane.style.opacity || 1) < .8)) {
         // Returning focus to a map control should reveal the map, not rewind to the shore.
-        frame.step.scrollIntoView({ behavior: "instant", block: frame.name === "travel" ? "end" : "start" });
+        const map = frame.name === "travel" && !event.target.matches(".ascent-forward");
+        frame.step.scrollIntoView({ behavior: "instant", block: map ? "end" : "start" });
       }
     };
     const observer = new ResizeObserver(entries => {

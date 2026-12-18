@@ -67,11 +67,9 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) header[data-over-film]::after { opacity:1; }
 :where(.portfolio-root) header[data-over-film] .mast { border-bottom-color:transparent; }
 :where(.portfolio-root) header[data-over-film] :focus-visible { outline-color:currentColor; }
-@media(prefers-reduced-motion:no-preference) {
-  :where(.portfolio-root) header::before { transition:background-color .2s ease; }
-  :where(.portfolio-root) header::after { transition:opacity .2s ease; }
-  :where(.portfolio-root) header .identity i { transition:color .2s; }
-}
+/* Switch the mast ink and its contrast layer on the same frame. Interpolating
+   light to dark text separately makes it disappear halfway across the cut. */
+:where(.portfolio-root) header :is(a,button) {transition-property:background-color}
 @media(max-width:720px) {
   :where(.portfolio-root) header[data-over-film] nav {
     background:color-mix(in srgb,var(--atlas-globe-rim) 90%,transparent);
@@ -139,7 +137,7 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) .actions .second {gap:8px}
 :where(.portfolio-root) .actions svg, :where(.portfolio-root) #replay svg {transition:transform .4s var(--ease)}
 :where(.portfolio-root) .actions a:hover svg {transform:translateY(3px)}
-:where(.portfolio-root) .actions button:hover svg {transform:translate(2px,-2px)}
+:where(.portfolio-root) .actions .second:hover svg {transform:translate(2px,-2px)}
 :where(.portfolio-root) .social {margin:14px 0 -9px;gap:2px 21px;flex-wrap:wrap}
 :where(.portfolio-root) .social a {min-height:40px;gap:6px;font-size:var(--action-size)}
 :where(.portfolio-root) .social svg {width:15px;height:15px;flex:none}
@@ -164,15 +162,17 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) .sectionhead .line-link {font-size:var(--note-size);white-space:nowrap}
 :where(.portfolio-root) .pub, :where(.portfolio-root) .roles li, :where(.portfolio-root) .current {display:grid;grid-template-columns:15% minmax(0,1fr) 15%;column-gap:4%;padding:23px 0;border-bottom:1px solid var(--rule)}
 :where(.portfolio-root) .pubMeta {display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding-top:3px;font-weight:500}
-:where(.portfolio-root) .pubMeta small {font-size:var(--note-size);color:var(--low);font-weight:400}
-:where(.portfolio-root) .pubTitle h3, :where(.portfolio-root) .roles h3 {font-size:clamp(21px,1.85vw,26px);line-height:1.23;letter-spacing:-.027em;text-wrap:pretty}
+:where(.portfolio-root) .pubMeta small {font-size:inherit;color:var(--low);font-weight:400}
+:where(.portfolio-root) .pubTitle h3, :where(.portfolio-root) .roles h3 {font-size:clamp(21px,1.85vw,26px);line-height:1.3;letter-spacing:-.016em;text-wrap:pretty}
 :where(.portfolio-root) .pub .links {align-self:start;justify-content:flex-end;gap:16px;margin-top:3px}
 :where(.portfolio-root) .links {flex-wrap:wrap;gap:16px 25px}
-:where(.portfolio-root) .links a, :where(.portfolio-root) .roles a {font-size:var(--note-size);white-space:nowrap}
-:where(.portfolio-root) .pub details {margin-top:8px;width:fit-content;color:var(--low);font-size:var(--note-size)}
+:where(.portfolio-root) .links a {font-size:var(--note-size);white-space:nowrap}
+:where(.portfolio-root) .pub .links a, :where(.portfolio-root) .roles a {font-size:var(--body-size);white-space:nowrap}
+:where(.portfolio-root) .pub details {margin-top:4px;width:fit-content;max-width:100%;color:var(--low);font-size:var(--note-size)}
 :where(.portfolio-root) .pub details p {font-size:var(--body-size);margin-top:8px;max-width:66ch}
+:where(.portfolio-root) .author-name {display:inline-block;max-width:100%;overflow-wrap:anywhere}
 :where(.portfolio-root) .pubTitle strong {color:var(--ink)}
-:where(.portfolio-root) .pub summary {width:fit-content}
+:where(.portfolio-root) .pub summary {width:fit-content;padding:5px 8px 5px 0}
 :where(.portfolio-root) .current {padding:19px 0;border-bottom:0}
 :where(.portfolio-root) .current span:first-child, :where(.portfolio-root) .roles span {color:var(--low)}
 :where(.portfolio-root) .current span+span {grid-column:2/-1}

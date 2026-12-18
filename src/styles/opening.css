@@ -1,5 +1,4 @@
-html.intro-playing, html.intro-playing body { overflow: hidden; overscroll-behavior: none; }
-.intro-playing #site { pointer-events: none; }
+html.intro-playing:has(#site[inert]), html.intro-playing body:has(#site[inert]) { overflow: hidden; overscroll-behavior: none; }
 .intro-playing #site [data-ink] { position: relative; opacity: var(--ink-layer, 0); }
 .intro-playing #site [data-ink], .intro-playing #site [data-ink] * {
   -webkit-text-fill-color: color-mix(in srgb, currentColor var(--ink-progress, 0%), transparent);

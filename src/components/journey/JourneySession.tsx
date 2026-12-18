@@ -1,5 +1,6 @@
-import { lazy, Suspense, useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { siteContent } from "../../config/siteContent";
+import { travelMapContent } from "../../data/travel";
 import { useReducedMotionPreference } from "../../hooks/useReducedMotionPreference";
 import { loadJourneyMode } from "../../utils/preloadJourney";
 import { JourneyLoadBoundary } from "./JourneyLoadBoundary";
@@ -18,14 +19,35 @@ export function JourneySession({ onClose }: { onClose: () => void }) {
   const passage = !reduced && !failed;
   const view = passage ? stage : "globe";
   const onReady = useCallback(() => setReady(true), []);
+  const mode = useRef<HTMLDivElement>(null);
+  const requestedDirectory = useRef(false);
+
+  // Only activating the keyboard link should move focus. The actual directory
+  // stays inert during the shot and may become available after the scroll.
+  useLayoutEffect(() => {
+    if (view !== "globe" || !requestedDirectory.current) return;
+    requestedDirectory.current = false;
+    if (document.activeElement !== document.body) return;
+    const targets = mode.current?.querySelectorAll<HTMLButtonElement>(".journey-directory button");
+    Array.from(targets ?? []).find(button => button.getClientRects().length)
+      ?.focus({ preventScroll: true });
+  }, [view]);
 
   return (
-    <div className="journey-mode" role="region" aria-label={siteContent.journeyMode.ariaLabel}
+    <div ref={mode} className="journey-mode" role="region" aria-label={siteContent.journeyMode.ariaLabel}
       data-ready={ready} data-leading={view === "globe" ? undefined : view}
       data-no-passage={passage ? undefined : ""}>
       <StarBackground />
       <JourneyLoadBoundary onClose={onClose} onRetry={() => setJourney(lazy(loadJourneyMode))}>
         {passage && <HainanPassage ready={ready} onStage={setStage} onFailure={skip} />}
+        {view !== "globe" && (
+          <button type="button" className="ascent-forward" onClick={event => {
+            requestedDirectory.current = true;
+            event.currentTarget.closest(".reel-step")?.scrollIntoView({ block: "end", behavior: "instant" });
+          }}>
+            {travelMapContent.countryListLabel} <span aria-hidden="true">↓</span>
+          </button>
+        )}
         <Suspense fallback={<JourneyLoadingShell onClose={onClose} />}>
           <Journey onClose={onClose}
             passageStage={view} initialView={landingView} onReady={onReady} />

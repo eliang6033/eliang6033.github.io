@@ -93,7 +93,7 @@ export function academicReel(root: HTMLElement) {
 
   // Leave a range of scroll positions on each finished sentence. These
   // holds work identically in reverse, with no timer or forced scroll.
-  const lifted = .18, exchange = .36, titleReady = .55, depart = .74;
+  const lifted = .18, depart = .74;
   const handoff = (p: number) => (p - depart) / (1 - depart);
 
   function match(p: number) {
@@ -112,6 +112,11 @@ export function academicReel(root: HTMLElement) {
     // Keep the bio below the moving lines until the rest of the hero fades.
     const part = (stacked ? y - originY : 0) + h * .1 * lift;
     home.style.setProperty("--part", (echoOnly ? 0 : part) + "px");
+    // A native desktop page-turn lands near halfway. Make that a reading
+    // frame without intercepting the keyboard or pulling the scroll position.
+    // The two-line phone composition needs the longer, staggered crossing.
+    const exchange = stacked ? .36 : .32;
+    const titleReady = stacked ? .55 : .485;
     const swap = (p - exchange) / (titleReady - exchange);
     echo.style.setProperty("--rest", String(1 - smooth(0, .235, swap)));
     // Reveal the new face across each word, not on top of the old one.
@@ -137,9 +142,9 @@ export function academicReel(root: HTMLElement) {
     }
     title.style.setProperty("--rest", String(smooth(.73, 1, swap)));
     const exit = handoff(p);
-    const release = smooth(0, .48, exit);
+    const release = smooth(.12, .445, exit);
     title.style.setProperty("--rise", `${-smooth(0, .6, exit) * Math.min(h * .14, 110)}px`);
-    title.style.setProperty("--focus", `${release * (stacked ? 2.5 : 4)}px`);
+    title.style.setProperty("--focus", `${release * 1.5}px`);
     title.style.opacity = String(1 - release);
   }
 
@@ -147,23 +152,25 @@ export function academicReel(root: HTMLElement) {
   // section border. Both the rule and the heading use this scroll position.
   const rule = (p: number) => mix(underline, next, smooth(.61, 1, p));
   const titleGone = .66;
-  const dividerLift = (p: number) => lift * smooth(.018, .315, p);
+  const dividerLift = (p: number) => lift * smooth(.018, .245, p);
   function bridge(p: number) {
     root.toggleAttribute("data-bridge", p > 0 && p < 1);
     if (p <= 0 || p >= 1) return;
     // Start with the two inner edges touching. Pull the outer edges in
     // first, then open a gap the width of the actual Chapter II label.
-    const gather = smooth(.01, .25, p);
-    const split = smooth(.205, .34, p);
-    const arrive = smooth(.265, .36, p);
+    const gather = smooth(.01, .185, p);
+    const split = smooth(.12, .205, p);
+    const arrive = smooth(.185, .29, p);
     const leave = smooth(.56, titleGone, p);
     experience.style.setProperty("--join-y", last - dividerLift(p) + "px");
+    // The label rides the opening seam instead of appearing on an empty frame.
+    experience.style.setProperty("--label-offset", lift - dividerLift(p) + "px");
     experience.style.setProperty("--reach", mix(dividerWidth / 2, halfGap, gather) + "px");
     experience.style.setProperty("--gather", String(gather));
     experience.style.setProperty("--gap", halfGap * split + "px");
     experience.style.setProperty("--rule-tone", String(smooth(.04, .325, p)));
     experience.style.setProperty("--rule-alpha", String((1 - .64 * split) * (1 - leave)));
-    experience.style.setProperty("--label", String(smooth(.295, .356, p) * (1 - leave)));
+    experience.style.setProperty("--label", String(smooth(.142, .207, p) * (1 - leave)));
     experience.style.setProperty("--words", String(arrive * (1 - leave)));
 
     experience.style.setProperty("--line-y", rule(p) + "px");
@@ -185,18 +192,18 @@ export function academicReel(root: HTMLElement) {
     let opacity: number, y: number;
     let content: number | undefined;
     if (name === "home" && exit > 0) {
-      opacity = 1 - smooth(.008, lifted, exit);
+      opacity = 1 - smooth(.04, lifted, exit);
       y = 0;
     } else if (name === "publications" && enter < 1) {
       // The section heading belongs to the list, not the title card.
       const arrival = handoff(enter);
-      const settle = smooth(.13, 1, arrival);
+      const settle = smooth(.25, 1, arrival);
       content = smooth(.37, .91, arrival);
-      opacity = reveal(plane, smooth(.15, .54, arrival), content, settle);
+      opacity = reveal(plane, smooth(.22, .49, arrival), content, settle);
       plane.style.setProperty("--rule-extent", String(mix(.22, 1, settle)));
-      y = Math.min(h * .44, 340) * (1 - settle) - (1 - enter) * h;
+      y = Math.min(h * .54, 420) * (1 - settle) - (1 - enter) * h;
     } else if (name === "publications" && exit > 0) {
-      opacity = 1 - smooth(.045, .247, exit);
+      opacity = 1 - smooth(.045, .23, exit);
       y = -dividerLift(exit);
       plane.style.setProperty("--recede", `${-Math.min(115, h * .148) * smooth(0, .27, exit)}px`);
       plane.style.setProperty("--tail", String(1 - smooth(.018, .165, exit)));
@@ -208,7 +215,9 @@ export function academicReel(root: HTMLElement) {
     } else if (name === "experience" && root.dataset.handoff === "explore") {
       // Keep the heading still while its initial separates from the line.
       opacity = 1 - smooth(.042, .239, exit);
-      plane.style.setProperty("--release", String(1 - smooth(.023, .132, exit)));
+      const release = 1 - smooth(.023, .132, exit);
+      plane.style.setProperty("--release", String(release));
+      plane.style.setProperty("--cv-events", release < .18 ? "none" : "auto");
       y = 0;
     } else return false;
 
@@ -216,7 +225,9 @@ export function academicReel(root: HTMLElement) {
     plane.style.transform = opacity && shift ? `translate3d(0,${shift}px,0)` : "";
     plane.style.opacity = String(opacity);
     plane.style.filter = "";
-    plane.toggleAttribute("data-passing", (content ?? opacity) < .65);
+    // Only disable links once their ink has nearly gone. A heading alone
+    // is not enough to activate an incoming list or its links.
+    plane.toggleAttribute("data-passing", (content ?? opacity) < .18);
     return true;
   }
 

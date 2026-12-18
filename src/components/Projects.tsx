@@ -28,9 +28,13 @@ export function Projects() {
           <div className="pubTitle"><h3>{entry.title}</h3>
             {entry.authors?.length ? <details>
               <summary>{copy.authors}</summary>
-              <p>{entry.authors.map((author, i) => <Fragment key={author.name}>
-                {i > 0 && ", "}{author.highlight
-                  ? <strong>{author.name}{author.marker}</strong> : <>{author.name}{author.marker}</>}
+              <p>{entry.authors.map((author, i, authors) => <Fragment key={author.name}>
+                {i > 0 && " "}
+                <span className="author-name">
+                  {author.highlight
+                    ? <strong>{author.name}{author.marker}</strong> : <>{author.name}{author.marker}</>}
+                  {i < authors.length - 1 && ","}
+                </span>
               </Fragment>)}</p>
               {entry.authorNote && <p>{entry.authorNote}</p>}
             </details> : null}

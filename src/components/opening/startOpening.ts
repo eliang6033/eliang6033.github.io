@@ -58,6 +58,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   let frame = 0;
   let eye: Lens | null = null, lastRigT = -1;
   let glassPainted = false;
+  let skipRequested = false;
   const priorFocus = document.activeElement;
   const returnFocus = priorFocus?.id === "replay" ? site?.querySelector<HTMLElement>(".identity") : priorFocus;
   const wasInert = site?.inert ?? false;
@@ -151,7 +152,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     month.style.opacity = String(ease(valleyMs, 1060, 1740));
 
     // Fade the control out by the first pixel of the globe.
-    const skipOpacity = ease(valleyMs, 300, 720) * (1 - ease(ms, skipEndMs - 350, skipEndMs));
+    const skipOpacity = (skipRequested ? 1 : ease(valleyMs, 300, 720)) * (1 - ease(ms, skipEndMs - 350, skipEndMs));
     if (!skipOpacity && document.activeElement === skip) stage.focus({ preventScroll: true });
     skip.hidden = skipOpacity === 0;
     if (!skip.hidden) skip.style.opacity = String(skipOpacity);
@@ -172,6 +173,14 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     }
     revealPortrait((ms - leadInMs) / orbitMs, eye);
     revealType(ms - nameStartMs);
+    // Once the navigation has landed, only the final type pixels remain.
+    // They can finish at leisure, but no invisible dialog should eat a click.
+    if (!stage.hidden && ms >= nameStartMs + 1550) {
+      stage.hidden = true;
+      if (site) site.inert = wasInert;
+      document.addEventListener("pointerdown", finish, { signal, capture: true });
+      window.addEventListener("scroll", finish, { signal, passive: true });
+    }
     if (glassPainted) ctx!.clearRect(0,0,width,height);
     const reflection = !rig && t < .828 && focus > 0 ? surface : null;
     glassPainted = !!reflection;
@@ -189,7 +198,22 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   }
   function schedule() { if (!frame && live && !completing) frame = requestAnimationFrame(tick); }
   skip.addEventListener("click", finish, { signal });
+  // Leave the quiet title intact for viewers. An attempt to browse offers
+  // Skip immediately without using the gesture itself to dismiss the film.
+  function offerSkip() {
+    if (position * durationMs >= skipEndMs) return;
+    skipRequested = true;
+    skip.hidden = false;
+    skip.style.opacity = "1";
+  }
+  stage.addEventListener("wheel", offerSkip, { signal, passive: true });
+  stage.addEventListener("touchmove", offerSkip, { signal, passive: true });
   document.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !stage.hidden && position * durationMs < skipEndMs) {
+      e.preventDefault();
+      offerSkip();
+      skip.focus({ preventScroll: true });
+    }
     if (e.key === "Escape" && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       finish();
@@ -243,7 +267,8 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     mosaic?.dispose();
     photo?.style.removeProperty("opacity");
     if (site) { site.inert = wasInert; site.style.removeProperty("--intro-header"); }
-    if (returnFocus instanceof HTMLElement && returnFocus.isConnected && returnFocus !== document.body) {
+    if (returnFocus instanceof HTMLElement && returnFocus.isConnected && returnFocus !== document.body &&
+        !site?.contains(document.activeElement)) {
       returnFocus.focus({ preventScroll: true });
     }
   };

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { ArrowDown } from "lucide-react";
 import { travelLocationByIsoCode } from "../../data/travel";
 import { travelPreviewContent } from "../../data/travelPreviewContent";
 import { prepareAscent, shoreUrl } from "../../utils/preloadJourney";
@@ -44,6 +45,7 @@ export function HainanPassage({ ready, onStage, onFailure }: PassageProps) {
     let live = true, compiled = false, decoded = false;
     let frame = 0, previous = -1;
     let engagedAt = 0;
+    let flightDistance = 0;
     let stage: PassageStage | undefined;
 
     // Sticky offset is zero throughout the preceding title and stops growing
@@ -53,7 +55,7 @@ export function HainanPassage({ ready, onStage, onFailure }: PassageProps) {
       if (!live || !compiled || !shot) return;
       const rail = track.getBoundingClientRect();
       const viewport = dock.getBoundingClientRect();
-      const span = rail.height - viewport.height;
+      const span = flightDistance || rail.height - viewport.height;
       const offset = viewport.top - rail.top;
       // Sticky positioning can land on a fractional CSS pixel on phones.
       const progress = offset >= span - 1 ? 1 : offset <= 1 ? 0 : offset / span;
@@ -78,7 +80,8 @@ export function HainanPassage({ ready, onStage, onFailure }: PassageProps) {
       const engaged = engagedAt ? ease(shot.alignAt, engagedAt, t) : 0;
       const blend = Math.max(landing, engaged);
       mode.style.setProperty("--landing", String(blend));
-      root.style.setProperty("--caption", String(ease(.14, .66, t) * (1 - ease(2.69, 3.06, t))));
+      root.style.setProperty("--caption", String(1 - ease(2.69, 3.06, t)));
+      root.style.setProperty("--guide", String(1 - ease(.08, .58, t)));
       photo.style.transform = `scale(${scale})`;
       photo.style.opacity = decoded ? String(1 - ease(1, 1.43, t)) : "0";
       film.style.opacity = String((decoded ? ease(.82, 1, t) : 1) * (1 - blend));
@@ -110,6 +113,8 @@ export function HainanPassage({ ready, onStage, onFailure }: PassageProps) {
       engage();
     }
     function measure() {
+      // The spacer's padding is a stationary reading beat, not part of the flight.
+      flightDistance = parseFloat(getComputedStyle(track, "::after").height);
       box.x = target.offsetLeft;
       box.y = target.offsetTop;
       box.width = target.clientWidth;
@@ -162,6 +167,7 @@ export function HainanPassage({ ready, onStage, onFailure }: PassageProps) {
       <div className="ascent-location">
         <p>{travelPreviewContent.origin}</p>
         <span>{travelLocationByIsoCode.get("CHN")?.highlight}</span>
+        <small className="ascent-guide">{travelPreviewContent.scrollHint}<ArrowDown size={15} /></small>
       </div>
     </div>
   );

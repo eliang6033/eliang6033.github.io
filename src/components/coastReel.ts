@@ -12,6 +12,7 @@ export function coastReel(title: HTMLElement, plane: HTMLElement, ease: Ease) {
     title.removeAttribute("data-coast");
     plane.removeAttribute("data-coast");
     plane.style.removeProperty("--coast-width");
+    plane.style.removeProperty("--shore-arrival");
     title.removeAttribute("style");
   }
 
@@ -32,6 +33,8 @@ export function coastReel(title: HTMLElement, plane: HTMLElement, ease: Ease) {
     const open = p >= .435 && p < .995 && width > 0;
     title.toggleAttribute("data-coast", open);
     plane.toggleAttribute("data-coast", open);
+    // Let the coast fill the frame before exposing its location caption.
+    plane.style.setProperty("--shore-arrival", String(ease(.955, .995, p)));
     title.style.opacity = String(enter * (1 - ease(.955, .995, p)));
     title.style.setProperty("--rise", `${(1 - enter) * 8}svh`);
     title.style.setProperty("--size", String(.91 + .09 * enter));
