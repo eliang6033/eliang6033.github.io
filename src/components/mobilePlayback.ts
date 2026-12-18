@@ -5,7 +5,11 @@ export function mobilePlayback(root: HTMLElement, paint: () => void) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let listeners: AbortController | undefined;
   let frame = 0;
-  let gesture: { x: number; y: number; nextY: number; last: number; dragging: boolean; globe: boolean } | undefined;
+  type ListEdge = "top" | "bottom";
+  let gesture: {
+    x: number; y: number; nextY: number; last: number;
+    dragging: boolean; globe: boolean; edge?: ListEdge;
+  } | undefined;
 
   function stop() {
     cancelAnimationFrame(frame);
@@ -35,12 +39,24 @@ export function mobilePlayback(root: HTMLElement, paint: () => void) {
     if (event.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1.01) return;
     const el = event.target;
     if (!(el instanceof Element) || root.inert || el.closest(
-      'dialog, input, textarea, select, #menu-links, .journey-directory__scroll'
+      'dialog, input, textarea, select, #menu-links'
     ) || root.querySelector('#menu[aria-expanded="true"], .china-regional-stage')) return;
+    // A swipe that reaches an edge still belongs to the list. Only a new
+    // touch starting there can scrub the page, even during elastic overscroll.
+    const list = el.closest(".journey-directory__scroll");
+    let edge: ListEdge | undefined;
+    if (list) {
+      const bottom = list.scrollHeight - list.clientHeight;
+      if (bottom > 1) {
+        if (list.scrollTop <= 1) edge = "top";
+        else if (list.scrollTop >= bottom - 1) edge = "bottom";
+        else return;
+      }
+    }
     const touch = event.touches[0];
     gesture = {
       x: touch.clientX, y: touch.clientY, nextY: touch.clientY, last: performance.now(),
-      dragging: false, globe: !!el.closest(".travel-globe"),
+      dragging: false, globe: !!el.closest(".travel-globe"), edge,
     };
   }
 
@@ -49,6 +65,12 @@ export function mobilePlayback(root: HTMLElement, paint: () => void) {
     if (event.touches.length !== 1 || !event.cancelable) return stop();
     const touch = event.touches[0];
     const dy = gesture.y - touch.clientY;
+    if (gesture.edge) {
+      // Decide before canceling any movement so inward swipes stay native.
+      if (!dy) return;
+      if (gesture.edge === "top" ? dy > 0 : dy < 0) return stop();
+      gesture.edge = undefined;
+    }
     if (gesture.globe && !gesture.dragging && Math.abs(touch.clientX - gesture.x) > Math.abs(dy)) {
       return stop(); // Let horizontal drags turn the globe.
     }
