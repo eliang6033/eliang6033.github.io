@@ -5,6 +5,7 @@ import { initialReel } from "./initialReel";
 import { coastReel } from "./coastReel";
 import { globeEnding } from "./globeEnding";
 import { mobilePlayback } from "./mobilePlayback";
+import { wheelPlayback } from "./wheelPlayback";
 import "../styles/chapters.css";
 
 const smooth = (a: number, b: number, t: number) => {
@@ -120,22 +121,6 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       root.style.setProperty("--page-end", String(smooth(.1,.62,progress[4])));
     };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
-    // A trackpad press can send a few tiny wheel deltas. Only filter the
-    // start of a pixel-scroll gesture; keep real scrolling and inertia native.
-    let lastWheel = -Infinity, wheelTravel = 0;
-    const steadyWheel = (event: WheelEvent) => {
-      if (event.timeStamp - lastWheel > 150) wheelTravel = 0;
-      lastWheel = event.timeStamp;
-      if (Math.abs(wheelTravel) >= 8) return;
-      if (event.deltaMode !== 0 || !event.cancelable || event.defaultPrevented ||
-        event.ctrlKey || event.metaKey || event.shiftKey || reduced.matches ||
-        Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
-        (event.target instanceof Element && event.target.closest(
-          "dialog, input, textarea, select, #menu-links, .journey-directory__scroll, .china-regional-stage"
-        ))) return;
-      wheelTravel += event.deltaY;
-      if (Math.abs(wheelTravel) < 8) event.preventDefault();
-    };
     const reset = () => {
       academic.reset();
       initial.reset();
@@ -178,7 +163,6 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     // Opening Authors can move the bottom rule without resizing the full page.
     root.querySelectorAll(".writing .pub").forEach(paper => observer.observe(paper));
     window.addEventListener("scroll", schedule, { passive: true });
-    root.addEventListener("wheel", steadyWheel, { passive: false });
     const viewportChanged = () => {
       // Safari emits resize as its toolbar slides. The stable type stage
       // has its own observer, so this alone need not tear down the match cut.
@@ -191,17 +175,19 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     reduced.addEventListener("change", reset);
     root.addEventListener("focusin", focus);
     reset();
-    const disposePlayback = mobilePlayback(root, () => {
+    const paint = () => {
       // Move the document and update the fixed type in the very same paint.
       cancelAnimationFrame(raf);
       draw();
-    });
+    };
+    const disposePlayback = mobilePlayback(root, paint);
+    const disposeWheel = wheelPlayback(root, paint, reduced);
     return () => {
       disposePlayback();
+      disposeWheel();
       cancelAnimationFrame(raf);
       observer.disconnect();
       window.removeEventListener("scroll", schedule);
-      root.removeEventListener("wheel", steadyWheel);
       window.removeEventListener("resize", viewportChanged);
       reduced.removeEventListener("change", reset);
       root.removeEventListener("focusin", focus);

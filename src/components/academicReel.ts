@@ -23,6 +23,7 @@ export function academicReel(root: HTMLElement) {
   const experience = find(".chapter--experience");
   const marker = find(".chapter--experience .chapter-marker");
   const writing = find(".reel-plane.writing");
+  const paperHeading = find(".writing .sectionhead");
   const research = find(".reel-plane.experience");
   const lastRule = find(".writing .pub:last-of-type");
   const nextRule = find(".experience .sectionhead");
@@ -52,6 +53,12 @@ export function academicReel(root: HTMLElement) {
     // A tall page (including expanded authors) must scroll normally up to
     // its last line. Pin only when the bottom meets the viewport.
     const heights = pages.map(page => page.getBoundingClientRect().height);
+    // When opening the bylines would pin half a heading behind the mast,
+    // spend a little of the existing reading margin scrolling it fully past.
+    if (writing.querySelector("details[open]")) {
+      const pinnedTop = h - heights[1] + paperHeading.offsetTop;
+      if (pinnedTop < 0) heights[1] += Math.max(0, pinnedTop + paperHeading.offsetHeight + 1);
+    }
     // On a nearly full desktop the last few pixels can be just padding.
     // Don't nudge the name up and back on every change of direction.
     if (!stacked && heights[0] - h < 24) heights[0] = h;
@@ -76,7 +83,7 @@ export function academicReel(root: HTMLElement) {
       return to ? [{ from, to, start: from.getBoundingClientRect(), end: to.getBoundingClientRect() }] : [];
     });
     const divider = lastRule.getBoundingClientRect();
-    last = divider.bottom - writing.getBoundingClientRect().bottom + h;
+    last = divider.bottom - writing.getBoundingClientRect().top + h - heights[1];
     // Read the resting line boxes once. Their position accounts for wrapping,
     // letter spacing, loaded fonts and the phone's stable viewport height.
     const stage = experience.getBoundingClientRect();
@@ -94,32 +101,37 @@ export function academicReel(root: HTMLElement) {
 
   // Leave a range of scroll positions on each finished sentence. These
   // holds work identically in reverse, with no timer or forced scroll.
-  const lifted = .18, depart = .74;
+  // Borrow from the two still frames, not from either moving word or
+  // the Publications entrance. The full reel keeps its original length.
+  const hold = () => stacked ? .06 : .10;
+  const depart = .74;
   const handoff = (p: number) => (p - depart) / (1 - depart);
 
   function match(p: number) {
-    const active = p > 0 && p < 1;
+    const start = hold();
+    const active = p > start && p < 1;
     root.toggleAttribute("data-match-cut", active);
     if (!active) return;
 
-    const lift = echoOnly ? 1 : smooth(0, lifted, p);
+    const lifted = start + .18;
+    const lift = echoOnly ? 1 : smooth(start, lifted, p);
     const x = mix(originX, liftX, lift);
     // Keep the gap below Liang even when scrubbing backwards through the fade.
     const rise = !stacked && liftY < originY ? lift ** 3 : lift;
-    const y = echoOnly ? liftY + h * .045 * (1 - smooth(0, lifted, p)) : mix(originY, liftY, rise);
+    const y = echoOnly ? liftY + h * .045 * (1 - smooth(start, lifted, p)) : mix(originY, liftY, rise);
     const nameShift = stacked || echoOnly ? 0 : Math.min(0, y - originY);
     home.style.setProperty("--name-shift", nameShift + "px");
     const scale = mix(1, zoom, lift);
     echo.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
-    echo.style.opacity = String(echoOnly ? smooth(.05, lifted, p) : 1);
+    echo.style.opacity = String(echoOnly ? smooth(start + .05, lifted, p) : 1);
     // Keep the bio below the moving lines until the rest of the hero fades.
     const part = (stacked ? y - originY : 0) + h * .1 * lift;
     home.style.setProperty("--part", (echoOnly ? 0 : part) + "px");
     // A native desktop page-turn lands near halfway. Make that a reading
     // frame without intercepting the keyboard or pulling the scroll position.
     // The two-line phone composition needs the longer, staggered crossing.
-    const exchange = stacked ? .36 : .32;
-    const titleReady = stacked ? .55 : .485;
+    const exchange = (stacked ? .36 : .32) + start / 2;
+    const titleReady = (stacked ? .55 : .485) + start / 2;
     const swap = (p - exchange) / (titleReady - exchange);
     echo.style.setProperty("--rest", String(1 - smooth(0, .235, swap)));
     // Reveal the new face across each word, not on top of the old one.
@@ -195,7 +207,7 @@ export function academicReel(root: HTMLElement) {
     let opacity: number, y: number;
     let content: number | undefined;
     if (name === "home" && exit > 0) {
-      opacity = 1 - smooth(.04, lifted, exit);
+      opacity = 1 - smooth(.04, .18, exit - hold());
       y = 0;
     } else if (name === "publications" && enter < 1) {
       // The section heading belongs to the list, not the title card.
