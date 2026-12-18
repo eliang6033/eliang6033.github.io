@@ -109,6 +109,8 @@ export function academicReel(root: HTMLElement) {
 
   function match(p: number) {
     const start = hold();
+    // A tall phone hero scrolls normally before the chapter starts.
+    home.style.setProperty("--hint-ink", String(1 - smooth(0, start * .8, p)));
     const active = p > start && p < 1;
     root.toggleAttribute("data-match-cut", active);
     if (!active) return;

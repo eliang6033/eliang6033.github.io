@@ -35,6 +35,7 @@ export const siteContent = {
     school: "University of California San Diego",
     primaryAction: "Publications",
     secondaryAction: "Travel",
+    scrollHint: "Scroll to explore",
     portraitAlt: "Portrait of Qifeng (Eli) Liang.",
     visualCenterLabel: "Intelligence",
     visualNodes: ["AI", "Robotics", "World Models", "Travel"],

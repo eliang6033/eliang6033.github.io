@@ -35,6 +35,13 @@ export function Hero() {
       <figure className="portrait">
         <img width="1122" height="1402" src={portrait} alt={hero.portraitAlt} />
       </figure>
+      <div className="hero-scroll-hint" aria-hidden="true">
+        {hero.scrollHint}
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor"
+          strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M11 2v17M4.5 12.5 11 19l6.5-6.5" />
+        </svg>
+      </div>
     </section>
   );
 }
