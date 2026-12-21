@@ -5,7 +5,7 @@ import type { buildObserver, LensTarget } from "./observer";
 import { createPortraitReveal } from "./portraitReveal";
 import { lensPixelStart, portraitAxis } from "./pixelGrid";
 import { createTextReveal, typeDurationMs } from "./textReveal";
-import { paintFilm, projectorMs } from "./filmPosition";
+import { extraFilmMs, filmTimeMs, paintFilm, projectorMs } from "./filmPosition";
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const ease = (t: number, lo: number, hi: number) => {
@@ -16,21 +16,28 @@ const smooth = (lo: number, hi: number, t: number) => {
   const x = clamp((t - lo) / (hi - lo));
   return x ** 3 * (10 + x * (-15 + 6 * x));
 };
-// Prewarm the lens during a fixed beat of black, not before it. Keep the
-// reel's own clock unchanged so the cut into the eye lands on the same frame.
+// Keep exposure on wall time and retime the film and camera together.
 const blackLeadMs = 1200;
-const durationMs = 10000;
+const sourceDurationMs = 10000;
+const pullTrimMs = 200;
+const durationMs = sourceDurationMs + extraFilmMs - pullTrimMs;
 export const introLengthSeconds = Math.round((blackLeadMs + durationMs) / 1000);
 
-// Keep the reel on its own clock. Begin pulling back inside its last frame,
-// easing from 1.53x to 1.20x through the original camera and pixel cues.
+function sourceTime(elapsedMs: number) {
+  const source = filmTimeMs(elapsedMs);
+  // Recover time only in the initial pullback. Resume the original clock
+  // before the push into the second eye and its Earth reflection.
+  return source + pullTrimMs * smooth(projectorMs, projectorMs + 1700, source);
+}
+
+// Begin pulling back inside the last frame, easing from 1.53x to 1.20x.
 const cameraStartMs = projectorMs - 300;
 const leadInMs = 3500, orbitMs = 4650;
 const skipEndMs = leadInMs + lensPixelStart * orbitMs;
 const nameStartMs = leadInMs + 2780;
 const cameraEndMs = leadInMs + 4700;
-function cameraTime(elapsedMs: number) {
-  const u = (elapsedMs - cameraStartMs) / (durationMs - cameraStartMs);
+function cameraTime(sourceMs: number) {
+  const u = (sourceMs - cameraStartMs) / (sourceDurationMs - cameraStartMs);
   return u * (cameraEndMs + 1000 * (1 - clamp(u)));
 }
 const shotTime = (ms: number) => (ms - leadInMs) / orbitMs + .077 * ease(ms, skipEndMs, cameraEndMs);
@@ -157,15 +164,17 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   }
   function draw(progress: number) {
     const elapsedMs = progress * durationMs;
-    const ms = cameraTime(elapsedMs);
-    filmTitle.style.opacity = String(ease(elapsedMs, 0, 560) * (1 - ease(elapsedMs, 1250, 1790)));
+    const sourceMs = sourceTime(elapsedMs);
+    const ms = cameraTime(sourceMs);
     // Choose the source while it is still hidden. A late decode must not
     // switch from the fallback to a fully exposed lamp halfway through.
     if (started && elapsedMs >= 120 && revealAt === undefined) {
       printOnCanvas = !rig && !!room.naturalWidth && negatives.every(p => p.naturalWidth);
       if (rig || printOnCanvas || elapsedMs >= 900) revealAt = elapsedMs;
     }
-    exposure.style.opacity = String(revealAt === undefined ? 1 : 1 - smooth(0, 1050, elapsedMs - revealAt));
+    const exposureMs = revealAt === undefined ? 0 : elapsedMs - revealAt;
+    exposure.style.opacity = String(1 - smooth(0, 1050, exposureMs));
+    filmTitle.style.opacity = String(1 - ease(exposureMs, 490, 1080));
 
     // Skip is visible even before the film is ready. Fade it only at the pixel reveal.
     if (!skip.hidden && ms >= skipEndMs - 350) {
@@ -185,7 +194,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     if (t < .828 || !eye || lastRigT < .828) {
       const fallbackZoom = smooth(.171,.813,t);
       try {
-        eye = rig?.frame(ms/1000,t,zoom,focus,longitude,softness,target,elapsedMs/1000) ?? fallbackLens(fallbackZoom,ms);
+        eye = rig?.frame(ms/1000,t,zoom,focus,longitude,softness,target,sourceMs/1000) ?? fallbackLens(fallbackZoom,ms);
       } catch { showStill(); eye = fallbackLens(fallbackZoom,ms); }
       lastRigT = t;
       if (!rig) still.style.opacity = String(smooth(320,1460,ms));
@@ -203,9 +212,9 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     }
     if (glassPainted) ctx!.clearRect(0,0,width,height);
     const reflection = !rig && t < .828 && focus > 0 ? surface : null;
-    const printing = printOnCanvas && elapsedMs < projectorMs;
+    const printing = printOnCanvas && sourceMs < projectorMs;
     glassPainted = !!reflection || printing;
-    if (printing) paintFilm(ctx!,negatives,room,width,height,elapsedMs/1000);
+    if (printing) paintFilm(ctx!,negatives,room,width,height,sourceMs/1000);
     if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude);
   }
   function tick(now: number) {
@@ -251,7 +260,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   try { measure(); } catch { finish(); }
   // Share Journey's decoded map. A late texture fades in, or waits for replay.
   void loadEarthSurface().then(image => {
-    const t = shotTime(cameraTime(position * durationMs));
+    const t = shotTime(cameraTime(sourceTime(position * durationMs)));
     if (!live || completing || t > .37) return;
     reflectionStart = t;
     surface = image;

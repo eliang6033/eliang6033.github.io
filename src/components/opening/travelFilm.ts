@@ -49,16 +49,18 @@ float dust(vec2 ray, float t) {
 vec3 transport(vec2 uv) {
   float t=runningTime;
   float tall=1.-smoothstep(.60,1.37,screenAspect);
-  float bank=smoothstep(.0,1.94,t);
-  float approach=smoothstep(1.32,2.59,t);
+  // Level the gate as the title clears. By Zaandam the viewer can track
+  // the buildings horizontally instead of chasing a rising, rolling strip.
+  float bank=smoothstep(.0,1.66,t);
+  float approach=smoothstep(.84,1.94,t);
   float align=smoothstep(2.44,3.82,t);
   float lockOn=smoothstep(3.06,4.22,t);
   float enter=smoothstep(3.36,4.21,t);
   float openGate=1.-lockOn;
   vec2 p=uv-.5;
   float ratio=1.435;
-  float gateHeight=mix(.642,.33,tall);
-  float height=mix(.478-.161*tall,.608-.247*tall,bank);
+  float gateHeight=mix(.68,.317,tall);
+  float height=mix(.478-.183*tall,.608-.278*tall,bank);
   height=mix(height,gateHeight/.72,approach);
   height=mix(height,1.026*max(1.,screenAspect/ratio)/.72,lockOn);
   float pitch=height*.72*ratio/.952;
@@ -66,11 +68,11 @@ vec3 transport(vec2 uv) {
 
   // A partial wrap around the roller with two tangent runs of free film.
   // Feed from the far shoulder and follow it into the flat gate.
-  float swing=smoothstep(.18,2.98,t);
-  float roll=mix(-.123,.075,swing)*(1.-align);
-  float incline=mix(.689,.381,bank)*(1.-align);
-  float yaw=mix(.513,.218,swing)*(1.-align);
-  float bend=mix(2.55,2.04,bank)*(1.+.19*tall)*(1.-align);
+  float swing=smoothstep(.18,1.96,t);
+  float roll=mix(-.09,.055,swing)*(1.-align);
+  float incline=mix(.51,.28,bank)*(1.-align);
+  float yaw=mix(.38,.16,swing)*(1.-align);
+  float bend=mix(1.70,1.34,bank)*(1.+.10*tall)*(1.-align);
   float focal=max(.98,screenAspect*1.61);
   vec2 v=vec2(p.x*screenAspect,uv.y-centre);
   vec2 d=mat2(cos(roll),-sin(roll),sin(roll),cos(roll))*v;
@@ -101,7 +103,7 @@ vec3 transport(vec2 uv) {
   vec2 footprint=max(fwidth(vec2(s,across)),vec2(.00008));
   float grain=speck(gl_FragCoord.xy+floor(t*24.))-.5;
   float focus=mix(1.035,1.,smoothstep(.65,1.94,t));
-  float fog=smoothstep(.032,.26,abs(1./depth-focus))*(1.-align);
+  float fog=smoothstep(.06,.29,abs(1./depth-focus))*(1.-align);
   float blur=.011*fog/height;
   float shutter=.0032*bank*(1.-smoothstep(3.08,3.56,t));
   float aa=max(footprint.y*.56,footprint.x*.45)+blur;
@@ -111,7 +113,8 @@ vec3 transport(vec2 uv) {
   float lampArc=mix(.35,-.155,smoothstep(.03,2.77,t))*min(screenAspect,1.6);
   float halfTurn=.5*bend*lampArc/lens;
   vec2 keyXZ=lampArc*(1.-halfTurn*halfTurn/6.)*vec2(cos(yaw+halfTurn),sin(yaw+halfTurn));
-  vec2 key=focal*vec2(keyXZ.x,g*keyXZ.y+h*.497*height)/(focal+h*keyXZ.y-g*.497*height);
+  float lampHeight=(.497+.054*tall)*height;
+  vec2 key=focal*vec2(keyXZ.x,g*keyXZ.y+h*lampHeight)/(focal+h*keyXZ.y-g*lampHeight);
   vec2 lightRay=d-key;
   float distance2=dot(lightRay,lightRay);
   float lamp=exp(-distance2*15.);
@@ -201,11 +204,12 @@ vec3 transport(vec2 uv) {
   float density=1.-.24*fog-.20*smoothstep(.19,.62,abs(p.x));
   vec3 printColor=smoothstep(vec3(-.15),vec3(1.19),image);
   printColor*=vec3(.985,.987,.955)*density;
-  printColor+=reflection*(1.-.45*image);
-  printColor+=amber*(.055+.4*image)*lamp*fade;
+  // Keep the warm backlight on the perforations without veiling the print.
+  printColor+=.68*reflection*(1.-.45*image);
+  printColor+=amber*(.035+.27*image)*lamp*fade;
   printColor*=1.-.17*exp(-29.*abs(gateD));
   vec3 paper=mix(film,mix(printColor,image,enter),exposed*onFilm);
-  paper+=.39*haze+grain*.024*openGate;
+  paper+=(.39-.17*onFilm)*haze+grain*.024*openGate;
   vec3 light=room+fade*vec3(1.,.75,.445)*(.42*lamp+1.6*exp(-94.*distance2));
   paper=mix(paper,light,cut);
   vec3 result=mix(room,paper,velvet(across,.5,aa));

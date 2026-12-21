@@ -38,12 +38,21 @@ html.intro-playing:has(#site[inert]), html.intro-playing body:has(#site[inert]) 
 .opening-film-title {
   --marker-color: #e6eae1;
   position:absolute; inset:36% 0 auto; transform:translateY(-50%); margin:0;
-  opacity:0; pointer-events:none; text-align:center; color:#fbfaf4;
+  pointer-events:none; text-align:center; color:#fbfaf4;
   font:400 clamp(30px,min(6.6vw + 15px,10vh),116px)/1.12 var(--display);
   text-shadow:0 2px .38em rgba(2,9,8,.55);
   letter-spacing:-.04em;
 }
 .opening-film-title i { color:#e6eae1; }
+/* The prologue can come up on black while the projector warms up.
+   Let the exposure clock take over opacity once the title is in. */
+@media (prefers-reduced-motion: no-preference) {
+  .opening-film-title { animation: opening-title-in .6s ease-in-out .2s backwards; }
+}
+@keyframes opening-title-in {
+  from { opacity:0; }
+  to { opacity:1; }
+}
 /* Keep the text-only control's hit area at least 44px tall. */
 .opening-skip {
   position:absolute; right:max(env(safe-area-inset-right),clamp(10px,2.65%,40px)); bottom:max(env(safe-area-inset-bottom),clamp(8px,3.1%,32px));
