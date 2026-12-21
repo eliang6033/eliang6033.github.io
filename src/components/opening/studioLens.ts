@@ -1,5 +1,7 @@
 import * as T from "three";
 import { cellsPerRadius, lensPixelStart } from "./pixelGrid";
+import { createStock, filmShader } from "./travelFilm";
+import { filmPosition, frameCrop, projectorMs } from "./filmPosition";
 
 // Let the browser composite the robot over the photograph at native screen
 // density. Keep the lens blur separate from antialiased silhouette coverage.
@@ -18,7 +20,12 @@ const lens = `
   uniform vec2 texel;
   uniform float travel, rise, sampleMix;
   uniform vec4 grid;
+  ${filmShader}
   void main(){
+    if (runningTime < ${(projectorMs/1000).toFixed(2)}) {
+      gl_FragColor=vec4(transport(coord),1.);
+      return;
+    }
     vec4 base=texture2D(photograph,coord);
     if(base.a<.001){gl_FragColor=vec4(0.);return;}
     float coc=texture2D(focusMap,coord).r/base.a;
@@ -73,7 +80,9 @@ const lens = `
   }
 `;
 
-export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Texture, framing:T.Vector4) {
+export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Texture, framing:T.Vector4, negatives:HTMLImageElement[]) {
+  const stock = createStock(negatives,renderer.capabilities.maxTextureSize);
+  const crops = negatives.map(() => new T.Vector4());
   const image = new T.WebGLRenderTarget(1,1,{ samples:4, count:2 });
   image.textures[1].format = T.RedFormat;
   const quad = new T.PlaneGeometry(2,2);
@@ -83,6 +92,8 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
     vertexShader:fullscreen, fragmentShader:lens, depthWrite:false,depthTest:false,
     uniforms:{
       photograph:{value:image.texture},focusMap:{value:image.textures[1]},
+      stock:{value:stock}, runningTime:{value:0}, screenAspect:{value:1},
+      stockPosition:{value:0}, stockCrop:{value:crops},
       valley:{value:valley},framing:{value:framing},
       texel:{value:texel},travel:{value:0},rise:{value:0},
       grid:{value:new T.Vector4()},sampleMix:{value:0},
@@ -91,27 +102,40 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
   const screen = new T.Mesh(quad,optics);
   screen.frustumCulled = false;
   film.add(screen);
+  let plateReady=false;
 
   function resize(w:number,h:number){
+    negatives.forEach((photo, i) => {
+      const { x, y, span } = frameCrop(i, w/h);
+      crops[i].set(x, 1-y, span, photo.naturalWidth / (photo.naturalHeight || 1));
+    });
     const span = Math.min(5.8,h*.0058);
     texel.set(span/w,span/h);
     const size=renderer.getDrawingBufferSize(new T.Vector2());
     image.setSize(size.x,size.y);
+    plateReady=false;
   }
-  function shoot(camera:T.Camera,t:number,x:number,y:number,radius:number){
+  function shoot(camera:T.Camera,t:number,x:number,y:number,radius:number,elapsed:number){
     const pitch = radius / cellsPerRadius;
     const {width, height} = renderer.getSize(viewport);
+    optics.uniforms.runningTime.value=stock ? elapsed : 5;
+    optics.uniforms.stockPosition.value=filmPosition(elapsed);
+    optics.uniforms.screenAspect.value=width/height;
     optics.uniforms.grid.value.set(x/width,1-y/height,pitch/width,pitch/height);
     optics.uniforms.sampleMix.value=T.MathUtils.smoothstep(t,lensPixelStart,.646);
     optics.uniforms.travel.value=1.-T.MathUtils.smootherstep(t,-.697,-.468)+T.MathUtils.smoothstep(t,.096,.393);
     optics.uniforms.rise.value=T.MathUtils.smoothstep(t,.56,.73);
-    renderer.setRenderTarget(image);
-    renderer.render(scene,camera);
-    renderer.setRenderTarget(null);
+    // Warm up both passes under black, then leave the covered robot idle.
+    if (!stock || !plateReady || elapsed > 1.38) {
+      renderer.setRenderTarget(image);
+      renderer.render(scene,camera);
+      renderer.setRenderTarget(null);
+      plateReady=true;
+    }
     renderer.render(film,camera);
   }
   function dispose(){
-    quad.dispose();optics.dispose();image.dispose();
+    stock?.dispose();quad.dispose();optics.dispose();image.dispose();
   }
   return {resize,shoot,dispose};
 }

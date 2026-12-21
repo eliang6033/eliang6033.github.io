@@ -5,6 +5,7 @@ import type { buildObserver, LensTarget } from "./observer";
 import { createPortraitReveal } from "./portraitReveal";
 import { lensPixelStart, portraitAxis } from "./pixelGrid";
 import { createTextReveal, typeDurationMs } from "./textReveal";
+import { paintFilm, projectorMs } from "./filmPosition";
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const ease = (t: number, lo: number, hi: number) => {
@@ -15,16 +16,21 @@ const smooth = (lo: number, hi: number, t: number) => {
   const x = clamp((t - lo) / (hi - lo));
   return x ** 3 * (10 + x * (-15 + 6 * x));
 };
-// Only the hold changes; the fades and all subsequent shots keep their timing.
-const titleFadeInMs = 510, titleHoldMs = 1290, titleFadeOutMs = 600;
-const filmTitleMs = titleFadeInMs + titleHoldMs + titleFadeOutMs;
-const pullbackMs = filmTitleMs + 3500;
-const leadInMs = pullbackMs + 3500, orbitMs = 4650;
+const durationMs = 10000;
+export const introLengthSeconds = durationMs / 1000;
+
+// Keep the reel on its own clock. Begin pulling back inside its last frame,
+// easing from 1.53x to 1.20x through the original camera and pixel cues.
+const cameraStartMs = projectorMs - 300;
+const leadInMs = 3500, orbitMs = 4650;
 const skipEndMs = leadInMs + lensPixelStart * orbitMs;
-const nameStartMs = leadInMs + 3200;
-const durationMs = nameStartMs + Math.max(2900, typeDurationMs);
-export const introLengthSeconds = Math.round(durationMs / 1000);
-const shotTime = (progress: number) => Math.min(1, (progress * durationMs - leadInMs) / orbitMs);
+const nameStartMs = leadInMs + 2780;
+const cameraEndMs = leadInMs + 4700;
+function cameraTime(elapsedMs: number) {
+  const u = (elapsedMs - cameraStartMs) / (durationMs - cameraStartMs);
+  return u * (cameraEndMs + 1000 * (1 - clamp(u)));
+}
+const shotTime = (ms: number) => (ms - leadInMs) / orbitMs + .077 * ease(ms, skipEndMs, cameraEndMs);
 type Lens = { x: number; y: number; rx: number };
 
 // Timeline state lives outside React's render cycle. The Three module is optional:
@@ -34,13 +40,12 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   const scene = stage.querySelector<HTMLElement>(".opening-scene")!;
   const filmTitle = scene.querySelector<HTMLElement>(".opening-film-title")!;
   const exposure = scene.querySelector<HTMLElement>(".opening-exposure")!;
-  const location = scene.querySelector<HTMLElement>(".opening-location")!;
-  const [title, region, month] = stage.querySelectorAll<HTMLElement>(".opening-caption > *");
   const portrait = site?.querySelector<HTMLElement>(".portrait");
   const photo = portrait?.querySelector("img");
   const still = stage.querySelector<HTMLElement>(".opening-still")!;
   const stillImage = still.querySelector("img")!;
   const room = stage.querySelector<HTMLImageElement>(".opening-backdrop")!;
+  const negatives = Array.from(scene.querySelectorAll<HTMLImageElement>(".opening-negative"));
   const model = stage.querySelector<HTMLCanvasElement>(".opening-model")!;
   const glass = stage.querySelector<HTMLCanvasElement>(".opening-glass")!;
   const skip = stage.querySelector<HTMLButtonElement>(".opening-skip")!;
@@ -90,19 +95,23 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     lettering?.measure();
     eye = null;
   }
-  function fallbackLens(zoom: number) {
-    // These are the optical centres from the 36.9% frame of each render.
+  function fallbackLens(zoom: number, ms: number) {
+    // Project both optical centres. Leave the valley through the right
+    // objective, then cross to the left one, just like the live model.
     // Only request a still if the live renderer is actually unavailable.
-    const [url, w, h, x, y, r] = width < height
-      ? [tallPoster, 900, 1600, 314, 667, 102] as const
-      : [widePoster, 1600, 1000, 665, 417, 108] as const;
+    const [url, w, h, x, y, r, rx, ry] = width < height
+      ? [tallPoster, 900, 1600, 314, 667, 102, 645, 620] as const
+      : [widePoster, 1600, 1000, 665, 417, 108, 1020, 369] as const;
     if (stillImage.getAttribute("src") !== url) stillImage.src = url;
     const cover = Math.max(width/w, height/h);
     const end = Math.max(target.radius/(r*.79), target.x/x, target.y/y,
       (width-target.x)/(w-x), (height-target.y)/(h-y));
-    const scale = cover+(end-cover)*zoom;
-    const cx = target.x*zoom+(width/2+(x-w/2)*cover)*(1-zoom);
-    const cy = target.y*zoom+(height/2+(y-h/2)*cover)*(1-zoom);
+    const wide = smooth(160,leadInMs,ms);
+    const pan = smooth(1260,leadInMs+220,ms);
+    const start = Math.hypot(width,height)*.54/r;
+    const scale = cover*(start/cover)**(1-wide)+(end-cover)*zoom;
+    const cx = target.x*zoom+(width/2+(x-rx+(rx-w/2)*pan)*scale)*(1-zoom);
+    const cy = target.y*zoom+(height/2+(y-ry+(ry-h/2)*pan)*scale)*(1-zoom);
     stillImage.style.transform = `translate(${cx-x*scale}px,${cy-y*scale}px) scale(${scale})`;
     return { x:cx, y:cy, rx:r*scale };
   }
@@ -141,14 +150,11 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     site?.style.setProperty("--intro-header", String(ease(ms,1270,1550)));
   }
   function draw(progress: number) {
-    const ms = progress * durationMs;
-    const valleyMs = ms - filmTitleMs;
-    filmTitle.style.opacity = String(ease(ms, 0, titleFadeInMs) * (1 - ease(ms, filmTitleMs - titleFadeOutMs, filmTitleMs)));
-    exposure.style.opacity = String(1 - ease(valleyMs, 0, 1860));
-    location.style.opacity = String(ease(valleyMs, 540, 1140) * (1 - smooth(2790, 3480, valleyMs)));
-    title.style.opacity = String(ease(valleyMs, 740, 1480));
-    region.style.opacity = String(ease(valleyMs, 930, 1630));
-    month.style.opacity = String(ease(valleyMs, 1060, 1740));
+    const elapsedMs = progress * durationMs;
+    const ms = cameraTime(elapsedMs);
+    filmTitle.style.opacity = String(ease(elapsedMs, 0, 380) * (1 - ease(elapsedMs, 1250, 1790)));
+    const canPrint = !rig && !!room.naturalWidth && negatives.every(p => p.naturalWidth);
+    exposure.style.opacity = String(1 - (rig || canPrint ? ease(elapsedMs, 0, 650) : ease(elapsedMs, 1120, 2400)));
 
     // Skip is visible even before the film is ready. Fade it only at the pixel reveal.
     if (!skip.hidden && ms >= skipEndMs - 350) {
@@ -159,7 +165,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
       }
     }
 
-    const t = shotTime(progress);
+    const t = shotTime(ms);
     const zoom = smooth(.196,.552,t);
     const focus = ease(t,Math.max(.068,reflectionStart),Math.max(.419,reflectionStart+.14));
     // Preserve the coastlines inside the matrix until the face takes over.
@@ -168,16 +174,17 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     if (t < .828 || !eye || lastRigT < .828) {
       const fallbackZoom = smooth(.171,.813,t);
       try {
-        eye = rig?.frame((ms-pullbackMs)/1000,t,zoom,focus,longitude,softness,target) ?? fallbackLens(fallbackZoom);
-      } catch { showStill(); eye = fallbackLens(fallbackZoom); }
+        eye = rig?.frame(ms/1000,t,zoom,focus,longitude,softness,target,elapsedMs/1000) ?? fallbackLens(fallbackZoom,ms);
+      } catch { showStill(); eye = fallbackLens(fallbackZoom,ms); }
       lastRigT = t;
-      if (!rig) still.style.opacity = String(smooth(pullbackMs, leadInMs, ms));
+      if (!rig) still.style.opacity = String(smooth(320,1460,ms));
     }
-    revealPortrait((ms - leadInMs) / orbitMs, eye);
-    revealType(ms - nameStartMs);
+    revealPortrait(t, eye);
+    const typeMs = (ms - nameStartMs) * typeDurationMs / (cameraEndMs - nameStartMs);
+    revealType(typeMs);
     // Once the navigation has landed, only the final type pixels remain.
     // They can finish at leisure, but no invisible dialog should eat a click.
-    if (!stage.hidden && ms >= nameStartMs + 1550) {
+    if (!stage.hidden && typeMs >= 1550 && t >= .827) {
       stage.hidden = true;
       if (site) site.inert = wasInert;
       document.addEventListener("pointerdown", finish, { signal, capture: true });
@@ -185,7 +192,9 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     }
     if (glassPainted) ctx!.clearRect(0,0,width,height);
     const reflection = !rig && t < .828 && focus > 0 ? surface : null;
-    glassPainted = !!reflection;
+    const printing = canPrint && elapsedMs < projectorMs;
+    glassPainted = !!reflection || printing;
+    if (printing) paintFilm(ctx!,negatives,room,width,height,elapsedMs/1000);
     if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude);
   }
   function tick(now: number) {
@@ -201,7 +210,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   function schedule() { if (!frame && live && !completing) frame = requestAnimationFrame(tick); }
   skip.addEventListener("click", finish, { signal });
   document.addEventListener("keydown", e => {
-    if (e.key === "Tab" && !stage.hidden && position * durationMs < skipEndMs) {
+    if (e.key === "Tab" && !stage.hidden && !skip.hidden) {
       e.preventDefault();
       skip.focus({ preventScroll: true });
     }
@@ -235,15 +244,17 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   try { measure(); } catch { finish(); }
   // Share Journey's decoded map. A late texture fades in, or waits for replay.
   void loadEarthSurface().then(image => {
-    if (!live || completing || shotTime(position) > .37) return;
-    reflectionStart = shotTime(position);
+    const t = shotTime(cameraTime(position * durationMs));
+    if (!live || completing || t > .37) return;
+    reflectionStart = t;
     surface = image;
     rig?.setSurface(image);
     if (started) schedule();
   }).catch(() => { /* The original lens works without a map. */ });
-  void Promise.all([import("./observer"), room.decode().catch(() => {})]).then(([{ buildObserver }]) => {
-    if (!live || completing || position * durationMs >= filmTitleMs || !room.naturalWidth) return;
-    rig = buildObserver(model,room);
+  const plates = Promise.allSettled(negatives.map(image => image.decode()));
+  void Promise.all([import("./observer"),room.decode().catch(() => {}),plates]).then(([{ buildObserver }]) => {
+    if (!live || completing || position * durationMs >= 1120 || !room.naturalWidth) return;
+    rig = buildObserver(model,room,negatives);
     if (rig) {
       if (surface) rig.setSurface(surface);
       rig.resize(width, height); eye = null; still.hidden = true; draw(position);

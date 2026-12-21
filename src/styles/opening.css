@@ -34,32 +34,16 @@ html.intro-playing:has(#site[inert]), html.intro-playing body:has(#site[inert]) 
   .opening-backdrop { object-position: 39% bottom; }
 }
 .opening-still img { max-width: none; width: auto; height: auto; display: block; transform-origin: top left; }
-.opening-exposure, .opening-location { position:absolute; inset:0; pointer-events:none; }
-.opening-exposure { background:#000; }
+.opening-exposure { position:absolute; inset:0; pointer-events:none; background:#000; }
 .opening-film-title {
   --marker-color: #e6eae1;
-  position:absolute; inset:44% 0 auto; transform:translateY(-50%); margin:0;
+  position:absolute; inset:36% 0 auto; transform:translateY(-50%); margin:0;
   opacity:0; pointer-events:none; text-align:center; color:#fbfaf4;
   font:400 clamp(30px,min(6.6vw + 15px,10vh),116px)/1.12 var(--display);
+  text-shadow:0 2px .38em rgba(2,9,8,.55);
   letter-spacing:-.04em;
 }
 .opening-film-title i { color:#e6eae1; }
-.opening-location {
-  opacity:0;
-  background:radial-gradient(ellipse 39% 32% at 11% 83%, rgba(3,14,9,.50), rgba(3,14,9,.21) 52%, transparent 100%);
-}
-.opening-caption {
-  position:absolute; left:max(6.15%,env(safe-area-inset-left)); bottom:max(10.3%,env(safe-area-inset-bottom));
-  color:#fbfaf4; text-align:left;
-  text-shadow:0 .05em .5em rgba(2,11,7,.45),0 1px 3px rgba(4,12,8,.3);
-}
-.opening-caption > :first-child { font:400 clamp(32px,3.25vw,70px)/1.09 var(--display); letter-spacing:-.022em; }
-.opening-caption > :nth-child(2) {
-  margin:.47em 0 0 .09em; font:400 clamp(13px,1.24vw,26px)/1.35 var(--sans); letter-spacing:.12em; color:#f3f4ed;
-}
-.opening-caption time {
-  display:block; margin:.25em 0 0 .09em; font:400 clamp(13px,1.19vw,25px)/1.35 var(--sans); letter-spacing:.12em; color:#e6eae1;
-}
 /* Keep the text-only control's hit area at least 44px tall. */
 .opening-skip {
   position:absolute; right:max(env(safe-area-inset-right),clamp(10px,2.65%,40px)); bottom:max(env(safe-area-inset-bottom),clamp(8px,3.1%,32px));

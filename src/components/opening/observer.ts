@@ -5,7 +5,7 @@ import { addHardware } from "./hardware";
 import { studioShader } from "./studioShader";
 
 export type LensTarget = { x: number; y: number; radius: number };
-export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement) {
+export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement, negatives: HTMLImageElement[]) {
  const context=canvas.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'low-power'});
  if(!context)return null;
  const renderer=new T.WebGLRenderer({canvas,context,alpha:true,premultipliedAlpha:true});
@@ -43,7 +43,7 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  updateRoom();
  room.addEventListener("load", updateRoom);
  const framing = new T.Vector4();
- const lens=studioLens(renderer,scene,studio,framing);
+ const lens=studioLens(renderer,scene,studio,framing,negatives);
  const uniforms={
    openingView:{value:0},vista:{value:0},glassMix:{value:0},warp:{value:0},planetIn:{value:0},
    focalDistance:{value:0},framing:{value:framing},plate:{value:plate},screenSize:{value:screen},
@@ -153,7 +153,7 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   surface.image=image;
   surface.needsUpdate=true;
  }
- function frame(seconds:number, t:number, zoom:number, focus:number, longitude:number, softness:number, target:LensTarget) {
+ function frame(seconds:number, t:number, zoom:number, focus:number, longitude:number, softness:number, target:LensTarget, elapsed:number) {
   const {smoothstep,lerp} = T.MathUtils;
   const s=seconds, E=(a:number,b:number)=>T.MathUtils.smootherstep(s,a,b);
   // One continuous move: the camera leaves the right glass, travels
@@ -240,7 +240,7 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   const cy=lerp(anchorY+(y-otherY)*(1-bridge),target.y,land);
   cam.setViewOffset(w,h,x-cx,y-cy,w,h);
   uniforms.focalDistance.value=arcDepth+.05;
-  lens.shoot(cam,t,cx,cy,planet);
+  lens.shoot(cam,t,cx,cy,planet,elapsed);
   return {x:cx,y:cy,rx:planet/.8};
  }
  function dispose(){

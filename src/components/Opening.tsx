@@ -5,7 +5,7 @@ import valleyPortrait from "../assets/folio/valley-tall.avif";
 import valleyWide from "../assets/folio/valley-wide.avif";
 import valley5k from "../assets/folio/valley-5k.avif";
 import valleyMax from "../assets/folio/valley-max.avif";
-import { introContent as copy } from "../config/introContent";
+import { filmFrames, introContent as copy } from "../config/introContent";
 import { introLengthSeconds, startOpening } from "./opening/startOpening";
 import "../styles/opening.css";
 
@@ -21,6 +21,7 @@ export default function Opening({ onClose }: { onClose: () => void }) {
   return (
     <section id="opening" ref={stage} role="dialog" aria-modal="true" aria-label={copy.title} tabIndex={-1}>
       <div className="opening-scene">
+        <div hidden>{filmFrames.map(({ src }) => <img className="opening-negative" key={src} src={src} alt="" />)}</div>
         <picture>
           <source media="(max-aspect-ratio: 3/4)" type="image/avif" srcSet={valleyPortrait} />
           <source media="(max-aspect-ratio: 3/4)" srcSet={valleyTall} />
@@ -34,13 +35,6 @@ export default function Opening({ onClose }: { onClose: () => void }) {
         <div className="opening-still"><img alt="" /></div>
         <canvas className="opening-model" aria-hidden="true" hidden />
         <canvas className="opening-glass" role="img" aria-label={copy.scene} />
-        <div className="opening-location">
-          <div className="opening-caption">
-            <div lang="de">{copy.location.name}</div>
-            <div>{copy.location.region}</div>
-            <time dateTime={copy.location.date}>{copy.location.month}</time>
-          </div>
-        </div>
         <div className="opening-exposure" aria-hidden="true" />
         <p className="opening-film-title">
           <span className="chapter-marker">{copy.filmTitle.marker}</span>
