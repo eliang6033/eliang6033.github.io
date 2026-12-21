@@ -1,6 +1,6 @@
 import paris from "../assets/folio/reel/paris.webp";
-import hongyadong from "../assets/folio/reel/hongyadong.webp";
 import zaandam from "../assets/folio/reel/zaandam.webp";
+import xinjiang from "../assets/folio/reel/xinjiang.webp";
 import nyhavn from "../assets/folio/reel/nyhavn.webp";
 import supertrees from "../assets/folio/reel/supertrees.webp";
 
@@ -8,8 +8,8 @@ import supertrees from "../assets/folio/reel/supertrees.webp";
 // from the top left; a smaller span crops tighter on the landmark.
 export const filmFrames = [
   { src: paris,      x: .57, y: .23,  span: 1,   portraitSpan: 1 },
-  { src: hongyadong, x: .52, y: .21,  span: .82, portraitSpan: .66 },
   { src: zaandam,    x: .63, y: .985, span: .83, portraitSpan: .72 },
+  { src: xinjiang,   x: .5,  y: .80,  span: 1,   portraitSpan: 1 },
   { src: nyhavn,     x: .55, y: .88,  span: 1,   portraitSpan: 1 },
   { src: supertrees, x: .44, y: .40,  span: 1,   portraitSpan: 1 },
 ] as const;
