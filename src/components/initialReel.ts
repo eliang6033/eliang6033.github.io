@@ -53,7 +53,8 @@ export function initialReel(root: HTMLElement, ease: Ease) {
     const page = experience.getBoundingClientRect();
     // On short phones the title can scroll above the nav before Travel.
     // Use the bottom of the real page, not the landing point from the cut in.
-    exitY = top + job.y - page.bottom;
+    const pinnedHeight = parseFloat(experience.style.getPropertyValue("--page-height")) || page.height;
+    exitY = top + job.y - page.top - pinnedHeight;
     header = top;
     height = innerHeight - top;
     ink = { job, explore };

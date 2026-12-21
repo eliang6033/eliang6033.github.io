@@ -16,8 +16,11 @@ const smooth = (lo: number, hi: number, t: number) => {
   const x = clamp((t - lo) / (hi - lo));
   return x ** 3 * (10 + x * (-15 + 6 * x));
 };
+// Prewarm the lens during a fixed beat of black, not before it. Keep the
+// reel's own clock unchanged so the cut into the eye lands on the same frame.
+const blackLeadMs = 1200;
 const durationMs = 10000;
-export const introLengthSeconds = durationMs / 1000;
+export const introLengthSeconds = Math.round((blackLeadMs + durationMs) / 1000);
 
 // Keep the reel on its own clock. Begin pulling back inside its last frame,
 // easing from 1.53x to 1.20x through the original camera and pixel cues.
@@ -58,6 +61,8 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   let target: LensTarget = { x: 0, y: 0, radius: 1 };
   let portraitBox: DOMRect | undefined;
   let live = true, completing = false, started = false;
+  let revealAt: number | undefined;
+  let printOnCanvas = false;
   let reflectionStart = 0;
   let width = 1, height = 1, position = 0, previous = 0;
   let frame = 0;
@@ -134,6 +139,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   function showStill() {
     const previousRig = rig;
     rig = null; eye = null; model.hidden = true; still.hidden = false;
+    if (previousRig) printOnCanvas = !!room.naturalWidth && negatives.every(p => p.naturalWidth);
     previousRig?.dispose();
   }
   function revealPortrait(t: number, eye: Lens) {
@@ -152,9 +158,14 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   function draw(progress: number) {
     const elapsedMs = progress * durationMs;
     const ms = cameraTime(elapsedMs);
-    filmTitle.style.opacity = String(ease(elapsedMs, 0, 380) * (1 - ease(elapsedMs, 1250, 1790)));
-    const canPrint = !rig && !!room.naturalWidth && negatives.every(p => p.naturalWidth);
-    exposure.style.opacity = String(1 - (rig || canPrint ? ease(elapsedMs, 0, 650) : ease(elapsedMs, 1120, 2400)));
+    filmTitle.style.opacity = String(ease(elapsedMs, 0, 560) * (1 - ease(elapsedMs, 1250, 1790)));
+    // Choose the source while it is still hidden. A late decode must not
+    // switch from the fallback to a fully exposed lamp halfway through.
+    if (started && elapsedMs >= 120 && revealAt === undefined) {
+      printOnCanvas = !rig && !!room.naturalWidth && negatives.every(p => p.naturalWidth);
+      if (rig || printOnCanvas || elapsedMs >= 900) revealAt = elapsedMs;
+    }
+    exposure.style.opacity = String(revealAt === undefined ? 1 : 1 - smooth(0, 1050, elapsedMs - revealAt));
 
     // Skip is visible even before the film is ready. Fade it only at the pixel reveal.
     if (!skip.hidden && ms >= skipEndMs - 350) {
@@ -192,7 +203,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     }
     if (glassPainted) ctx!.clearRect(0,0,width,height);
     const reflection = !rig && t < .828 && focus > 0 ? surface : null;
-    const printing = canPrint && elapsedMs < projectorMs;
+    const printing = printOnCanvas && elapsedMs < projectorMs;
     glassPainted = !!reflection || printing;
     if (printing) paintFilm(ctx!,negatives,room,width,height,elapsedMs/1000);
     if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude);
@@ -207,7 +218,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     try { draw(position); } catch { finish(); return; }
     schedule();
   }
-  function schedule() { if (!frame && live && !completing) frame = requestAnimationFrame(tick); }
+  function schedule() { if (started && !frame && live && !completing) frame = requestAnimationFrame(tick); }
   skip.addEventListener("click", finish, { signal });
   document.addEventListener("keydown", e => {
     if (e.key === "Tab" && !stage.hidden && !skip.hidden) {
@@ -232,15 +243,11 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   document.addEventListener("visibilitychange", () => { previous = 0; if (!document.hidden) schedule(); }, { signal });
   window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", e => { if (e.matches) finish(); }, { signal });
   model.addEventListener("webglcontextlost", () => { if (live) showStill(); }, { signal });
-  // Allow late WebGL initialization only while the valley is still black.
-  function begin() {
-    if (started || !live || completing) return;
+  const startup = window.setTimeout(() => {
+    if (!live || completing) return;
     started = true;
-    clearTimeout(startup);
-    previous = 0;
     schedule();
-  }
-  const startup = window.setTimeout(begin, 950);
+  }, blackLeadMs);
   try { measure(); } catch { finish(); }
   // Share Journey's decoded map. A late texture fades in, or waits for replay.
   void loadEarthSurface().then(image => {
@@ -253,14 +260,14 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   }).catch(() => { /* The original lens works without a map. */ });
   const plates = Promise.allSettled(negatives.map(image => image.decode()));
   void Promise.all([import("./observer"),room.decode().catch(() => {}),plates]).then(([{ buildObserver }]) => {
-    if (!live || completing || position * durationMs >= 1120 || !room.naturalWidth) return;
+    if (!live || completing || revealAt !== undefined || !room.naturalWidth) return;
     rig = buildObserver(model,room,negatives);
     if (rig) {
       if (surface) rig.setSurface(surface);
       rig.resize(width, height); eye = null; still.hidden = true; draw(position);
       model.hidden = !rig;
     }
-  }).catch(() => { if (live) showStill(); }).finally(begin);
+  }).catch(() => { if (live) showStill(); });
   return () => {
     live = false; locks.abort(); clearTimeout(startup); cancelAnimationFrame(frame);
     rig?.dispose(); rig = null;

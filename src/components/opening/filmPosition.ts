@@ -21,8 +21,8 @@ export function filmPosition(t: number) {
   const spool = clamp((t - .20) / 1.2);
   const advance = 1.2 * spool**3 * (1 - .5*spool) + Math.max(t-1.40, 0);
   const settle = clamp((t-3.08) / .48);
-  const position = Math.min(.036 + .12*t + 1.81*advance, 4.5324) + .4676*(2-settle)*settle;
-  return position - .068 * Math.sin(2 * Math.PI * position) * smooth((t-.5)/1.15);
+  const position = Math.min(.194 + .087*t + 1.7853*advance, 4.5324) + .4676*(2-settle)*settle;
+  return position - .031 * Math.sin(2 * Math.PI * position) * smooth((t-.5)/1.15);
 }
 
 // Devices without WebGL: run a direct 2D print with the same exposure

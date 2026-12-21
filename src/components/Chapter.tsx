@@ -4,8 +4,7 @@ import { academicReel } from "./academicReel";
 import { initialReel } from "./initialReel";
 import { coastReel } from "./coastReel";
 import { globeEnding } from "./globeEnding";
-import { mobilePlayback } from "./mobilePlayback";
-import { wheelPlayback } from "./wheelPlayback";
+import { stepPlayback } from "./stepPlayback";
 import "../styles/chapters.css";
 
 const smooth = (a: number, b: number, t: number) => {
@@ -180,11 +179,48 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       cancelAnimationFrame(raf);
       draw();
     };
-    const disposePlayback = mobilePlayback(root, paint);
-    const disposeWheel = wheelPlayback(root, paint, reduced);
+    // Map the existing reversible shots onto their fully readable frames.
+    // Skip only the still margins; the paint functions remain the source of
+    // every intermediate picture. Measure on intent, including expanded papers.
+    function sequence() {
+      if (measure) paint();
+      const head = nav.offsetHeight;
+      const h = innerHeight - head;
+      const [, papers, work, shore, end] = frames.map(({ step }) =>
+        scrollY + step.getBoundingClientRect().top - head);
+      const [, writing, experience, travel] = frames;
+      const bottom = (i: number, base: number, view: number) =>
+        base + Math.max(0, (parseFloat(frames[i].plane.style.getPropertyValue("--page-height"))
+          || frames[i].plane.offsetHeight) - view);
+      const opening = academic.height + writing.extra;
+      const second = academic.height + experience.extra;
+      const third = h + travel.extra;
+      const flight = parseFloat(getComputedStyle(travel.step, "::after").height) || 0;
+      const signature = papers - .68 * opening;
+      const chapterOne = papers - .37 * opening;
+      const chapterTwo = work - .61 * second;
+      const chapterThree = shore - .60 * third;
+      const limit = document.documentElement.scrollHeight - innerHeight;
+      // A zero duration marks a reading range, never an instant jump.
+      return [
+        { from: 0, to: bottom(0, 0, academic.height), ms: 0 },
+        { from: Math.max(0, papers - opening), to: signature, ms: 800 },
+        { from: signature, to: chapterOne, ms: 1080 },
+        { from: chapterOne, to: papers, ms: 820 },
+        { from: papers, to: bottom(1, papers, academic.height), ms: 0 },
+        { from: work - second, to: chapterTwo, ms: 830 },
+        { from: chapterTwo, to: work, ms: 840 },
+        { from: work, to: bottom(2, work, h), ms: 0 },
+        { from: shore - third - travelHold, to: chapterThree - travelHold, ms: 920 },
+        { from: chapterThree, to: shore, ms: 1260 },
+        { from: shore, to: shore + flight, ms: 3420 },
+        { from: end - h - frames[4].extra, to: end, ms: 1190 },
+        { from: end, to: limit, ms: 0 },
+      ].filter(range => range.to - range.from > (range.ms ? 1 : 8));
+    }
+    const disposePlayback = stepPlayback(root, paint, reduced, sequence);
     return () => {
       disposePlayback();
-      disposeWheel();
       cancelAnimationFrame(raf);
       observer.disconnect();
       window.removeEventListener("scroll", schedule);

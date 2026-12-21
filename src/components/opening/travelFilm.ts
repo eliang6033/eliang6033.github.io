@@ -26,7 +26,7 @@ float speck(vec2 p) {
   return fract((v.x+v.y)*v.z);
 }
 float velvet(float d, float size, float feather) {
-  return 1.-smoothstep(size-feather,size+feather,abs(d));
+  return smoothstep(-feather,feather,d+size)-smoothstep(-feather,feather,d-size);
 }
 float gateBox(vec2 p, vec2 halfSize, float r) {
   vec2 q=abs(p)-halfSize+r;
@@ -43,114 +43,174 @@ float dust(vec2 ray, float t) {
   return smoothstep(.64,.99,seed)*exp(-r*r*mix(80.,1900.,speck(cell+8.)));
 }
 
-// A single sheet bends away from the camera. Its projected pitch is the
-// integral of inverse apparent height, so the sprockets and images stay
-// registered even as the trailing end recedes into the distance.
+// Intersect an off-axis pinhole ray with a bent strip in 3D. The radius
+// tends to infinity as the projection gate squares up. Using tan(angle/2)
+// keeps the intersection well conditioned even in this flat limit.
 vec3 transport(vec2 uv) {
   float t=runningTime;
   float tall=1.-smoothstep(.60,1.37,screenAspect);
-  float bank=smoothstep(.02,1.86,t);
-  float approach=smoothstep(1.15,2.46,t);
-  float align=smoothstep(2.06,3.88,t);
-  float lockOn=smoothstep(3.02,4.22,t);
-  float enter=smoothstep(3.32,4.21,t);
+  float bank=smoothstep(.0,1.94,t);
+  float approach=smoothstep(1.32,2.59,t);
+  float align=smoothstep(2.44,3.82,t);
+  float lockOn=smoothstep(3.06,4.22,t);
+  float enter=smoothstep(3.36,4.21,t);
   float openGate=1.-lockOn;
   vec2 p=uv-.5;
-  float height=mix(.364-.048*tall,.505-.111*tall,bank);
-  height=mix(height,.845-.22*tall,approach);
-  height=mix(height,1./.778,lockOn);
-  float ratio=mix(1.19-.36*tall,screenAspect,lockOn);
-  float pitch=height*.778*ratio/.96;
-  float perspective=(1.-align)*(1.-.72*tall);
-  float bend=(1.97-.78*bank)*perspective;
-  float heightAtCentre=mix(.214+.044*tall,.235+.031*tall,bank);
-  heightAtCentre=mix(heightAtCentre,.5,approach);
-  float bankAngle=mix(-.27,.22,bank)-.28*approach;
-  float x=p.x+(uv.y-heightAtCentre)*(bankAngle-.082*p.x)*perspective;
-  float curl=(.25+.03*bank)*(1.-approach);
-  float mid=heightAtCentre+perspective*(curl*x*(x+.23)*3.32+x*(.37-.22*bank));
-  mid+=.031*sin(6.*x+2.*t)*perspective;
-  float distanceScale=exp(bend*x);
-  float across=(uv.y-mid)*distanceScale/height;
-  float along=x*(1.+bend*x*(.5+bend*x*(.16667+.04167*bend*x)));
-  along+=x*x*x*perspective*.50;
-  along*=screenAspect/pitch;
+  float ratio=1.435;
+  float gateHeight=mix(.642,.33,tall);
+  float height=mix(.478-.161*tall,.608-.247*tall,bank);
+  height=mix(height,gateHeight/.72,approach);
+  height=mix(height,1.026*max(1.,screenAspect/ratio)/.72,lockOn);
+  float pitch=height*.72*ratio/.952;
+  float centre=mix(.218+.06*tall,.5,approach);
 
-  float s=stockPosition+along;
+  // A partial wrap around the roller with two tangent runs of free film.
+  // Feed from the far shoulder and follow it into the flat gate.
+  float swing=smoothstep(.18,2.98,t);
+  float roll=mix(-.123,.075,swing)*(1.-align);
+  float incline=mix(.689,.381,bank)*(1.-align);
+  float yaw=mix(.513,.218,swing)*(1.-align);
+  float bend=mix(2.55,2.04,bank)*(1.+.19*tall)*(1.-align);
+  float focal=max(.98,screenAspect*1.61);
+  vec2 v=vec2(p.x*screenAspect,uv.y-centre);
+  vec2 d=mat2(cos(roll),-sin(roll),sin(roll),cos(roll))*v;
+  float h=cos(incline), g=sin(incline);
+  float c=cos(yaw), b=sin(yaw);
+  float lens=focal*h;
+  float q=d.x/(lens+g*d.y);
+  float limit=q<0. ? -.85 : .85;
+  float tip=(sin(limit)-b)/(bend+c-cos(limit));
+  float hit=sign(q)*min(abs(q),abs(tip));
+  float a=c-hit*b;
+  float disc=a*a-hit*bend*(2.*(b+hit*c)+hit*bend);
+  float root=hit/(a+sqrt(max(.0001,disc)));
+  float u=root*bend;
+  float turn=2.*atan(u);
+  float theta=yaw+turn;
+  float D=1.+2.*root*(b+c*u)/(1.+u*u);
+  float run=(q-hit)*D/max(.06,cos(theta)-q*sin(theta));
+  D+=run*sin(theta);
+  float depth=D*lens/(lens+g*d.y);
+  float across=(d.y*depth-g*lens*(D-1.))/(h*height);
+  float arc=lens*(run+(abs(u)<.02 ? 2.*root*(1.-u*u/3.) : turn/bend));
+  float s=stockPosition+arc/pitch;
   float id=floor(s+.5);
   vec2 frame=vec2(s-id,across);
   float margin=abs(across);
-  vec2 gate=frame/vec2(.96,.778)+.5;
-  float filmAA=clamp(fwidth(across),.0004,.034);
-  float grain=speck(gl_FragCoord.xy+floor(t*24.));
-  float spill=exp(-13.*dot(p-vec2(.31,.09),p-vec2(.31,.09)));
-  vec3 room=vec3(.007,.019,.019)+vec3(.063,.107,.096)*spill;
-  room+=vec3(.157,.095,.058)*exp(-11.*dot(p+vec2(.41,.20),p+vec2(.41,.20)));
-  room+=vec3(.113,.159,.133)*exp(-2.66*margin);
-  // As the stock rolls past the lamp, a moving edge catches the warm
-  // backlight. The light grazes the perforations before the picture.
-  vec2 axis=vec2(p.x*screenAspect,p.y);
-  vec2 beam=axis-vec2(.45*screenAspect,-.31);
-  float rays=exp(-15.*abs(beam.y+.51*beam.x));
-  rays+=.40*exp(-6.*abs(beam.y+.88*beam.x));
-  vec2 gleamPos=vec2((x-.41+.238*t)*screenAspect,(across-.496)*height/distanceScale);
-  float pool=dot(gleamPos,gleamPos);
-  float lamp=exp(-pool*18.)+.47*exp(-pool*141.);
-  float line=exp(-57.*abs(gleamPos.y+.25*gleamPos.x)-7.*abs(gleamPos.x));
-  float intensity=1.-smoothstep(1.68,2.94,t);
-  vec3 amber=vec3(1.,.637,.328);
-  vec3 haze=amber*(.145*lamp+.065*rays+.41*line)*intensity;
-  float dusting=dust(axis,t)*(.096+.93*lamp+.17*rays);
-  room+=haze+amber*dusting*intensity+(grain-.5)*.019;
-  if(margin>.56) return room;
+  vec2 gate=frame/vec2(.952,.72)+.5;
+  vec2 footprint=max(fwidth(vec2(s,across)),vec2(.00008));
+  float grain=speck(gl_FragCoord.xy+floor(t*24.))-.5;
+  float focus=mix(1.035,1.,smoothstep(.65,1.94,t));
+  float fog=smoothstep(.032,.26,abs(1./depth-focus))*(1.-align);
+  float blur=.011*fog/height;
+  float shutter=.0032*bank*(1.-smoothstep(3.08,3.56,t));
+  float aa=max(footprint.y*.56,footprint.x*.45)+blur;
+  float fade=1.-smoothstep(2.22,3.98,t);
+  // Follow a single backlight just above the roller. The flare stays in
+  // camera space while the holes cross it in stock space.
+  float lampArc=mix(.35,-.155,smoothstep(.03,2.77,t))*min(screenAspect,1.6);
+  float halfTurn=.5*bend*lampArc/lens;
+  vec2 keyXZ=lampArc*(1.-halfTurn*halfTurn/6.)*vec2(cos(yaw+halfTurn),sin(yaw+halfTurn));
+  vec2 key=focal*vec2(keyXZ.x,g*keyXZ.y+h*.497*height)/(focal+h*keyXZ.y-g*.497*height);
+  vec2 lightRay=d-key;
+  float distance2=dot(lightRay,lightRay);
+  float lamp=exp(-distance2*15.);
+  float beam=exp(-7.*abs(lightRay.y+.36*lightRay.x)-1.7*abs(lightRay.x));
+  float glint=exp(-115.*abs(lightRay.y+.24*lightRay.x)-3.6*abs(lightRay.x));
+  vec3 amber=vec3(1.,.617,.295);
+  vec3 haze=(amber*(.18*lamp+.11*beam+.21*glint)+vec3(.62,.41,.20)*exp(-distance2*137.))*fade;
+  vec3 room=vec3(.012,.021,.023);
+  room+=vec3(.064,.144,.133)*exp(-7.*dot(p-vec2(.36,.08),p-vec2(.36,.08)));
+  room+=vec3(.147,.107,.068)*exp(-6.*dot(p+vec2(.4,.28),p+vec2(.4,.28)));
+  room+=vec3(.083,.107,.104)*exp(-3.8*abs(margin-.48)*height);
+  room+=haze+amber*dust(v,t)*(.076+.59*lamp+.12*beam)*fade+grain*.019;
+  if(margin>.51+aa) return room;
 
-  float exposed=step(-.1,id)*step(id,5.1);
-  float fog=smoothstep(.24,.67,abs(x-.04))*(1.-align);
-  float radius=filmAA+.034*fog*perspective;
-  float onFilm=1.-smoothstep(-radius,radius,gateBox(frame,vec2(.48,.389),.009*openGate));
-  float edgeLight=exp(-90.*abs(.493-margin));
-  float streak=exp(-52.*pow(abs(x+.12-.52*cos(1.43*t)),2.));
-  float gleam=(.12+.8*streak+.31*spill)*openGate;
-  float slant=.5+.5*sin(5.*x+.8*t);
-  vec3 base=vec3(.019,.034,.031)+vec3(.036,.017,.009)*slant;
-  vec3 brass=vec3(.96,.646,.355);
-  vec3 cool=vec3(.56,.90,.79);
-  vec3 light=mix(cool,brass,slant);
-  vec3 stockInk=base+light*(.14*gleam+(.11+.7*gleam)*edgeLight);
-  float lip=margin-.441;
-  vec2 perf=vec2((fract(8.*s+.5)-.5)/8.*ratio,lip);
-  float hole=gateBox(perf,vec2(.032,.025),.006);
-  float cut=1.-smoothstep(-radius,radius,hole);
-  float glint=velvet(hole,.002,radius);
-  stockInk+=light*(.2+.45*gleam)*glint;
-  stockInk+=light*(.1+.34*streak)*velvet(margin-.397,.001,radius);
-  stockInk=mix(stockInk,room+light*(.115+.58*gleam)+intensity*amber*lamp,cut);
-  stockInk+=.35*intensity*amber*lamp*glint;
+  // The same grazing reflection crosses both the emulsion and the rebate.
+  vec3 normal=vec3(sin(theta),g*cos(theta),-h*cos(theta));
+  vec3 viewRay=normalize(vec3(d,focal));
+  vec3 mirror=reflect(viewRay,normal);
+  float facing=clamp(-dot(normal,viewRay),0.,1.);
+  float fresnel=.047+.953*pow(1.-facing,5.);
+  float softbox=mirror.x-.64*mirror.y+.21-.67*swing;
+  float soft=exp(-5.*softbox*softbox);
+  float stripLight=exp(-115.*softbox*softbox);
+  vec3 reflection=vec3(.63,.79,.84)*(.113*soft+.079*stripLight+fresnel*.26);
+  reflection+=vec3(1.,.74,.52)*(.093*lamp+.029*beam);
+  reflection*=1.-smoothstep(2.94,4.,t);
+  float fibre=speck(vec2(floor(130.*s),floor(across*563.)))-.5;
+  float gateD=gateBox(frame,vec2(.476,.36),.013*openGate);
+  float onFilm=1.-smoothstep(-aa,aa,gateD);
+  vec3 base=vec3(.018,.015,.012)+vec3(.068,.031,.013)*exp(-.9*abs(d.x));
+  float edge=velvet(margin-.497,.0022,aa);
+  vec2 perf=vec2((fract(8.*s+.5)-.5)*.1357,margin-.432);
+  float hole=gateBox(perf,vec2(.0283,.0399),.007);
+  // Project the far lip through the stock's thickness. On the returning
+  // side it occludes a sliver of the lamp instead of glowing from within.
+  vec3 tangent=vec3(cos(theta),g*sin(theta),h*sin(theta));
+  vec2 offsetLip=vec2(dot(viewRay,tangent),sign(across)*dot(viewRay,vec3(0.,h,-g)));
+  float back=gateBox(perf+.0037*offsetLip/max(.22,facing),vec2(.0283,.0399),.007);
+  float softHole=max(aa,shutter);
+  float cut=1.-smoothstep(-softHole,softHole,max(hole,back));
+  float wall=1.-smoothstep(-softHole,softHole,hole)-cut;
+  float bevel=clamp(.5+.25*perf.x/.0283+.44*perf.y/.0399,0.,1.);
+  float gateLight=velvet(gateD-.003,.0025,aa);
+  vec3 film=base*(1.+.15*fibre)+reflection;
+  vec3 rimLight=mix(vec3(.49,.55,.5),vec3(1.,.71,.39),clamp(lamp*1.5*fade,0.,1.));
+  film+=rimLight*(.077*gateLight+(.45+.62*soft)*edge+wall*bevel*.38);
+  film+=rimLight*velvet(hole-.001,.0015,softHole)*bevel*.53;
+  film+=amber*exp(-67.*(.5-margin))*(.053+lamp*fade*.44);
+  film+=amber*velvet(margin-.481,.00085,aa)*.15;
+
+  // Low-density edge printing in the rebate, never over a photograph.
+  float mark=s*158.;
+  float code=step(.46,speck(vec2(floor(mark),sign(across))))*velvet(fract(mark)-.5,.44,softHole*158.);
+  float ink=velvet(frame.x+.235,.127,aa)*code*(1.-smoothstep(.001,.008,aa));
+  float notch=velvet(frame.x-.39,.015,aa);
+  film+=vec3(.71,.39,.13)*velvet(margin-.376,.0075,aa)*(.43*ink+.54*notch);
   vec3 image=base;
+  float exposed=step(-.1,id)*step(id,5.1);
   if(id==5.) {
-    // Optical enlargement: use the actual plate rendered through the lens.
-    vec2 crop=min(vec2(ratio/screenAspect,screenAspect/ratio),vec2(1.));
-    image=textureLod(photograph,clamp(mix(vec2(.5,.38),gate,crop),.0,1.),0.).rgb;
+    // Let the rails travel out of shot instead of stretching the last
+    // gate into a phone screen. Use the original negative for overscan.
+    vec2 dims=vec2(textureSize(valley,0));
+    float aspect=dims.x/dims.y;
+    float fill=max(1.,screenAspect/aspect);
+    // Stay within the negative until its edges have cleared the screen.
+    float mount=gateHeight*max(1.,ratio/aspect);
+    float settle=smoothstep(2.93,3.72,t);
+    vec2 extent=vec2(aspect,1.)*mix(1.045*mount,fill,settle);
+    // On a 3:4 tablet the frame and plate are equally wide. Keep a little
+    // negative outside the lens while the roller still exposes its far edge.
+    float guardBand=smoothstep(.66,1.,screenAspect/aspect)*(1.-smoothstep(3.42,3.83,t));
+    if(aspect<ratio) extent*=1.+.146*guardBand;
+    vec2 centreUV=vec2(.5-(screenAspect<=.75 ? .11 : 0.)*(1.-screenAspect/(aspect*fill)),.5/fill);
+    vec2 at=mix(vec2(.5),centreUV,settle)+(gate-.5)*vec2(ratio,1.)*(.72*height)/extent;
+    vec2 spot=(.74*footprint+blur)*vec2(pitch,height)*dims/extent;
+    image=textureLod(valley,at,clamp(log2(max(spot.x,spot.y)),0.,5.)).rgb;
   } else if(exposed>.5) {
     vec4 crop=stockCrop[int(id)];
     vec2 span=min(vec2(ratio/crop.w,crop.w/ratio),vec2(1.))*crop.z;
     vec2 local=mix(crop.xy,gate,span);
     vec2 offset=vec2(mod(id,3.),1.-floor(id/3.));
     vec2 tex=(offset+clamp(local,.006,.994))/vec2(3.,2.);
-    float lod=clamp(log2(max(1.,1024.*filmAA))+fog*3.2,0.,6.);
+    vec2 spot=(.72*footprint+blur)*span/vec2(.952,.72);
+    float lod=clamp(log2(1024.*max(spot.x,spot.y)),0.,5.);
     image=textureLod(stock,tex,lod).rgb;
   }
-  float falloff=1.-.48*fog-.17*smoothstep(.08,.52,x)*(1.-align);
-  image*=mix(vec3(.94,.946,.884)*falloff,vec3(1.),enter);
-  image+=gleam*light*.132*(1.-image);
-  vec3 paper=mix(stockInk,image,onFilm*exposed);
-  paper+=.75*haze;
-  paper+=light*edgeLight*.089;
-  paper+=(grain-.5)*.029;
-  float rim=velvet(across,.50,radius);
-  vec3 result=mix(room,paper,rim);
-  result*=1.-.49*dot(p,p);
-  vec3 target=texture2D(photograph,uv).rgb*(1.-.315*dot(p,p));
-  return mix(result,target,smoothstep(4.19,4.3,t));
+  float density=1.-.24*fog-.20*smoothstep(.19,.62,abs(p.x));
+  vec3 printColor=smoothstep(vec3(-.15),vec3(1.19),image);
+  printColor*=vec3(.985,.987,.955)*density;
+  printColor+=reflection*(1.-.45*image);
+  printColor+=amber*(.055+.4*image)*lamp*fade;
+  printColor*=1.-.17*exp(-29.*abs(gateD));
+  vec3 paper=mix(film,mix(printColor,image,enter),exposed*onFilm);
+  paper+=.39*haze+grain*.024*openGate;
+  vec3 light=room+fade*vec3(1.,.75,.445)*(.42*lamp+1.6*exp(-94.*distance2));
+  paper=mix(paper,light,cut);
+  vec3 result=mix(room,paper,velvet(across,.5,aa));
+  result*=1.-mix(.54,.315,enter)*dot(p,p);
+  vec3 target=textureLod(photograph,uv,0.).rgb*(1.-.315*dot(p,p));
+  return mix(result,target,smoothstep(4.12,4.22,t));
 }
 `;

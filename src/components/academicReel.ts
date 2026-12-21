@@ -53,6 +53,19 @@ export function academicReel(root: HTMLElement) {
     // A tall page (including expanded authors) must scroll normally up to
     // its last line. Pin only when the bottom meets the viewport.
     const heights = pages.map(page => page.getBoundingClientRect().height);
+    // A full screen of text is one stop even if the decorative space
+    // below it extends past the fold. Keep the original scroll range as
+    // soon as a line no longer fits, including after opening the bylines.
+    for (const i of [1, 2]) {
+      const page = pages[i];
+      const viewport = i === 1 ? h : innerHeight - top;
+      if (heights[i] <= viewport) continue;
+      const tail = page.querySelector<HTMLElement>(".current, .roles li:last-child");
+      if (!tail) continue;
+      const bottom = tail.getBoundingClientRect().bottom - page.getBoundingClientRect().top
+        - parseFloat(getComputedStyle(tail).paddingBottom);
+      if (bottom <= viewport) heights[i] = viewport;
+    }
     // When opening the bylines would pin half a heading behind the mast,
     // spend a little of the existing reading margin scrolling it fully past.
     if (writing.querySelector("details[open]")) {
