@@ -1,11 +1,12 @@
 // Original articulated binocular model. The optical centres are projected every frame.
 import * as T from "three";
+import { printSheet } from "./filmPosition";
 import { studioLens } from "./studioLens";
 import { addHardware } from "./hardware";
 import { studioShader } from "./studioShader";
 
 export type LensTarget = { x: number; y: number; radius: number };
-export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement, negatives: HTMLImageElement[]) {
+export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement) {
  const context=canvas.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'low-power'});
  if(!context)return null;
  const renderer=new T.WebGLRenderer({canvas,context,alpha:true,premultipliedAlpha:true});
@@ -16,37 +17,17 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement,
  const shell=group(scene),pivot=group(shell,0,-.82,0),head=group(pivot,0,.82,0);
  const surface = new T.Texture();
  surface.wrapS = T.RepeatWrapping;
- // One texture for both the full-frame valley and the reflected valley.
+ // Share the contact print between the projection and the lens.
  const reflection = document.createElement("canvas");
  const studio = new T.Texture();
- const plate = new T.Vector3();
+ const captions = new T.CanvasTexture(document.createElement("canvas"));
  const screen = new T.Vector2();
  let w=1, h=1, scale=1;
- function framePlate() {
-  // Same bottom-aligned cover as .opening-backdrop, in bottom-left UVs.
-  const aspect=room.naturalWidth / (room.naturalHeight || 1) || 1;
-  const cover=Math.max(w/aspect,h);
-  const u=w/(aspect*cover);
-  plate.set(u,h/cover,(1-u)*(w/h<=.75?.39:.5));
- }
- function updateRoom() {
-  const ctx = reflection.getContext("2d");
-  if (!ctx || !room.naturalWidth) return;
-  const aspect = room.naturalWidth / room.naturalHeight;
-  reflection.height = Math.min(1840,Math.floor(renderer.capabilities.maxTextureSize/Math.max(1,aspect)));
-  reflection.width = Math.round(room.naturalWidth / room.naturalHeight * reflection.height);
-  ctx.drawImage(room, 0, 0, reflection.width, reflection.height);
-  framePlate();
-  studio.image = reflection;
-  studio.needsUpdate = true;
- }
- updateRoom();
- room.addEventListener("load", updateRoom);
- const framing = new T.Vector4();
- const lens=studioLens(renderer,scene,studio,framing,negatives);
+ const framing = new T.Vector4(.75,.75,.125,.125);
+ const lens=studioLens(renderer,scene,studio,framing,captions);
  const uniforms={
-   openingView:{value:0},vista:{value:0},glassMix:{value:0},warp:{value:0},planetIn:{value:0},
-   focalDistance:{value:0},framing:{value:framing},plate:{value:plate},screenSize:{value:screen},
+   planetIn:{value:0},
+   focalDistance:{value:0},framing:{value:framing},screenSize:{value:screen},
    headCentre:{value:new T.Vector3()},headAxis:{value:new T.Vector3()},
    studio:{value:studio},roomLight:{value:0},alive:{value:0},
    earth:{value:surface},focus:{value:0},longitude:{value:0},softness:{value:0},
@@ -143,7 +124,10 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement,
   const density=Math.min(devicePixelRatio||1,2.5,Math.sqrt(4800000/(w*h)));
   renderer.setPixelRatio(density); renderer.setSize(w,h,false);
   renderer.getDrawingBufferSize(screen);
-  framePlate();
+  printSheet(reflection,room,w,h,renderer.capabilities.maxTextureSize,captions.image);
+  captions.needsUpdate=true;
+  studio.image=reflection;
+  studio.needsUpdate=true;
   scale=Math.min(w*.274,h*.262);
   cam.aspect=w/h;
   lens.resize(w,h);
@@ -159,23 +143,7 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement,
   // One continuous move: the camera leaves the right glass, travels
   // laterally across the bridge at the widest point and enters the left.
   const pull=E(.21,3.78);
-  const fromGlass=E(.42,2.03);
   const bridge=E(1.58,5.04);
-  const rack=.84+.16*bridge;
-  const bgScale=1.51-.18*pull+.02*E(3.6,5.66);
-  const bgX=.028-.035*E(.3,3.6)+.027*bridge;
-  const bgY=-.087+.04*pull;
-  const inv = 1/bgScale;
-  room.style.transform="translate("+bgX*100+"%,"+(.45*(bgScale-1)+bgY)*100+"%) scale("+bgScale+")";
-  framing.set(plate.x*inv,plate.y*inv,plate.z+.5*plate.x*(1-inv)-plate.x*bgX*inv,
-    plate.y*(.5*(1-inv)+bgY*inv));
-  room.style.filter="blur("+(rack*h*.0044)+"px)";
-  // A gentle pullback in the landscape, flowing into the glass.
-  uniforms.openingView.value=1-smoothstep(s,-3.8,.63);
-  uniforms.vista.value=(1-.24*fromGlass)*(1-E(2.68,4.99));
-  uniforms.glassMix.value=E(.26,1.53);
-  // The coating can catch light before the reflected terrain starts to bend.
-  uniforms.warp.value=E(.34,1.68);
   // Let the iris open and camera start moving before the coastlines resolve.
   uniforms.planetIn.value=surface.image ? smoothstep(t,.164,.443) : 0;
   const pan = smoothstep(t,.016,.338);
@@ -226,7 +194,6 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement,
   const revealFocal=startRadius*Math.pow(wideRadius/startRadius,pull)*(arcDepth+.112)/.389;
   const focal=lerp(revealFocal,closeFocal,E(3.01,4.54));
   uniforms.discRadius.value=fraction;
-
   cam.fov=2*Math.atan(h/(2*focal))*180/Math.PI;
   cam.clearViewOffset();cam.updateProjectionMatrix();cam.updateMatrixWorld();
   const [x,y]=project(eye,0,0,.847);
@@ -240,17 +207,17 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement,
   const cy=lerp(anchorY+(y-otherY)*(1-bridge),target.y,land);
   cam.setViewOffset(w,h,x-cx,y-cy,w,h);
   uniforms.focalDistance.value=arcDepth+.05;
+  // The view offset translates both centres by the same pixel vector.
+  // The projected barrel radius drives ONE scale for the whole film.
+  const glassRadius=.389*focal/(rearLens+.112);
+  lens.registerFilm(cx+otherX-x,cy+otherY-y,glassRadius,startRadius,E(.20,1.63),E(2.68,4.99));
   lens.shoot(cam,t,cx,cy,planet,elapsed);
   return {x:cx,y:cy,rx:planet/.8};
  }
  function dispose(){
-  room.style.removeProperty("transform");
-  room.style.removeProperty("filter");
-
   lens.dispose();
   scene.traverse(object=>{if(object instanceof T.Mesh)object.geometry.dispose()});
-  room.removeEventListener("load",updateRoom);
-  studio.dispose();surface.dispose();shader.dispose();renderer.dispose();renderer.forceContextLoss();scene.clear();
+  captions.dispose();studio.dispose();surface.dispose();shader.dispose();renderer.dispose();renderer.forceContextLoss();scene.clear();
  }
  return {resize,frame,setSurface,dispose};
 }

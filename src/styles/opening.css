@@ -22,16 +22,16 @@ html.intro-playing:has(#site[inert]), html.intro-playing body:has(#site[inert]) 
   isolation: isolate; touch-action: none; user-select: none; overscroll-behavior: none;
   color: #222420; outline: none;
 }
-#opening :is(canvas,.opening-scene,.opening-still,.opening-backdrop) {
+#opening :is(canvas,.opening-scene,.opening-still) {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
 }
 #opening [hidden] { display: none; }
 .opening-still { opacity: 0; }
-.opening-scene { background: radial-gradient(ellipse at 38% 25%,#c0d7dd,#64777a 48%,#192a22); }
-/* Frame from the trail up. Only the extended sides or clear sky can crop. */
-.opening-backdrop { object-fit: cover; object-position: center bottom; transform-origin: center 95%; }
-@media (max-aspect-ratio: 3/4) {
-  .opening-backdrop { object-position: 39% bottom; }
+.opening-scene {
+  background:
+    radial-gradient(ellipse at 12% 42%, #af936652, transparent 39%),
+    radial-gradient(ellipse at 86% 56%, #639f8e57, transparent 47%),
+    linear-gradient(147deg, #24312d, #0b1515 62%, #071111);
 }
 .opening-still img { max-width: none; width: auto; height: auto; display: block; transform-origin: top left; }
 .opening-exposure { position:absolute; inset:0; pointer-events:none; background:#000; }
@@ -47,7 +47,7 @@ html.intro-playing:has(#site[inert]), html.intro-playing body:has(#site[inert]) 
 /* The prologue can come up on black while the projector warms up.
    Let the exposure clock take over opacity once the title is in. */
 @media (prefers-reduced-motion: no-preference) {
-  .opening-film-title { animation: opening-title-in .6s ease-in-out .2s backwards; }
+  .opening-film-title { animation: opening-title-in .42s ease-in-out .04s backwards; }
 }
 @keyframes opening-title-in {
   from { opacity:0; }

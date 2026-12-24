@@ -1,17 +1,16 @@
 import { earthShader } from "./earthShader";
 
-// The valley and the satellite texture are sampled in display space. Use the
+// The contact sheet and the satellite texture are sampled in display space. Use the
 // same response curve for the glass, anodised rings and satin ceramic.
 export const studioShader = `
 varying vec3 n,v,p,world;
 varying float materialIndex;
 layout(location=1) out highp vec4 lensData;
-uniform float focalDistance, vista, glassMix, openingView, warp, planetIn;
+uniform float focalDistance, planetIn;
 uniform vec3 headCentre, headAxis;
 uniform float alive,focus,longitude,softness,roomLight,passage,discRadius,daylight;
 uniform sampler2D earth,studio;
 uniform vec4 framing;
-uniform vec3 plate;
 uniform vec2 screenSize;
 // Keep the original 3:4 reflection framing independently of the wide plate.
 vec2 reflectionUV(vec2 uv){
@@ -31,7 +30,7 @@ float band(float x,float a,float radius,float edge){return 1.-smoothstep(radius,
 // lower hemisphere. Use the actual valley for each specular reflection.
 vec3 landscape(vec3 r,float lod){
   vec2 uv = vec2(.5,.495)+vec2(r.x*.49,r.y*.369);
-  vec3 valley = texture2D(studio,reflectionUV(uv),lod).rgb;
+  vec3 valley = textureLod(studio,reflectionUV(uv),max(5.5,lod)).rgb;
   return mix(vec3(.37,.48,.53),valley,roomLight);
 }
 vec3 skylight(vec3 r,float spread){
@@ -109,7 +108,7 @@ vec3 objective(vec3 R,vec3 V,float rim,bool primary){
   vec2 sight = mix(R.xy,uv,.52+.48*bend);
   vec2 valleyUV = vec2(.5,.51)+sight*vec2(.545,.351);
   valleyUV.y += (.048+.26*bend)*dot(sight,sight);
-  vec3 env = texture2D(studio,reflectionUV(clamp(valleyUV,.001,.999))).rgb*roomLight;
+  vec3 env = textureLod(studio,reflectionUV(clamp(valleyUV,.001,.999)),5.).rgb*roomLight;
   float coat = smoothstep(.065,.93,r);
   vec3 reflected = env*env*mix(vec3(.83,.92,.86),vec3(.52,.97,1.),coat)*(.56+.11*coat);
   reflected += skylight(R,0.)*vec3(.05,.08,.08);
@@ -139,7 +138,7 @@ float headShade(vec3 light) {
 // with a small azimuth offset, keeping the ridge continuous around a bevel.
 vec3 valleyFinish(vec3 r,float roughness) {
   vec2 uv=vec2(.5+.46*r.x-.13*r.z,.46+.41*r.y);
-  vec3 sampleColor=textureLod(studio,reflectionUV(uv),roughness).rgb;
+  vec3 sampleColor=textureLod(studio,reflectionUV(uv),max(5.7,roughness)).rgb;
   return mix(vec3(.35,.44,.47),sampleColor,roomLight);
 }
 
@@ -168,7 +167,7 @@ vec3 enamel(vec3 N,vec3 V,vec3 light,float shadow,float footprint) {
   vec3 coat=valleyFinish(reflected,lod);
   c=mix(c,coat*(.82+.58*coat),.123+.38*grazing);
   vec2 plateUV=(gl_FragCoord.xy/screenSize+.026*N.xy)*framing.xy+framing.zw;
-  vec3 bounce=textureLod(studio,plateUV,4.).rgb;
+  vec3 bounce=textureLod(studio,plateUV,6.).rgb;
   c=mix(c,bounce,roomLight*(.29*grazing+.04*(1.-sky)));
   c+=vec3(.843,.946,1.)*(.06+.14*sky)*grazing;
   c+=skylight(reflected,.086)*.094;
@@ -266,30 +265,6 @@ void main(){
   // Compress only the highlights, retaining the warm shoulder of daylight.
   vec3 excess=max(c-.76,vec3(0.));
   c = min(c,vec3(.76))+.24*(1.-exp(-4.16*excess));
-  // Start inside the right objective. Allow the bevel, coating and then
-  // the iris to resolve, from the edge of the glass inward.
-  if(m>3.5 && m<4.1 && vista>.00001){
-    vec2 q = p.xy/.389;
-    float r2 = dot(q,q);
-    vec2 uv = gl_FragCoord.xy / screenSize;
-    vec2 bent = q * (.99-.165*r2);
-    vec2 reflection = vec2(.5,.483) + vec2(.546,.694-.116*r2)*bent + vec2(.0,.018)*r2;
-    reflection += vec2(.048,-.016)*(V.xy-q*.12);
-    vec2 valleyFrame = mix(uv,vec2(.52,.51),.028*openingView)*plate.xy + vec2(plate.z,0.);
-    // Keep the scale near the skyline stable as the 16:9 plate curves
-    // into the round objective. The offset and its slope vanish at both ends.
-    vec2 at = mix(valleyFrame,reflection,warp);
-    at += q*vec2(.054,.355) * warp*(1.-warp)*(1.-.19*r2);
-    vec3 scene = texture2D(studio,at).rgb;
-    float edge=smoothstep(.35,1.,r2);
-    float layer = vista*(1.-glassMix*.95*smoothstep(.64,1.,r2));
-    vec3 hue = mix(vec3(1.),vec3(.74,1.015,.97),glassMix);
-    scene *= hue * (1.-glassMix*(.08+.55*edge));
-    vec2 glint = q - vec2(-.39,.44);
-    float spec = exp(-22.*dot(glint,glint));
-    scene += glassMix*(.22*spec*vec3(1.,.969,.84)+.014*fill);
-    c = mix(c,scene,layer) + c*.18*layer*glassMix;
-  }
   float depth = abs(v.z-focalDistance);
   // Hold both objectives, the neck and the shoulders in the same focal band.
   float coc = .25*smoothstep(1.68,3.98,depth);

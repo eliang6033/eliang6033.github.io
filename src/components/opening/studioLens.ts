@@ -1,7 +1,7 @@
 import * as T from "three";
 import { cellsPerRadius, lensPixelStart } from "./pixelGrid";
-import { createStock, filmShader } from "./travelFilm";
-import { filmPosition, frameCrop, projectorMs } from "./filmPosition";
+import { filmShader } from "./travelFilm";
+import { cameraStartMs, filmScale } from "./filmPosition";
 
 // Let the browser composite the robot over the photograph at native screen
 // density. Keep the lens blur separate from antialiased silhouette coverage.
@@ -21,13 +21,9 @@ const lens = `
   uniform float travel, rise, sampleMix;
   uniform vec4 grid;
   ${filmShader}
-  void main(){
-    if (runningTime < ${(projectorMs/1000).toFixed(2)}) {
-      gl_FragColor=vec4(transport(coord),1.);
-      return;
-    }
+  vec4 spectator(){
     vec4 base=texture2D(photograph,coord);
-    if(base.a<.001){gl_FragColor=vec4(0.);return;}
+    if(base.a<.001) return vec4(0.);
     float coc=texture2D(focusMap,coord).r/base.a;
     vec3 c=base.rgb/base.a;
     // An actual exposure has a little light spill across silhouettes.
@@ -37,7 +33,7 @@ const lens = `
       float air = 1.-.25*(texture2D(photograph,coord+dx).a+texture2D(photograph,coord-dx).a
         +texture2D(photograph,coord+dy).a+texture2D(photograph,coord-dy).a);
       if (air > .002) {
-        vec3 nearby=textureLod(valley,coord*framing.xy+framing.zw,3.25).rgb;
+        vec3 nearby=textureLod(valley,coord*framing.xy+framing.zw,6.).rgb;
         float lum=dot(nearby,vec3(.22,.71,.07));
         c=mix(c,nearby,(.17+.48*lum)*air*(1.-travel));
       }
@@ -76,13 +72,15 @@ const lens = `
       vec3 paper = mix(vec3(.12,.235,.195), vec3(.91,.94,.90), rise);
       c=mix(c,mix(paper,pigment,dotInk),sampleMix*iris);
     }
-    gl_FragColor=vec4(c*base.a,base.a);
+    return vec4(c*base.a,base.a);
+  }
+  void main(){
+    if(runningTime < pullStart) gl_FragColor=vec4(develop(coord),1.);
+    else gl_FragColor=filmInGlass(coord,spectator());
   }
 `;
 
-export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Texture, framing:T.Vector4, negatives:HTMLImageElement[]) {
-  const stock = createStock(negatives,renderer.capabilities.maxTextureSize);
-  const crops = negatives.map(() => new T.Vector4());
+export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Texture, framing:T.Vector4, captions:T.Texture) {
   const image = new T.WebGLRenderTarget(1,1,{ samples:4, count:2 });
   image.textures[1].format = T.RedFormat;
   const quad = new T.PlaneGeometry(2,2);
@@ -92,8 +90,8 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
     vertexShader:fullscreen, fragmentShader:lens, depthWrite:false,depthTest:false,
     uniforms:{
       photograph:{value:image.texture},focusMap:{value:image.textures[1]},
-      stock:{value:stock}, runningTime:{value:0}, screenAspect:{value:1},
-      stockPosition:{value:0}, stockCrop:{value:crops},
+      filmTrack:{value:new T.Vector4()},coating:{value:new T.Vector2()},
+      runningTime:{value:0},captions:{value:captions},aspect:{value:1},
       valley:{value:valley},framing:{value:framing},
       texel:{value:texel},travel:{value:0},rise:{value:0},
       grid:{value:new T.Vector4()},sampleMix:{value:0},
@@ -105,28 +103,29 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
   let plateReady=false;
 
   function resize(w:number,h:number){
-    negatives.forEach((photo, i) => {
-      const { x, y, span } = frameCrop(i, w/h);
-      crops[i].set(x, 1-y, span, photo.naturalWidth / (photo.naturalHeight || 1));
-    });
     const span = Math.min(5.8,h*.0058);
     texel.set(span/w,span/h);
     const size=renderer.getDrawingBufferSize(new T.Vector2());
     image.setSize(size.x,size.y);
     plateReady=false;
   }
+  function registerFilm(cx:number,cy:number,r:number,initial:number,glass:number,release:number){
+    const {width,height}=renderer.getSize(viewport);
+    const scale=filmScale(r/initial,width/height);
+    optics.uniforms.filmTrack.value.set(cx/width,1-cy/height,r/height,scale);
+    optics.uniforms.coating.value.set(glass,release);
+  }
   function shoot(camera:T.Camera,t:number,x:number,y:number,radius:number,elapsed:number){
     const pitch = radius / cellsPerRadius;
     const {width, height} = renderer.getSize(viewport);
-    optics.uniforms.runningTime.value=stock ? elapsed : 5;
-    optics.uniforms.stockPosition.value=filmPosition(elapsed);
-    optics.uniforms.screenAspect.value=width/height;
+    optics.uniforms.runningTime.value=elapsed;
+    optics.uniforms.aspect.value=width/height;
     optics.uniforms.grid.value.set(x/width,1-y/height,pitch/width,pitch/height);
     optics.uniforms.sampleMix.value=T.MathUtils.smoothstep(t,lensPixelStart,.646);
     optics.uniforms.travel.value=1.-T.MathUtils.smootherstep(t,-.697,-.468)+T.MathUtils.smoothstep(t,.096,.393);
     optics.uniforms.rise.value=T.MathUtils.smoothstep(t,.56,.73);
     // Warm up both passes under black, then leave the covered robot idle.
-    if (!stock || !plateReady || elapsed > 1.38) {
+    if (!plateReady || elapsed > cameraStartMs/1000-.06) {
       renderer.setRenderTarget(image);
       renderer.render(scene,camera);
       renderer.setRenderTarget(null);
@@ -135,7 +134,7 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
     renderer.render(film,camera);
   }
   function dispose(){
-    stock?.dispose();quad.dispose();optics.dispose();image.dispose();
+    quad.dispose();optics.dispose();image.dispose();
   }
-  return {resize,shoot,dispose};
+  return {resize,registerFilm,shoot,dispose};
 }

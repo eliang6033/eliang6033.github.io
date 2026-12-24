@@ -5,7 +5,7 @@ import type { buildObserver, LensTarget } from "./observer";
 import { createPortraitReveal } from "./portraitReveal";
 import { lensPixelStart, portraitAxis } from "./pixelGrid";
 import { createTextReveal, typeDurationMs } from "./textReveal";
-import { extraFilmMs, filmTimeMs, paintFilm, projectorMs } from "./filmPosition";
+import { cameraStartMs, filmTrimMs, filmTimeMs, paintFilm, printSheet, projectorMs } from "./filmPosition";
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const ease = (t: number, lo: number, hi: number) => {
@@ -17,11 +17,11 @@ const smooth = (lo: number, hi: number, t: number) => {
   return x ** 3 * (10 + x * (-15 + 6 * x));
 };
 // Keep exposure on wall time and retime the film and camera together.
-const blackLeadMs = 1200;
+const blackLeadMs = 200;
 const sourceDurationMs = 10000;
 const pullTrimMs = 200;
-const durationMs = sourceDurationMs + extraFilmMs - pullTrimMs;
-export const introLengthSeconds = Math.round((blackLeadMs + durationMs) / 1000);
+const durationMs = sourceDurationMs - filmTrimMs - pullTrimMs;
+export const introLengthSeconds = (blackLeadMs + durationMs) / 1000;
 
 function sourceTime(elapsedMs: number) {
   const source = filmTimeMs(elapsedMs);
@@ -30,8 +30,6 @@ function sourceTime(elapsedMs: number) {
   return source + pullTrimMs * smooth(projectorMs, projectorMs + 1700, source);
 }
 
-// Begin pulling back inside the last frame, easing from 1.53x to 1.20x.
-const cameraStartMs = projectorMs - 300;
 const leadInMs = 3500, orbitMs = 4650;
 const skipEndMs = leadInMs + lensPixelStart * orbitMs;
 const nameStartMs = leadInMs + 2780;
@@ -54,8 +52,12 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   const photo = portrait?.querySelector("img");
   const still = stage.querySelector<HTMLElement>(".opening-still")!;
   const stillImage = still.querySelector("img")!;
-  const room = stage.querySelector<HTMLImageElement>(".opening-backdrop")!;
-  const negatives = Array.from(scene.querySelectorAll<HTMLImageElement>(".opening-negative"));
+  const room = stage.querySelector<HTMLImageElement>(".opening-stock")!;
+  let contact: { sheet:HTMLCanvasElement; labels:HTMLCanvasElement } | undefined;
+  function resizePrint() {
+    if (contact) printSheet(contact.sheet,room,width,height,4096,contact.labels,false);
+  }
+  let reflected: { x:number; y:number; r:number } | undefined;
   const model = stage.querySelector<HTMLCanvasElement>(".opening-model")!;
   const glass = stage.querySelector<HTMLCanvasElement>(".opening-glass")!;
   const skip = stage.querySelector<HTMLButtonElement>(".opening-skip")!;
@@ -68,10 +70,13 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   let target: LensTarget = { x: 0, y: 0, radius: 1 };
   let portraitBox: DOMRect | undefined;
   let live = true, completing = false, started = false;
+  let stockReady = false, stockWaitMs = 0;
   let revealAt: number | undefined;
   let printOnCanvas = false;
   let reflectionStart = 0;
-  let width = 1, height = 1, position = 0, previous = 0;
+  let width = 1, height = 1, position = 0;
+  // Include initial shader/texture setup in the visible running time.
+  let previous = performance.now(), visibleMs = 0;
   let frame = 0;
   let eye: Lens | null = null, lastRigT = -1;
   let glassPainted = false;
@@ -103,12 +108,13 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     glass.width = Math.round(width * ratio); glass.height = Math.round(height * ratio);
     ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
     rig?.resize(width, height);
+    resizePrint();
     if (portraitBox) mosaic?.measure(portraitBox, target.radius);
     lettering?.measure();
     eye = null;
   }
   function fallbackLens(zoom: number, ms: number) {
-    // Project both optical centres. Leave the valley through the right
+    // Project both optical centres. Leave the print through the right
     // objective, then cross to the left one, just like the live model.
     // Only request a still if the live renderer is actually unavailable.
     const [url, w, h, x, y, r, rx, ry] = width < height
@@ -125,6 +131,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     const cx = target.x*zoom+(width/2+(x-rx+(rx-w/2)*pan)*scale)*(1-zoom);
     const cy = target.y*zoom+(height/2+(y-ry+(ry-h/2)*pan)*scale)*(1-zoom);
     stillImage.style.transform = `translate(${cx-x*scale}px,${cy-y*scale}px) scale(${scale})`;
+    reflected = { x:cx+(rx-x)*scale, y:cy+(ry-y)*scale, r:r*scale*.92 };
     return { x:cx, y:cy, rx:r*scale };
   }
   function reflectStill(c: CanvasRenderingContext2D, eye: Lens, image: HTMLImageElement, focus: number, longitude: number) {
@@ -146,7 +153,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   function showStill() {
     const previousRig = rig;
     rig = null; eye = null; model.hidden = true; still.hidden = false;
-    if (previousRig) printOnCanvas = !!room.naturalWidth && negatives.every(p => p.naturalWidth);
+    if (previousRig) printOnCanvas = !!room.naturalWidth;
     previousRig?.dispose();
   }
   function revealPortrait(t: number, eye: Lens) {
@@ -168,13 +175,13 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     const ms = cameraTime(sourceMs);
     // Choose the source while it is still hidden. A late decode must not
     // switch from the fallback to a fully exposed lamp halfway through.
-    if (started && elapsedMs >= 120 && revealAt === undefined) {
-      printOnCanvas = !rig && !!room.naturalWidth && negatives.every(p => p.naturalWidth);
-      if (rig || printOnCanvas || elapsedMs >= 900) revealAt = elapsedMs;
+    if (started && stockReady && elapsedMs >= 120 && revealAt === undefined) {
+      printOnCanvas = !rig && elapsedMs >= 480;
+      if (rig || printOnCanvas) revealAt = elapsedMs;
     }
     const exposureMs = revealAt === undefined ? 0 : elapsedMs - revealAt;
-    exposure.style.opacity = String(1 - smooth(0, 1050, exposureMs));
-    filmTitle.style.opacity = String(1 - ease(exposureMs, 490, 1080));
+    exposure.style.opacity = String(1 - smooth(0, 790, exposureMs));
+    filmTitle.style.opacity = String(1 - ease(exposureMs, 550, 1060));
 
     // Skip is visible even before the film is ready. Fade it only at the pixel reveal.
     if (!skip.hidden && ms >= skipEndMs - 350) {
@@ -212,22 +219,43 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     }
     if (glassPainted) ctx!.clearRect(0,0,width,height);
     const reflection = !rig && t < .828 && focus > 0 ? surface : null;
-    const printing = printOnCanvas && sourceMs < projectorMs;
+    const printing = printOnCanvas && ms < leadInMs + 1250;
     glassPainted = !!reflection || printing;
-    if (printing) paintFilm(ctx!,negatives,room,width,height,sourceMs/1000);
+    if (printing) {
+      if (!contact) {
+        contact = {sheet:document.createElement("canvas"), labels:document.createElement("canvas")};
+        resizePrint();
+      }
+      paintFilm(ctx!,contact.sheet,contact.labels,width,height,sourceMs/1000,reflected);
+    }
     if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude);
   }
   function tick(now: number) {
     frame = 0;
     if (!live || completing || document.hidden) return;
-    const dt = previous ? clamp(now - previous,0,100) : 0;
+    const dt = previous ? Math.max(now - previous,0) : 0;
     previous = now;
-    position += dt / durationMs;
+    visibleMs += dt;
+    // Hold the title (with Skip active) rather than expose an empty negative.
+    // If the atlas stalls, release the homepage instead of blocking access.
+    if (!stockReady && visibleMs >= blackLeadMs + 120) {
+      stockWaitMs += visibleMs - (blackLeadMs + 120);
+      visibleMs = blackLeadMs + 120;
+      if (stockWaitMs >= 3000) { finish(); return; }
+      schedule();
+      return;
+    }
+    if (visibleMs < blackLeadMs) {
+      schedule();
+      return;
+    }
+    started = true;
+    position = (visibleMs - blackLeadMs) / durationMs;
     if (position >= 1) { finish(); return; }
     try { draw(position); } catch { finish(); return; }
     schedule();
   }
-  function schedule() { if (started && !frame && live && !completing) frame = requestAnimationFrame(tick); }
+  function schedule() { if (!document.hidden && !frame && live && !completing) frame = requestAnimationFrame(tick); }
   skip.addEventListener("click", finish, { signal });
   document.addEventListener("keydown", e => {
     if (e.key === "Tab" && !stage.hidden && !skip.hidden) {
@@ -249,14 +277,13 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     // A mobile resize during image decoding shouldn't fetch the fallback robot.
     if (started || rig) draw(position);
   }, { signal });
-  document.addEventListener("visibilitychange", () => { previous = 0; if (!document.hidden) schedule(); }, { signal });
+  document.addEventListener("visibilitychange", () => {
+    previous = performance.now();
+    schedule();
+  }, { signal });
   window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", e => { if (e.matches) finish(); }, { signal });
   model.addEventListener("webglcontextlost", () => { if (live) showStill(); }, { signal });
-  const startup = window.setTimeout(() => {
-    if (!live || completing) return;
-    started = true;
-    schedule();
-  }, blackLeadMs);
+  schedule();
   try { measure(); } catch { finish(); }
   // Share Journey's decoded map. A late texture fades in, or waits for replay.
   void loadEarthSurface().then(image => {
@@ -267,10 +294,10 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     rig?.setSurface(image);
     if (started) schedule();
   }).catch(() => { /* The original lens works without a map. */ });
-  const plates = Promise.allSettled(negatives.map(image => image.decode()));
-  void Promise.all([import("./observer"),room.decode().catch(() => {}),plates]).then(([{ buildObserver }]) => {
+  const stock = room.decode().then(() => { stockReady = true; }, finish);
+  void Promise.all([import("./observer"),stock]).then(([{ buildObserver }]) => {
     if (!live || completing || revealAt !== undefined || !room.naturalWidth) return;
-    rig = buildObserver(model,room,negatives);
+    rig = buildObserver(model,room);
     if (rig) {
       if (surface) rig.setSurface(surface);
       rig.resize(width, height); eye = null; still.hidden = true; draw(position);
@@ -278,7 +305,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     }
   }).catch(() => { if (live) showStill(); });
   return () => {
-    live = false; locks.abort(); clearTimeout(startup); cancelAnimationFrame(frame);
+    live = false; locks.abort(); cancelAnimationFrame(frame);
     rig?.dispose(); rig = null;
     lettering?.dispose();
     document.documentElement.classList.remove("intro-playing");
