@@ -162,7 +162,26 @@ export function stepPlayback(root: HTMLElement, paint: () => void, reduced: Medi
     if (event.target instanceof Element && event.target.closest("a, button, summary, [role=button]")) reset();
   }, { signal, capture: true });
   window.addEventListener("keydown", event => {
-    if (["Tab", "PageDown", "PageUp", "ArrowUp", "ArrowDown", "Home", "End", " "].includes(event.key)) reset();
+    if (event.key === " " || event.code === "Space") {
+      const { target } = event;
+      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey ||
+          !(target instanceof Element) || reserved(target) || target.closest("button, summary, [role=button], [role=dialog]") ||
+          (target instanceof HTMLElement && target.isContentEditable)) return;
+      // Consume auto-repeat even if the first shot has already finished.
+      if (event.repeat) {
+        event.preventDefault();
+        return;
+      }
+      if (blocked()) return;
+      event.preventDefault();
+      if (direction) return;
+      // Discard the tail of a reading gesture without re-arming the wheel.
+      finger = undefined;
+      wheelStroke = () => {};
+      stroke(target)((event.shiftKey ? -1 : 1) * innerHeight * .85);
+      return;
+    }
+    if (["Tab", "PageDown", "PageUp", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) reset();
   }, { signal });
   for (const name of ["hashchange", "orientationchange"]) {
     window.addEventListener(name, reset, { signal });
