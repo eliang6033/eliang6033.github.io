@@ -2,7 +2,7 @@
   [data-match-cut] .signature-echo [data-match] {
     mask-image: linear-gradient(90deg, black calc(var(--typeset) - 10%), transparent calc(var(--typeset) + 10%));
   }
-  [data-match-cut] .chapter--publications .chapter-line [data-match] {
+  [data-match-cut] .writing .academic-title [data-match] {
     mask-image: linear-gradient(90deg, transparent calc(var(--typeset) - 10%), black calc(var(--typeset) + 10%));
   }
 }

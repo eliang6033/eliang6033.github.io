@@ -2,6 +2,8 @@
    on separate planes, so no rectangular section edges cross the picture. */
 #site {
   --frame: calc(100dvh - var(--header));
+  --experience-tail: clamp(440px, 77svh, 880px);
+  --travel-hold: clamp(120px, 22svh, 240px);
   isolation: isolate;
   background: var(--sage);
 }
@@ -19,6 +21,14 @@
 }
 #site > main::after { background: var(--atlas-globe-rim); opacity: var(--page-night,0); }
 #site .reel-step { position: relative; scroll-margin-top: -18px; background: none; }
+.travel-title-anchor {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  scroll-margin-top: -18px;
+  pointer-events: none;
+}
 .reel-plane { position: relative; }
 #site[data-mobile-reel] .journey-directory__scroll {
   touch-action: pinch-zoom;
@@ -55,7 +65,6 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
 /* Carry the title's two inks from the portrait through the moving words. */
 :is(.statement, .signature-echo) [data-match="world"] { color: var(--accent); }
 :is(.statement, .signature-echo) [data-match="machines"] { color: var(--ink); }
-.chapter--experience .chapter-line { font-size: min(6.3vw,10svh,96px); }
 .chapter--contact {
   position: static; opacity: 1; flex: 1;
   min-height: max(132px, .32 * var(--frame));
@@ -72,7 +81,7 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
 /* The opening, three chapters and epilogue share a caption without
    shifting the measured baselines of the words or the final period. */
 .chapter-line { position: relative; }
-.chapter-marker, .chapter--experience {
+.chapter-marker {
   --flank: clamp(24px, 3.1vw, 48px);
 }
 .chapter-marker {
@@ -102,7 +111,6 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
   vertical-align: .36em;
 }
 @media screen and (prefers-reduced-motion: no-preference) {
-  .chapter--publications .chapter-marker { opacity: var(--rest, 0); }
   [data-coast] .chapter-marker { opacity: calc(1 - var(--parting)); }
 
   /* The outgoing page owns the space before the next scene. Keep its last
@@ -121,8 +129,13 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
     margin-top: clamp(112px, 22svh, 250px);
   }
   [data-scene="publications"]::after { height: clamp(220px, 42svh, 540px); }
-  [data-scene="experience"]::after { height: clamp(440px, 77svh, 880px); }
-  #site [data-scene="travel"] { margin-top: clamp(120px, 22svh, 240px); }
+  [data-scene="experience"]::after { height: var(--experience-tail); }
+  #site [data-scene="travel"] { margin-top: var(--travel-hold); }
+  /* Land halfway through Chapter III's still interval, before the coast opens.
+     Keep the actual dock at its existing position for focus and map controls. */
+  .travel-title-anchor {
+    top: calc(-.6 * (var(--frame) + var(--experience-tail)) - var(--travel-hold) / 2);
+  }
   .chapter--travel { top: 0; padding-top: var(--header); overflow: clip; }
   .coast-prefix, .coast-word, .coast-word > span { display: inline-block; }
   .coast-prefix { white-space: pre; }
@@ -199,8 +212,8 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
   }
 
   /* Match the actual signature, independent of the receding portrait. */
-  .chapter--publications, .chapter--experience { overflow: clip; }
-  [data-match-cut] .chapter--publications, [data-bridge] .chapter--experience { opacity: 1; }
+  .chapter--publications { overflow: clip; }
+  [data-match-cut] .chapter--publications { opacity: 1; }
   [data-match-cut] .intro .statement { opacity: 0; }
   [data-match-cut] .intro .title-block { translate: 0 var(--name-shift); }
   [data-match-cut] .bio { translate: 0 var(--part); }
@@ -214,34 +227,37 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
     transform-origin: top left;
   }
   .chapter--publications [data-match] { display: inline-block; line-height: 1; }
-  .signature-echo > span:not([data-match]),
-  .chapter--publications .chapter-line > * > span:not([data-match]) { opacity: var(--rest); }
+  [data-match-cut] .signature-echo > span:not([data-match]),
+  [data-match-cut] .writing .academic-title > * > span:not([data-match]) { opacity: var(--rest); }
 
-  /* Keep one rule across the cut; the real borders take over at rest. */
-  [data-match-cut] .writing .sectionhead {
-    position: relative;
+  /* Only the matched words are visible before the heading assembles.
+     Keep their final line boxes fixed while the list settles underneath. */
+  [data-match-cut] .writing .academic-meta,
+  [data-bridge] .experience .academic-meta { opacity: var(--label-ink); }
+  [data-bridge] .experience .academic-title {
+    opacity: var(--title-ink);
+    translate: 0 var(--title-lift);
+  }
+  :is([data-match-cut] .writing, [data-bridge] .experience) :is(.pub, .current, .roles) {
+    opacity: var(--body-ink);
+    translate: 0 var(--body-lift);
+  }
+  /* The last paper's divider becomes the experience heading's own rule. */
+  [data-bridge] .writing .pub:last-of-type,
+  :is([data-match-cut] .writing, [data-bridge] .experience) .sectionhead {
     border-bottom-color: transparent;
   }
-  [data-match-cut] .writing .sectionhead::after {
+  :is([data-match-cut] .writing, [data-bridge] .experience) .sectionhead::after {
     content: "";
     position: absolute;
     inset: auto 0 -1px;
     height: 1px;
-    background: var(--ink);
-    transform-origin: left;
-    transform: scaleX(var(--rule-extent, 1));
+    background: var(--rule-color, var(--ink));
+    transform: translateY(var(--rule-travel, 0px)) scaleX(var(--rule-extent));
   }
-  [data-bridge] :is(.writing .pub:last-of-type, .experience .sectionhead) { border-bottom-color: transparent; }
-  [data-bridge] .writing :is(.pub, .sectionhead) { translate: 0 var(--recede); }
+  [data-match-cut] .writing .sectionhead::after { transform-origin: left; }
   [data-bridge] .writing .current { opacity: var(--tail); }
-  :is([data-match-cut] .writing, [data-bridge] .experience) .sectionhead h2 {
-    transform-origin: left bottom;
-    scale: var(--heading-scale, 1);
-  }
-  :is([data-match-cut] .writing, [data-bridge] .experience) :is(.pub, .current, .roles, .sectionhead .line-link) {
-    opacity: var(--body-ink, 1);
-  }
-  [data-bridge] .experience .roles { translate: 0 calc(32px * var(--unfold)); }
+
   /* A single moving letter stays sharp above the dissolving lines. The
      native, selectable glyph takes over at both ends of each shot. */
   .initial-reel {
@@ -268,77 +284,38 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
     transform: translate3d(var(--follow-x),var(--follow-y),0);
     filter: none;
   }
-  /* One continuous stroke, including on fractional pixel grids. Open its
-     center only after it has drawn in to the padded marker's width. */
-  .chapter--experience .chapter-line { filter: none; transform: translateY(var(--label-offset, 0)); }
-  .chapter--experience .chapter-line > :not(.chapter-marker) { opacity: var(--words); }
-  .chapter--experience .chapter-marker {
-    padding-inline: 1.15em; opacity: var(--label);
-    clip-path: inset(-.15em max(0px, 50% - var(--gap, 0px)));
-  }
-  .chapter--experience .chapter-marker::before,
-  .chapter--experience .chapter-marker::after { content: none; }
-  .chapter--experience::before {
-    content: "";
-    position: absolute;
-    top: -1px;
-    width: 100%;
-    height: 1px;
-    --edge: calc(var(--reach) + var(--flank) * var(--gather));
-    --stroke: color-mix(in srgb, var(--accent) calc(100% * var(--rule-tone)), var(--rule));
-    background: linear-gradient(to right, transparent calc(50% - var(--edge)),
-      var(--stroke) 0 calc(50% - var(--gap)), transparent 0 calc(50% + var(--gap)),
-      var(--stroke) 0 calc(50% + var(--edge)), transparent 0);
-    opacity: var(--rule-alpha);
-    transform: translate3d(0, var(--join-y), 0);
-  }
-  .chapter--experience::after {
-    content: "";
-    position: absolute;
-    top: -1px;
-    width: min(90%, 1176px);
-    height: 1px;
-    background: color-mix(in srgb, var(--ink) calc(100% * var(--weight)), var(--rule));
-    opacity: var(--line-alpha);
-    transform: translate3d(0, var(--line-y), 0) scaleX(var(--line-width));
-  }
   .reel-step .reel-plane { min-height: var(--frame); }
   .reel-step .intro::before, .reel-step .experience::before { content: none; }
+  /* Anchor both headings to the same top inset regardless of list length. */
   .reel-step :is(.experience,.writing) {
     margin-block: 0;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    padding-block: clamp(28px,6svh,80px);
-  }
-  /* Reserve space for bylines below the list. Recentering the entire
-     section on every disclosure pulled the button out from under the reader. */
-  .reel-step .writing {
     justify-content: flex-start;
-    padding-top: clamp(28px, 50svh - 320px, 15svh);
+    padding-block: clamp(24px, 50svh - 354px, 15svh) clamp(28px, 6svh, 80px);
   }
   /* Leave room to bring the last links of tall phone layouts into reach
      before the next title starts to take focus. */
   @media (max-width:720px) {
     /* Browser chrome can expand on the first reverse swipe. Keep the
        typography stage fixed while the full-bleed travel shot fills 100dvh. */
-    :is(.chapter--publications, .chapter--experience, [data-scene="home"], [data-scene="publications"]) {
+    :is(.chapter--publications, [data-scene="home"], [data-scene="publications"]) {
       --frame: calc(100svh - var(--header));
     }
-    .chapter--publications, .chapter--experience { height: var(--frame); }
+    .chapter--publications { height: var(--frame); }
     /* Extra native scroll distance, not a timed animation. The first cut
        has two complete sentences to read, unlike the later intertitles. */
     [data-scene="home"]::after { height: clamp(730px, 125svh, 1180px); }
     [data-scene="publications"]::after { height: clamp(300px, 52svh, 540px); }
-    [data-scene="experience"]::after { height: clamp(480px, 84svh, 900px); }
+    #site { --experience-tail: clamp(480px, 84svh, 900px); }
     #site [data-scene="contact"] { margin-top: clamp(180px, 32svh, 320px); }
     #site .reel-step .intro { padding-bottom: clamp(16px, var(--frame) - 300px, .34 * var(--frame)); }
-    #site .reel-step .writing { padding-block: 6svh max(28px, .2 * var(--frame)); }
+    #site .reel-step :is(.experience,.writing) { padding-top: clamp(24px, 4.5svh, 42px); }
+    #site .reel-step .writing { padding-bottom: max(28px, .2 * var(--frame)); }
   }
 }
 @media(max-width:720px) {
   .chapter-line { font-size: min(13.8vw,10svh); }
-  .chapter--experience .chapter-line { font-size: min(11.8vw,9svh); }
   .chapter:not(.chapter--contact) .chapter-line > * { display: block; }
   .chapter--contact .chapter-line { font-size: min(11.5vw,10svh); }
 }

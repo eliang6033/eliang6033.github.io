@@ -11,17 +11,15 @@ const cy = (r: DOMRect) => r.y + r.height / 2;
 // Travel past both ends of the 10% feather so only one face prints at rest.
 const inkEdge = (amount: number) => (122 * amount - 11) + "%";
 
-// The two chapter cards borrow ink from the pages on either side. Read
-// untransformed layout only on resize, never while scrubbing between frames.
+// Measure both ends of the match cut at rest. On the way in, the paper
+// page is already at its reading position; only its two words travel.
 export function academicReel(root: HTMLElement) {
   const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
   const home = find('[data-scene="home"] .reel-plane');
   const statement = find(".intro .statement");
   const publications = find(".chapter--publications");
   const echo = find(".signature-echo");
-  const title = find(".chapter--publications .chapter-line");
-  const experience = find(".chapter--experience");
-  const marker = find(".chapter--experience .chapter-marker");
+  const title = find(".writing .academic-title");
   const writing = find(".reel-plane.writing");
   const paperHeading = find(".writing .sectionhead");
   const research = find(".reel-plane.experience");
@@ -29,7 +27,6 @@ export function academicReel(root: HTMLElement) {
   const nextRule = find(".experience .sectionhead");
   let h = 0, header = 0, width = 0, originX = 0, originY = 0, liftX = 0, liftY = 0, zoom = 1;
   let last = 0, next = 0;
-  let dividerWidth = 0, halfGap = 0, lift = 0, underline = 0;
   let stacked = false, echoOnly = false;
   let words: Word[] = [];
 
@@ -38,7 +35,7 @@ export function academicReel(root: HTMLElement) {
     root.removeAttribute("data-bridge");
     home.style.removeProperty("--part");
     home.style.removeProperty("--name-shift");
-    for (const el of [echo, title, experience, publications, ...words.flatMap(w => [w.from, w.to])]) {
+    for (const el of [echo, title, ...words.flatMap(w => [w.from, w.to])]) {
       el.removeAttribute("style");
     }
   }
@@ -91,44 +88,34 @@ export function academicReel(root: HTMLElement) {
     zoom = Math.min(width * (stacked ? .91 : .61) / ink.width, h * .21 / source.height, 2.4);
     liftX = (width - ink.width * zoom) / 2;
     liftY = (h - source.height * zoom) / 2;
+    const paperTop = writing.getBoundingClientRect().top;
     words = Array.from(echo.querySelectorAll<HTMLElement>("[data-match]")).flatMap(from => {
       const to = title.querySelector<HTMLElement>(`[data-match="${from.dataset.match}"]`);
-      return to ? [{ from, to, start: from.getBoundingClientRect(), end: to.getBoundingClientRect() }] : [];
+      if (!to) return [];
+      const start = from.getBoundingClientRect();
+      const end = to.getBoundingClientRect();
+      start.y -= header;
+      end.y -= paperTop;
+      return [{ from, to, start, end }];
     });
-    const divider = lastRule.getBoundingClientRect();
-    last = divider.bottom - writing.getBoundingClientRect().top + h - heights[1];
-    // Read the resting line boxes once. Their position accounts for wrapping,
-    // letter spacing, loaded fonts and the phone's stable viewport height.
-    const stage = experience.getBoundingClientRect();
-    const label = marker.getBoundingClientRect();
-    dividerWidth = divider.width;
-    halfGap = label.width / 2;
-    const markerY = cy(label) - stage.top;
-    lift = last - .5 - markerY;
-    // Mirror the chapter marker below the title, including on two lines.
-    underline = stage.height - markerY + .5;
+    last = lastRule.getBoundingClientRect().bottom - paperTop + h - heights[1];
     next = nextRule.getBoundingClientRect().bottom - research.getBoundingClientRect().top;
-    // Match coordinates are relative to the echo, not the browser chrome.
-    for (const word of words) word.start.y -= header;
   }
 
-  // Leave a range of scroll positions on each finished sentence. These
-  // holds work identically in reverse, with no timer or forced scroll.
-  // Borrow from the two still frames, not from either moving word or
-  // the Publications entrance. The full reel keeps its original length.
-  const hold = () => stacked ? .06 : .10;
-  const depart = .74;
-  const handoff = (p: number) => (p - depart) / (1 - depart);
-
+  const leadIn = .025;
   function match(p: number) {
-    const start = hold();
+    const start = leadIn;
     // A tall phone hero scrolls normally before the chapter starts.
     home.style.setProperty("--hint-ink", String(1 - smooth(0, start * .8, p)));
     const active = p > start && p < 1;
     root.toggleAttribute("data-match-cut", active);
-    if (!active) return;
+    if (!active) {
+      // An anchor can finish the shot before its last animation frame.
+      for (const { to } of words) to.style.removeProperty("transform");
+      return;
+    }
 
-    const lifted = start + .18;
+    const lifted = .24;
     const lift = echoOnly ? 1 : smooth(start, lifted, p);
     const x = mix(originX, liftX, lift);
     // Keep the gap below Liang even when scrubbing backwards through the fade.
@@ -142,12 +129,9 @@ export function academicReel(root: HTMLElement) {
     // Keep the bio below the moving lines until the rest of the hero fades.
     const part = (stacked ? y - originY : 0) + h * .1 * lift;
     home.style.setProperty("--part", (echoOnly ? 0 : part) + "px");
-    // A native desktop page-turn lands near halfway. Make that a reading
-    // frame without intercepting the keyboard or pulling the scroll position.
-    // The two-line phone composition needs the longer, staggered crossing.
-    const exchange = (stacked ? .36 : .32) + start / 2;
-    const titleReady = (stacked ? .55 : .485) + start / 2;
-    const swap = (p - exchange) / (titleReady - exchange);
+    // Give the two words most of the shot. Their sentence stays on the
+    // page, so there is no timed title hold or second handoff.
+    const swap = (p - .3) / .55;
     echo.style.setProperty("--rest", String(1 - smooth(0, .235, swap)));
     // Reveal the new face across each word, not on top of the old one.
     // A user can pause mid-italic without seeing two sets of letters.
@@ -155,93 +139,56 @@ export function academicReel(root: HTMLElement) {
     echo.style.setProperty("--typeset", edge);
     title.style.setProperty("--typeset", edge);
     for (const { from, to, start, end } of words) {
-      // On two lines, world clears the crossing before machines follows.
-      // Both move straight to their columns without swinging out and back.
+      // Separate the two paths as the lines trade places on a phone.
       const world = to.dataset.match === "world";
-      const travel = stacked
-        ? (world ? smooth(.11, .475, swap) : smooth(.54, .99, swap))
-        : (world ? smooth(.09, .91, swap) : smooth(.31, .87, swap));
-      const rise = stacked ? smooth(.35, .77, swap) : smooth(world ? .23 : .42, .9, swap);
-      const size = stacked ? smooth(world ? .54 : .625, .98, swap) : smooth(world ? .34 : .45, .92, swap);
+      const travel = smooth(.055, .905, swap);
+      const rise = stacked
+        ? smooth(world ? .34 : .28, world ? .975 : .89, swap)
+        : smooth(world ? .19 : .29, .945, swap);
+      const size = smooth(.28, .92, swap);
+      const bend = stacked ? (world ? .218 : -.14) * width * 4 * travel * (1 - travel) : 0;
       const dx = cx(end) - liftX - cx(start) * zoom;
-      const dy = cy(end) - header - liftY - cy(start) * zoom;
+      const dy = cy(end) - liftY - cy(start) * zoom;
       const sx = end.width / (start.width * zoom);
       const sy = end.height / (start.height * zoom);
-      from.style.transform = `translate3d(${dx * travel / zoom}px,${dy * rise / zoom}px,0) scale(${mix(1,sx,size)},${mix(1,sy,size)})`;
-      to.style.transform = `translate3d(${dx * (travel - 1)}px,${dy * (rise - 1)}px,0) scale(${mix(1/sx,1,size)},${mix(1/sy,1,size)})`;
+      from.style.transform = `translate3d(${(dx * travel + bend) / zoom}px,${dy * rise / zoom}px,0) scale(${mix(1,sx,size)},${mix(1,sy,size)})`;
+      to.style.transform = `translate3d(${dx * (travel - 1) + bend}px,${dy * (rise - 1)}px,0) scale(${mix(1/sx,1,size)},${mix(1/sy,1,size)})`;
     }
-    title.style.setProperty("--rest", String(smooth(.73, 1, swap)));
-    const exit = handoff(p);
-    const release = smooth(.12, .445, exit);
-    title.style.setProperty("--rise", `${-smooth(0, .6, exit) * Math.min(h * .14, 110)}px`);
-    title.style.setProperty("--focus", `${release * 1.5}px`);
-    title.style.opacity = String(1 - release);
+    title.style.setProperty("--rest", String(smooth(.805, 1.04, swap)));
+    writing.style.setProperty("--label-ink", String(smooth(.71, .88, p)));
+    writing.style.setProperty("--rule-extent", String(smooth(.73, .97, p)));
   }
 
-  // Expand beneath the intertitle, then carry the same rule to the real
-  // section border. Both the rule and the heading use this scroll position.
-  const rule = (p: number) => mix(underline, next, smooth(.61, 1, p));
-  const titleGone = .66;
-  const dividerLift = (p: number) => lift * smooth(.018, .245, p);
   function bridge(p: number) {
     root.toggleAttribute("data-bridge", p > 0 && p < 1);
     if (p <= 0 || p >= 1) return;
-    // Start with the two inner edges touching. Pull the outer edges in
-    // first, then open a gap the width of the actual Chapter II label.
-    const gather = smooth(.01, .185, p);
-    const split = smooth(.12, .205, p);
-    const arrive = smooth(.185, .29, p);
-    const leave = smooth(.56, titleGone, p);
-    experience.style.setProperty("--join-y", last - dividerLift(p) + "px");
-    // The label rides the opening seam instead of appearing on an empty frame.
-    experience.style.setProperty("--label-offset", lift - dividerLift(p) + "px");
-    experience.style.setProperty("--reach", mix(dividerWidth / 2, halfGap, gather) + "px");
-    experience.style.setProperty("--gather", String(gather));
-    experience.style.setProperty("--gap", halfGap * split + "px");
-    experience.style.setProperty("--rule-tone", String(smooth(.04, .325, p)));
-    experience.style.setProperty("--rule-alpha", String((1 - .64 * split) * (1 - leave)));
-    experience.style.setProperty("--label", String(smooth(.142, .207, p) * (1 - leave)));
-    experience.style.setProperty("--words", String(arrive * (1 - leave)));
-
-    experience.style.setProperty("--line-y", rule(p) + "px");
-    experience.style.setProperty("--line-width", String(smooth(.56, .77, p)));
-    experience.style.setProperty("--line-alpha", String(smooth(.56, .62, p)));
-    experience.style.setProperty("--weight", String(smooth(.56, .88, p)));
-  }
-
-  // Lift the actual heading, not a second copy of it. Keep the still-hidden
-  // rows and links out of the hit area until their original reading cue.
-  function reveal(plane: HTMLElement, preview: number, body: number, settle: number) {
-    const opacity = mix(.6 * preview, 1, body);
-    plane.style.setProperty("--body-ink", String(opacity ? body / opacity : 0));
-    plane.style.setProperty("--heading-scale", String(mix(.75, 1, settle)));
-    return opacity;
+    const join = smooth(.05, .78, p);
+    research.style.setProperty("--rule-travel", (last - next) * (1 - join) + "px");
+    research.style.setProperty("--rule-extent", String(1 - .72 * Math.sin(join * Math.PI)));
+    research.style.setProperty("--rule-color",
+      `color-mix(in srgb, var(--ink) ${100 * join}%, var(--rule))`);
+    research.style.setProperty("--label-ink", String(smooth(.29, .59, p)));
+    research.style.setProperty("--title-ink", String(smooth(.34, .7, p)));
+    research.style.setProperty("--title-lift", 22 * (1 - smooth(.32, .73, p)) + "px");
+    writing.style.setProperty("--tail", String(1 - smooth(0, .18, p)));
   }
 
   function position(name: string, plane: HTMLElement, enter: number, exit: number, offset: number) {
     let opacity: number, y: number;
     let content: number | undefined;
     if (name === "home" && exit > 0) {
-      opacity = 1 - smooth(.04, .18, exit - hold());
+      opacity = 1 - smooth(.05, .24, exit);
       y = 0;
-    } else if (name === "publications" && enter < 1) {
-      // The section heading belongs to the list, not the title card.
-      const arrival = handoff(enter);
-      const settle = smooth(.25, 1, arrival);
-      content = smooth(.37, .91, arrival);
-      opacity = reveal(plane, smooth(.22, .49, arrival), content, settle);
-      plane.style.setProperty("--rule-extent", String(mix(.22, 1, settle)));
-      y = Math.min(h * .54, 420) * (1 - settle) - (1 - enter) * h;
     } else if (name === "publications" && exit > 0) {
-      opacity = 1 - smooth(.045, .23, exit);
-      y = -dividerLift(exit);
-      plane.style.setProperty("--recede", `${-Math.min(115, h * .148) * smooth(0, .27, exit)}px`);
-      plane.style.setProperty("--tail", String(1 - smooth(.018, .165, exit)));
-    } else if (name === "experience" && enter < 1) {
-      content = smooth(.735, .94, enter);
-      opacity = reveal(plane, smooth(titleGone, .775, enter), content, smooth(.61, .8, enter));
-      plane.style.setProperty("--unfold", String(1 - smooth(.735, .97, enter)));
-      y = rule(enter) - next - h * (1 - enter);
+      opacity = 1 - smooth(.02, .34, exit);
+      y = -Math.min(85, h * .11) * smooth(0, .4, exit);
+    } else if ((name === "publications" || name === "experience") && enter < 1) {
+      const papers = name === "publications";
+      opacity = enter > (papers ? leadIn : 0) ? 1 : 0;
+      content = smooth(papers ? .78 : .62, .99, enter);
+      plane.style.setProperty("--body-ink", String(content));
+      plane.style.setProperty("--body-lift", 18 * (1 - content) + "px");
+      y = -(1 - enter) * h;
     } else if (name === "experience" && root.dataset.handoff === "explore") {
       // Keep the heading still while its initial separates from the line.
       opacity = 1 - smooth(.042, .239, exit);

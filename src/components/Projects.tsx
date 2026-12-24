@@ -1,8 +1,8 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { siteContent, socialLinks } from "../config/siteContent";
 import { internshipEntries, researchEntries } from "../data/projects";
 import type { EntryLink } from "../types/content";
-import { Chapter, initialI } from "./Chapter";
+import { initialI, matchWords } from "./Chapter";
 import "../styles/paper-word.css";
 
 function EntryLinks({ links = [] }: { links?: EntryLink[] }) {
@@ -12,17 +12,39 @@ function EntryLinks({ links = [] }: { links?: EntryLink[] }) {
     </a>)}</div>;
 }
 
+function AcademicHeading({ name, children }: { name: "publications" | "experience"; children: ReactNode }) {
+  const { lead, emphasis, numeral } = siteContent.chapters[name];
+  const papers = name === "publications";
+  const { publications, experienceHeading: [research, and, internships] } = siteContent.projects;
+  return <div className="sectionhead">
+    <div className="academic-meta">
+      <p className="academic-label" id={`${name}-label`}>
+        <span className="academic-number">{siteContent.chapterLabel} <b>{numeral}</b></span>
+        <span aria-hidden="true">/</span>
+        <span>{papers ? publications : <>{research} {and} {initialI(internships, "internships")}</>}</span>
+      </p>
+      {children}
+    </div>
+    <h2 className="academic-title" id={papers ? "publications" : "roles-title"}>
+      <span>{papers ? matchWords(lead) : lead}</span>{" "}
+      <i>{papers ? matchWords(emphasis) : emphasis}</i>
+    </h2>
+  </div>;
+}
+
 export function Projects() {
   const copy = siteContent.projects;
   const scholar = socialLinks.find(link => link.icon === "scholar");
   const resume = socialLinks.find(link => link.icon === "resume");
   return <>
-    <Chapter name="publications" />
+    <div className="chapter chapter--publications" aria-hidden="true">
+      <p className="signature-echo">{matchWords(siteContent.hero.statement)}</p>
+    </div>
     <div id="research" className="reel-step portfolio-root" data-scene="publications">
-      <section className="reel-plane wrap writing" aria-labelledby="publications">
-        <div className="sectionhead"><h2 id="publications">{copy.publications}</h2>
+      <section className="reel-plane wrap writing" aria-labelledby="publications-label publications">
+        <AcademicHeading name="publications">
           {scholar && <a className="line-link" href={scholar.href} target="_blank" rel="noreferrer">{scholar.label} ↗</a>}
-        </div>
+        </AcademicHeading>
         {researchEntries.map(entry => <article className="pub" id={entry.id} key={entry.id}>
           <div className="pubMeta"><span>{entry.credit}</span><small>{entry.status}</small></div>
           <div className="pubTitle"><h3>{entry.title}</h3>
@@ -45,13 +67,11 @@ export function Projects() {
       </section>
     </div>
     <div className="initial-reel" aria-hidden="true" />
-    <Chapter name="experience" />
     <div id="experience" className="reel-step portfolio-root" data-scene="experience">
-      <section className="reel-plane wrap experience" aria-labelledby="roles-title">
-        <div className="sectionhead">
-          <h2 id="roles-title">{copy.experienceHeading[0]} <i>{copy.experienceHeading[1]}</i> {initialI(copy.experienceHeading[2], "internships")}</h2>
+      <section className="reel-plane wrap experience" aria-labelledby="experience-label roles-title">
+        <AcademicHeading name="experience">
           {resume && <a className="line-link" href={resume.href} target="_blank" rel="noreferrer">{copy.cv} ↗</a>}
-        </div>
+        </AcademicHeading>
         <ul className="roles">{internshipEntries.map(job =>
           <li key={job.institution}><span className="dates">{job.year}</span>
             <div><h3>{job.institution}</h3><span>{job.role}</span></div>

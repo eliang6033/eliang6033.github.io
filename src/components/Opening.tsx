@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import album from "../assets/folio/contacts.webp";
 import { introContent as copy } from "../config/introContent";
+import { visitedCountryCodes } from "../data/travel";
 import { introLengthSeconds, startOpening } from "./opening/startOpening";
 import "../styles/opening.css";
 
@@ -20,7 +21,7 @@ export default function Opening({ onClose }: { onClose: () => void }) {
         <div className="opening-still"><img alt="" /></div>
         <canvas className="opening-model" aria-hidden="true" hidden />
         <canvas className="opening-glass" role="img" aria-label={copy.scene} />
-        <p className="opening-stanza opening-past">A glimpse of where <i>I’ve been.</i></p>
+        <p className="opening-stanza opening-past">{visitedCountryCodes.length} countries <i>so far.</i></p>
         <p className="opening-stanza opening-future">Still <i>exploring.</i></p>
         <div className="opening-exposure" aria-hidden="true" />
         <p className="opening-film-title">

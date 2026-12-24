@@ -12,8 +12,8 @@ const smooth = (a: number, b: number, t: number) => {
   return x * x * (3 - 2 * x);
 };
 
-// The titles have no scroll height. The same seam between two real pages
-// drives the outgoing image, the sharp title and the incoming image.
+// The academic titles belong to their reading surfaces. Only the signature
+// and the later film chapters need a fixed stage between pages.
 export function useChapterReel(site: RefObject<HTMLElement>) {
   useLayoutEffect(() => {
     const root = site.current!;
@@ -161,6 +161,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     for (const { step } of frames) observer.observe(step);
     // Opening Authors can move the bottom rule without resizing the full page.
     root.querySelectorAll(".writing .pub").forEach(paper => observer.observe(paper));
+    root.querySelectorAll(".sectionhead").forEach(heading => observer.observe(heading));
     window.addEventListener("scroll", schedule, { passive: true });
     const viewportChanged = () => {
       // Safari emits resize as its toolbar slides. The stable type stage
@@ -196,20 +197,14 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       const second = academic.height + experience.extra;
       const third = h + travel.extra;
       const flight = parseFloat(getComputedStyle(travel.step, "::after").height) || 0;
-      const signature = papers - .68 * opening;
-      const chapterOne = papers - .37 * opening;
-      const chapterTwo = work - .61 * second;
       const chapterThree = shore - .60 * third;
       const limit = document.documentElement.scrollHeight - innerHeight;
       // A zero duration marks a reading range, never an instant jump.
       return [
         { from: 0, to: bottom(0, 0, academic.height), ms: 0 },
-        { from: Math.max(0, papers - opening), to: signature, ms: 800 },
-        { from: signature, to: chapterOne, ms: 1400 },
-        { from: chapterOne, to: papers, ms: 820 },
+        { from: Math.max(0, papers - opening), to: papers, ms: 1700 },
         { from: papers, to: bottom(1, papers, academic.height), ms: 0 },
-        { from: work - second, to: chapterTwo, ms: 830 },
-        { from: chapterTwo, to: work, ms: 840 },
+        { from: work - second, to: work, ms: 1050 },
         { from: work, to: bottom(2, work, h), ms: 0 },
         { from: shore - third - travelHold, to: chapterThree - travelHold, ms: 920 },
         { from: chapterThree, to: shore, ms: 1460 },
@@ -245,7 +240,7 @@ export function initialI(text: string, anchor: "internships" | "explore") {
   return <>{text.slice(0, index)}<span data-initial={anchor}>{text[index]}</span>{text.slice(index + 1)}</>;
 }
 
-export function Chapter({ name }: { name: keyof typeof siteContent.chapters }) {
+export function Chapter({ name }: { name: "travel" | "contact" }) {
   const chapter = siteContent.chapters[name];
   const { lead, emphasis } = chapter;
   const marker = (
@@ -253,7 +248,6 @@ export function Chapter({ name }: { name: keyof typeof siteContent.chapters }) {
       ? <>{siteContent.chapterLabel} <b>{chapter.numeral}</b></>
       : chapter.marker}</span>
   );
-  const text = name === "publications" ? matchWords : (value: string) => value;
   const ending = name === "contact" && emphasis.endsWith(".");
   if (name === "travel") {
     const split = lead.lastIndexOf(" ") + 1;
@@ -272,10 +266,8 @@ export function Chapter({ name }: { name: keyof typeof siteContent.chapters }) {
     </div>;
   }
   return <div className={`chapter chapter--${name}`}>
-    {name === "publications" &&
-      <p className="signature-echo" aria-hidden="true">{matchWords(siteContent.hero.statement)}</p>}
-    <p className="chapter-line">{marker}<span>{text(lead)}</span>{" "}<i>{ending
+    <p className="chapter-line">{marker}<span>{lead}</span>{" "}<i>{ending
       ? <><span>{emphasis.slice(0, -1)}</span><span className="chapter-stop">{emphasis.slice(-1)}<span /></span></>
-      : text(emphasis)}</i></p>
+      : emphasis}</i></p>
   </div>;
 }

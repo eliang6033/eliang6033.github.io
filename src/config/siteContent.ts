@@ -21,7 +21,7 @@ export const siteContent = {
       { label: "Home", href: "#home" },
       { label: "Publications", href: "#research" },
       { label: "Experience", href: "#experience" },
-      { label: "Beyond Research", href: "#interests" },
+      { label: "Travel", href: "#interests" },
       { label: "Contact", href: "#contact" },
     ],
   },

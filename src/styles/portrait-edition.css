@@ -180,9 +180,28 @@ body:has(#guide[open]) { overflow:hidden; }
  :where(.portfolio-root) .social {margin-top:12px}
 }
 /* Research and experience use the same date and link columns. */
-:where(.portfolio-root) .sectionhead {align-items:baseline;border-bottom:1px solid var(--ink);gap:15px;padding-bottom:23px}
-:where(.portfolio-root) :is(.sectionhead,.travel-feature) h2 {font-size:clamp(38px,4vw,58px)}
+:where(.portfolio-root) .travel-feature h2 {font-size:clamp(38px,4vw,58px)}
+:where(.portfolio-root) .sectionhead {
+ position:relative;display:block;border-bottom:1px solid var(--ink);
+ padding-bottom:clamp(18px,2.6svh,28px);
+}
+.academic-meta, .academic-label {display:flex;align-items:baseline}
+.academic-meta {justify-content:space-between;gap:10px;margin-bottom:clamp(14px,2svh,22px)}
+.academic-label {
+ font:500 clamp(13px,1.02vw,15px)/1.25 var(--sans);
+ letter-spacing:.105em;text-transform:uppercase;gap:1em;
+}
+.academic-number {color:var(--accent);letter-spacing:.16em;white-space:nowrap}
+.academic-number b {font:400 1.38em/1 var(--display);letter-spacing:.02em}
+.academic-label > [aria-hidden] {color:var(--rule);font-weight:400}
 :where(.portfolio-root) .sectionhead .line-link {font-size:var(--note-size);white-space:nowrap}
+:where(.portfolio-root) .sectionhead h2 {
+ font-size:clamp(42px,min(5.05vw,8.2svh),78px);
+ line-height:1.06;letter-spacing:-.048em;
+}
+.academic-title > * {display:inline-block;white-space:nowrap}
+.academic-title i {letter-spacing:-.054em}
+.academic-title [data-match] {display:inline-block;line-height:1}
 :where(.portfolio-root) .pub, :where(.portfolio-root) .roles li, :where(.portfolio-root) .current {display:grid;grid-template-columns:15% minmax(0,1fr) 15%;column-gap:4%;padding:23px 0;border-bottom:1px solid var(--rule)}
 :where(.portfolio-root) .pubMeta {display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding-top:3px;font-weight:500}
 :where(.portfolio-root) .pubMeta small {font-size:inherit;color:var(--low);font-weight:400}
@@ -260,8 +279,14 @@ body:has(#guide[open]) { overflow:hidden; }
  :where(.portfolio-root) .social {margin:11px 0 -9px;column-gap:14px} .social svg{display:none}
  :where(.portfolio-root) .social a {gap:4px}
  :where(.portfolio-root) .social a svg {width:13px}
- :where(.portfolio-root) .sectionhead {padding-bottom:16px;flex-wrap:wrap;gap:9px 12px}
- :where(.portfolio-root) :is(.sectionhead,.travel-feature) h2 {font-size:clamp(27px,8.3vw,38px)}
+ :where(.portfolio-root) .travel-feature h2 {font-size:clamp(27px,8.3vw,38px)}
+ :where(.portfolio-root) .sectionhead {padding-bottom:17px}
+ :where(.portfolio-root) .sectionhead h2 {font-size:clamp(36px,10.9vw,52px);line-height:1.03}
+ :where(.portfolio-root) .sectionhead .line-link {font-size:13px;padding-block:10px;margin-block:-10px}
+ .academic-meta {gap:6px;margin-bottom:15px}
+ .academic-label {font-size:clamp(11px,2.95vw,13px);letter-spacing:.055em;gap:.65em}
+ .academic-number {letter-spacing:.085em}
+ .academic-title > * {display:block;width:fit-content}
  :where(.portfolio-root) .pub {display:flex;flex-direction:column;gap:10px;padding:20px 0}
  :where(.portfolio-root) .pubMeta {flex-direction:row;align-items:baseline;gap:12px}
  :where(.portfolio-root) .pub .links {flex-direction:row;gap:20px;justify-content:flex-start}
@@ -275,6 +300,8 @@ body:has(#guide[open]) { overflow:hidden; }
  :where(.portfolio-root) footer .links {gap:10px 19px}
 }
 @media(max-width:374px){
+ .academic-label {letter-spacing:.025em;gap:.46em}
+ .academic-number {letter-spacing:.04em}
  :where(.portfolio-root) footer .links {display:grid;grid-template-columns:repeat(2,max-content)}
  :where(.portfolio-root) .credits {flex-wrap:wrap}
 }
@@ -289,6 +316,11 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) .paper h3:first-child {margin-top:0}
 :where(.portfolio-root) .paper a {color:var(--accent);text-decoration:underline}
 @media(min-width:451px) and (max-width:720px){.intro{width:min(87%,440px)}.portrait{max-width:100%}.social{gap:0 22px}}
+@media(max-width:349px) {
+ .academic-label {font-size:10.5px;letter-spacing:.01em;gap:.4em}
+ .academic-number {letter-spacing:.015em}
+ :where(.portfolio-root) .sectionhead .line-link {font-size:12px}
+}
 @media(max-width:359px),(max-width:720px) and (max-height:800px){:where(.portfolio-root) .social {column-gap:11px}}
 
 .portfolio-root .paper section + section{margin-top:22px}

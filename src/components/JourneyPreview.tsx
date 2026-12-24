@@ -47,7 +47,8 @@ export function JourneyPreview() {
   }, []);
 
   return (
-    <section id="interests" className="reel-step" data-scene="travel" aria-label={copy.heading}>
+    <section className="reel-step" data-scene="travel" aria-label={copy.heading}>
+      <span id="interests" className="travel-title-anchor" aria-hidden="true" />
       <div className="travel-dock" ref={dock}>
         <div className="reel-plane">
           {near && <img className="travel-shore" src={shoreUrl} alt="" decoding="async" />}
