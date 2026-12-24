@@ -28,10 +28,13 @@ html.intro-playing:has(#site[inert]), html.intro-playing body:has(#site[inert]) 
 #opening [hidden] { display: none; }
 .opening-still { opacity: 0; }
 .opening-scene {
+  /* Match the projector's warm spill when WebGL is unavailable. */
   background:
-    radial-gradient(ellipse at 12% 42%, #af936652, transparent 39%),
-    radial-gradient(ellipse at 86% 56%, #639f8e57, transparent 47%),
-    linear-gradient(147deg, #24312d, #0b1515 62%, #071111);
+    radial-gradient(circle at 90% 53%, #bb874561, transparent 1.7%),
+    radial-gradient(circle at 94% 53%, #b083483d, transparent 1.1%),
+    radial-gradient(ellipse at 0 0, #e6c99c3b, transparent 56%),
+    radial-gradient(ellipse at 85% 50%, #10171c, transparent 48%),
+    #060708;
 }
 .opening-still img { max-width: none; width: auto; height: auto; display: block; transform-origin: top left; }
 .opening-exposure { position:absolute; inset:0; pointer-events:none; background:#000; }

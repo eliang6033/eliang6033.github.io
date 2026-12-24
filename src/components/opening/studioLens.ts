@@ -1,10 +1,10 @@
 import * as T from "three";
 import { cellsPerRadius, lensPixelStart } from "./pixelGrid";
+import { projectionRoom } from "./projectionRoom";
 import { filmShader } from "./travelFilm";
-import { cameraStartMs, filmScale } from "./filmPosition";
+import { cameraStartMs, filmScale, viewfinder } from "./filmPosition";
 
-// Let the browser composite the robot over the photograph at native screen
-// density. Keep the lens blur separate from antialiased silhouette coverage.
+// Keep the lens blur separate from antialiased silhouette coverage.
 const fullscreen = `
   varying vec2 coord;
   void main() {
@@ -21,6 +21,7 @@ const lens = `
   uniform float travel, rise, sampleMix;
   uniform vec4 grid;
   ${filmShader}
+  ${projectionRoom}
   vec4 spectator(){
     vec4 base=texture2D(photograph,coord);
     if(base.a<.001) return vec4(0.);
@@ -75,8 +76,8 @@ const lens = `
     return vec4(c*base.a,base.a);
   }
   void main(){
-    if(runningTime < pullStart) gl_FragColor=vec4(develop(coord),1.);
-    else gl_FragColor=filmInGlass(coord,spectator());
+    if(runningTime < pullStart) gl_FragColor=vec4(develop(coord,vec2(0.),0.),1.);
+    else gl_FragColor=filmInGlass(coord,projectionRoom(coord,spectator()));
   }
 `;
 
@@ -90,7 +91,7 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
     vertexShader:fullscreen, fragmentShader:lens, depthWrite:false,depthTest:false,
     uniforms:{
       photograph:{value:image.texture},focusMap:{value:image.textures[1]},
-      filmTrack:{value:new T.Vector4()},coating:{value:new T.Vector2()},
+      gateView:{value:new T.Vector3()},filmTrack:{value:new T.Vector4()},coating:{value:new T.Vector2()},
       runningTime:{value:0},captions:{value:captions},aspect:{value:1},
       valley:{value:valley},framing:{value:framing},
       texel:{value:texel},travel:{value:0},rise:{value:0},
@@ -120,6 +121,8 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
     const {width, height} = renderer.getSize(viewport);
     optics.uniforms.runningTime.value=elapsed;
     optics.uniforms.aspect.value=width/height;
+    const view=viewfinder(elapsed);
+    optics.uniforms.gateView.value.set(view.x,view.y,view.size);
     optics.uniforms.grid.value.set(x/width,1-y/height,pitch/width,pitch/height);
     optics.uniforms.sampleMix.value=T.MathUtils.smoothstep(t,lensPixelStart,.646);
     optics.uniforms.travel.value=1.-T.MathUtils.smootherstep(t,-.697,-.468)+T.MathUtils.smoothstep(t,.096,.393);

@@ -17,16 +17,14 @@ vec4 filmInGlass(vec2 uv,vec4 body) {
   vec2 local=delta/filmTrack.w;
   vec2 filmUV=local+.5;
   float edge=max(abs(local.x),abs(local.y));
-  vec3 printColor=develop(clamp(filmUV,-.06,1.06));
+  vec3 printColor=develop(clamp(filmUV,-.06,1.06),q,reveal);
   // First the bevel and moving reflections, then the ring and the iris.
   // The print and its light travel with the glass across the bridge.
   float boundary=1.-smoothstep(.74,.974,radius);
   float edgeMask=1.-smoothstep(.406,.535,edge);
-  float ink=mix(1.,boundary*edgeMask,reveal);
+  float ink=mix(1.-smoothstep(.94,1.,radius),boundary*edgeMask,reveal);
   vec3 tint=mix(vec3(1.),vec3(.78,.987,.941),reveal);
   vec3 emulsion=printColor*tint*(1.-.38*reveal*radius*radius);
-  vec2 light=q-vec2(-.37,.48);
-  emulsion+=vec3(1.,.91,.69)*.18*exp(-19.*dot(light,light))*reveal;
   float amount=ink*(1.-.21*reveal)*(1.-coating.y);
   return vec4(mix(body.rgb,emulsion,amount)+body.rgb*(.29*reveal*amount),1.);
 }
