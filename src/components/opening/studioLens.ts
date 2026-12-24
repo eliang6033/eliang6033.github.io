@@ -1,8 +1,11 @@
+import { flightPass } from "./flightPass";
+import { changes, rolls, slot, slotCount } from "./newExposures";
+import { layout } from "./contactField";
 import * as T from "three";
 import { cellsPerRadius, lensPixelStart } from "./pixelGrid";
 import { projectionRoom } from "./projectionRoom";
 import { filmShader } from "./travelFilm";
-import { cameraStartMs, filmScale, viewfinder } from "./filmPosition";
+import { cameraStartMs, filmScale, viewfinder, nextRollAvailable, rollingAvailable } from "./filmPosition";
 
 // Keep the lens blur separate from antialiased silhouette coverage.
 const fullscreen = `
@@ -20,6 +23,9 @@ const lens = `
   uniform vec2 texel;
   uniform float travel, rise, sampleMix;
   uniform vec4 grid;
+  uniform sampler2D planeImage;
+  uniform vec4 flightBox;
+  uniform float flightMix, flightSoftness;
   ${filmShader}
   ${projectionRoom}
   vec4 spectator(){
@@ -75,21 +81,76 @@ const lens = `
     }
     return vec4(c*base.a,base.a);
   }
+  // Register the moving ray to the projected pupils, not to a fixed corner.
+  // Glass catches the core. Across the matte bridge only scattering remains.
+  vec3 transmission(vec2 uv,vec3 color) {
+    if (runningTime<3.08 || runningTime>7.73) return color;
+    float k=acrossBridge();
+    float capture=smoothstep(4.22,5.2,runningTime)*(1.-smoothstep(.38,.79,filmTrack.z/aspect));
+    vec2 unit=vec2(aspect,1.);
+    vec2 glass=filmTrack.xy+sunriseAxis*filmTrack.z*.83/unit;
+    vec2 printPos=mix(vec2(.20,.758),vec2(.291,.695),smoothstep(3.08,4.91,runningTime));
+    // On tall screens the projected rim can still be outside the scene.
+    // Let the ray follow the negative until that side of the rim is in shot.
+    vec2 onFilm=filmTrack.xy+filmTrack.w*(printPos-.5);
+    vec2 from=mix(onFilm,glass,capture);
+    vec2 to=grid.xy+sunriseAxis*grid.zw*${cellsPerRadius.toFixed(1)};
+    vec2 focal=mix(from,to,k);
+    float radius=mix(mix(.26*min(1.,aspect),filmTrack.z,capture),grid.w*${cellsPerRadius.toFixed(1)},k);
+    focal.y+=.185*radius*sin(3.141593*k);
+    vec2 v=(uv-focal)*unit;
+    vec2 origin=vec2(-.08,1.118);
+    vec2 axis=normalize((focal-origin)*unit);
+    float z=dot(v,axis), x=dot(v,vec2(axis.y,-axis.x));
+    float spread=.011+.120*radius+.071*max(-z,0.);
+    float ray=falloff(x/spread)+.42*falloff((x+.82*spread)/(.29*spread));
+    float haze=falloff(z/(.17+.16*radius))*(1.-smoothstep(.01,.06+.11*radius,z));
+    float glassHit=1.-smoothstep(.025,.23,min(k,1.-k));
+    float r=length(v)/max(.034,radius);
+    float energy=smoothstep(3.08,5.21,runningTime)*(1.-smoothstep(6.98,7.71,runningTime));
+    vec3 light=lampGold*(.105*ray*haze+.10*falloff(r*1.44));
+    light+=glassHit*(lampGold*.43*falloff(r*3.92)+lampCore*.97*falloff(r*15.1));
+    return color+(1.-color)*(1.-exp(-energy*light));
+  }
   void main(){
-    if(runningTime < pullStart) gl_FragColor=vec4(develop(coord,vec2(0.),0.),1.);
-    else gl_FragColor=filmInGlass(coord,projectionRoom(coord,spectator()));
+    vec4 frame=runningTime<pullStart ? vec4(develop(coord,vec2(0.),0.),1.)
+      : filmInGlass(coord,projectionRoom(coord,spectator()));
+    if (flightMix>0.) {
+      vec2 local=(coord-flightBox.xy)*flightBox.zw + .5;
+      if(max(abs(local.x-.5),abs(local.y-.5)) < .5){
+        // Integrate the lit airframe through the same soft glass as Earth.
+        // Filter premultiplied samples, so neither a white outline nor a dark
+        // fringe appears on the night side. No previous-frame history.
+        vec4 metal=vec4(0.);
+        for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
+          float w=(i==0?.5:.25)*(j==0?.5:.25);
+          metal+=w*texture2D(planeImage,local+vec2(float(i),float(j))*flightSoftness);
+        }
+        vec3 paint=sqrt(metal.rgb/max(.001,metal.a));
+        vec3 ambient=textureLod(photograph,coord,0.).rgb;
+        vec3 air=vec3(.033,.066,.062)+ambient*.13;
+        paint=paint*.87+air;
+        frame.rgb=mix(frame.rgb,paint,metal.a*flightMix);
+      }
+    }
+    gl_FragColor=vec4(transmission(coord,frame.rgb),frame.a);
   }
 `;
 
-export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Texture, framing:T.Vector4, captions:T.Texture) {
+export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Texture, framing:T.Vector4, captions:T.Texture, nextPrint:T.Texture, rollPlate:T.Texture) {
   const image = new T.WebGLRenderTarget(1,1,{ samples:4, count:2 });
   image.textures[1].format = T.RedFormat;
   const quad = new T.PlaneGeometry(2,2);
   const film = new T.Scene();
   const texel = new T.Vector2(), viewport = new T.Vector2();
+  const airliner = flightPass(renderer);
   const optics = new T.ShaderMaterial({
     vertexShader:fullscreen, fragmentShader:lens, depthWrite:false,depthTest:false,
     uniforms:{
+      ...airliner.uniforms,
+      rollPlate:{value:rollPlate},nextPrint:{value:nextPrint},albumTime:{value:0},
+      gates:{value:Array.from({length:slotCount},()=>new T.Vector4(0,1,99,99))},
+      durations:{value:new Float32Array(slotCount).fill(1)},
       photograph:{value:image.texture},focusMap:{value:image.textures[1]},
       gateView:{value:new T.Vector3()},filmTrack:{value:new T.Vector4()},coating:{value:new T.Vector2()},
       runningTime:{value:0},captions:{value:captions},aspect:{value:1},
@@ -104,6 +165,13 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
   let plateReady=false;
 
   function resize(w:number,h:number){
+    for(const {id,frame} of layout(w/h)){
+      const index=slot(id);if(index<0)continue;
+      const roll=rollingAvailable()?rolls[id]:undefined;
+      const cut=nextRollAvailable()?changes[id]:undefined;
+      optics.uniforms.gates.value[index].set(1-frame[1]-frame[3],frame[3],cut?.at??99,roll?.at??99);
+      optics.uniforms.durations.value[index]=roll ? roll.length*(roll.first?-1:1) : 1;
+    }
     const span = Math.min(5.8,h*.0058);
     texel.set(span/w,span/h);
     const size=renderer.getDrawingBufferSize(new T.Vector2());
@@ -116,10 +184,11 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
     optics.uniforms.filmTrack.value.set(cx/width,1-cy/height,r/height,scale);
     optics.uniforms.coating.value.set(glass,release);
   }
-  function shoot(camera:T.Camera,t:number,x:number,y:number,radius:number,elapsed:number){
+  function shoot(camera:T.Camera,t:number,x:number,y:number,radius:number,elapsed:number,album:number){
     const pitch = radius / cellsPerRadius;
     const {width, height} = renderer.getSize(viewport);
     optics.uniforms.runningTime.value=elapsed;
+    optics.uniforms.albumTime.value=album;
     optics.uniforms.aspect.value=width/height;
     const view=viewfinder(elapsed);
     optics.uniforms.gateView.value.set(view.x,view.y,view.size);
@@ -134,9 +203,11 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
       renderer.setRenderTarget(null);
       plateReady=true;
     }
+    airliner.render(album,x,y,radius,width,height);
     renderer.render(film,camera);
   }
   function dispose(){
+    airliner.dispose();
     quad.dispose();optics.dispose();image.dispose();
   }
   return {resize,registerFilm,shoot,dispose};

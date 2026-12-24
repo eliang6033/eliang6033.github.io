@@ -1,3 +1,4 @@
+import { firstLight } from "./firstLight";
 import { earthShader } from "./earthShader";
 
 // The contact sheet and the satellite texture are sampled in display space. Use the
@@ -38,6 +39,7 @@ vec3 skylight(vec3 r,float spread){
   float ridge=bell(r,vec3(.89,.42,-.14),17.-40.*spread);
   return vec3(.94,.979,1.)*(cloud+.52*ridge);
 }
+${firstLight}
 ${earthShader}
 
 
@@ -98,7 +100,20 @@ vec3 objective(vec3 R,vec3 V,float rim,bool primary){
       float boundary = 1.-smoothstep(1.-haze,1.+haze*.45,d);
       c = mix(c,planet,visible*boundary);
     }
-    c += visible*(.16+.84*dawn)*vec3(.48,.89,.79)*(.43*band(d,1.,.002,haze)+.13*band(d,1.,.01,.18));
+    float morning=1.-sunElevation();
+    c += visible*(.16+.84*dawn)*(1.-.7*morning)*vec3(.48,.89,.79)*(.43*band(d,1.,.002,haze)+.13*band(d,1.,.01,.18));
+    // Thin scattering layer on the terminator; the core is fixed to the limb.
+    float angle=length(xy/max(d,.001)-sunriseAxis);
+    float crest=falloff(angle*2.45);
+    float solar=falloff(length(xy-sunriseAxis)*18.);
+    float skyglow=falloff((d-1.)*7.8);
+    float mist=falloff((d-1.)*32.);
+    float glimmer=smoothstep(6.87,7.52,runningTime)*(1.-smoothstep(7.73,8.25,runningTime));
+    vec3 radiance=lampGold*(crest*(.56*skyglow+.46*mist)+.52*falloff(length(xy-sunriseAxis)*5.));
+    float aureole=falloff((d-1.009)*57.)*falloff(angle*1.38);
+    radiance+=vec3(1.,.43,.118)*(.62*aureole+.41*crest*skyglow);
+    radiance+=lampCore*(solar*3.12+.86*crest*mist);
+    c+=(1.-c)*(1.-exp(-glimmer*radiance));
   }
 
   float gloss = (1.-.79*visible)*(1.-through);
@@ -113,7 +128,8 @@ vec3 objective(vec3 R,vec3 V,float rim,bool primary){
   vec3 reflected = env*env*mix(vec3(.83,.92,.86),vec3(.52,.97,1.),coat)*(.56+.11*coat);
   reflected += skylight(R,0.)*vec3(.05,.08,.08);
   vec3 pin = normalize(vec3(-.43,.33,.925));
-  reflected += vec3(1.,.927,.731)*(2.*bell(R,pin,1540.)+.44*bell(R,pin,175.)+.16*bell(R,pin,28.));
+  float specular=primary ? .095+.56*smoothstep(7.52,8.19,runningTime) : .26;
+  reflected += specular*lampCore*(2.*bell(R,pin,1540.)+.44*bell(R,pin,175.)+.16*bell(R,pin,28.));
   reflected += jade*.57*bell(R,vec3(.3,-.255,.92),380.);
   reflected += .29*landscape(normalize(vec3(-R.xy*1.6,R.z)),.5)*jade*(1.-diffusion*.7);
   c += gloss*(reflected*(1.-.85*smoothstep(.78,1.,r))+rim*fill);
@@ -261,6 +277,25 @@ void main(){
     slots.x+=.5*mod(floor(slots.y),2.);
     float perforation=smoothstep(.22,.37,length(fract(slots)-.5));
     c=vec3(.031,.044,.042)+vec3(.119,.125,.113)*perforation*(.82+.32*key);
+  }
+  // Follow a sloped pool of light in the moving head's own coordinates.
+  // Brass flashes on the bevel; the recessed bridge only takes a soft wash.
+  if (runningTime>4.26 && runningTime<7.68 && world.y>-.72) {
+    float k=acrossBridge();
+    vec2 pos=vec2(dot(world-headCentre,headAxis),world.y-headCentre.y);
+    vec2 spot=vec2(.647-1.294*k,0.)+sunriseAxis*mix(.33,.31,k);
+    spot.y+=.069*sin(k*3.141593);
+    vec2 delta=pos-spot;
+    float litTime=smoothstep(4.28,5.28,runningTime)*(1.-smoothstep(6.83,7.67,runningTime));
+    float soft=falloff((delta.x+.54*delta.y)*3.74)*falloff(delta.y*3.);
+    float highlight=falloff(length(delta)*8.2);
+    float rimCatch=falloff((delta.x+.57*delta.y)*19.)*falloff(delta.y*4.5);
+    float brass=(m>1.5 && m<2.5) || m>6.5 ? 1. : 0.;
+    float lens=m>3.5 && m<4.5 ? 1. : 0.;
+    vec3 glint=lampCore*brass*(rimCatch*(.84+1.1*rim)+highlight*.42);
+    glint+=lampGold*(soft*(.095+.51*brass)+highlight*(.105+.16*lens));
+    glint*=1.-.79*passage;
+    c+=litTime*glint*max(vec3(0.),1.-c*.68);
   }
   // Compress only the highlights, retaining the warm shoulder of daylight.
   vec3 excess=max(c-.76,vec3(0.));

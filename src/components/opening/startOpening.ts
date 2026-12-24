@@ -1,3 +1,5 @@
+import jetAngles from "../../assets/folio/airliner-still.webp";
+import { flyby } from "./overHorizon";
 import widePoster from "../../assets/folio/valley-fallback-wide.webp";
 import tallPoster from "../../assets/folio/valley-fallback-tall.webp";
 import { loadEarthSurface } from "../../data/earthSurface";
@@ -5,7 +7,7 @@ import type { buildObserver, LensTarget } from "./observer";
 import { createPortraitReveal } from "./portraitReveal";
 import { lensPixelStart, portraitAxis } from "./pixelGrid";
 import { createTextReveal, typeDurationMs } from "./textReveal";
-import { cameraStartMs, filmTrimMs, filmTimeMs, paintFilm, printSheet, projectorMs } from "./filmPosition";
+import { cameraStartMs, filmTrimMs, filmTimeMs, paintFilm, printSheet, preparePrint, projectorMs, rollingSheet } from "./filmPosition";
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const ease = (t: number, lo: number, hi: number) => {
@@ -20,11 +22,21 @@ const smooth = (lo: number, hi: number, t: number) => {
 const blackLeadMs = 200;
 const sourceDurationMs = 10000;
 const pullTrimMs = 200;
-const durationMs = sourceDurationMs - filmTrimMs - pullTrimMs;
+const albumMs=2250, horizonMs=1250;
+const durationMs = sourceDurationMs - filmTrimMs - pullTrimMs + albumMs + horizonMs;
 export const introLengthSeconds = (blackLeadMs + durationMs) / 1000;
 
 function sourceTime(elapsedMs: number) {
-  const source = filmTimeMs(elapsedMs);
+  // Take time only where the film advances and the horizon opens. Integral
+  // of a ramped speed change: no pause or speed step in the camera move.
+  const stretch=(start:number,width:number,ramp:number,extra:number)=>{
+    const x=clamp(elapsedMs-start,0,width);
+    const head=Math.min(x,width-x);
+    const acc=head<ramp ? head*head/(2*ramp) : head-ramp/2;
+    return extra*(x<=width/2?acc/(width-ramp):1-acc/(width-ramp));
+  };
+  const source = filmTimeMs(elapsedMs-stretch(2320,3550,480,albumMs)
+    -stretch(6370+albumMs,2420,355,horizonMs));
   // Recover time only in the initial pullback. Resume the original clock
   // before the push into the second eye and its Earth reflection.
   return source + pullTrimMs * smooth(projectorMs, projectorMs + 1700, source);
@@ -47,15 +59,21 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   const site = document.getElementById("site");
   const scene = stage.querySelector<HTMLElement>(".opening-scene")!;
   const filmTitle = scene.querySelector<HTMLElement>(".opening-film-title")!;
+  const past=scene.querySelector<HTMLElement>(".opening-past")!;
+  const future=scene.querySelector<HTMLElement>(".opening-future")!;
   const exposure = scene.querySelector<HTMLElement>(".opening-exposure")!;
   const portrait = site?.querySelector<HTMLElement>(".portrait");
   const photo = portrait?.querySelector("img");
   const still = stage.querySelector<HTMLElement>(".opening-still")!;
   const stillImage = still.querySelector("img")!;
   const room = stage.querySelector<HTMLImageElement>(".opening-stock")!;
-  let contact: { sheet:HTMLCanvasElement; labels:HTMLCanvasElement } | undefined;
+  let contact: { sheet:HTMLCanvasElement; labels:HTMLCanvasElement; second:HTMLCanvasElement; roll:HTMLCanvasElement; newInk:HTMLCanvasElement } | undefined;
   function resizePrint() {
-    if (contact) printSheet(contact.sheet,room,width,height,4096,contact.labels,false);
+    if (contact) {
+      printSheet(contact.sheet,room,width,height,4096,contact.labels,false);
+      rollingSheet(contact.roll,width,height,4096);
+      printSheet(contact.second,room,width,height,4096,contact.newInk,false,true);
+    }
   }
   let reflected: { x:number; y:number; r:number } | undefined;
   const model = stage.querySelector<HTMLCanvasElement>(".opening-model")!;
@@ -68,6 +86,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   const locks = new AbortController();
   const { signal } = locks;
   let rig: ReturnType<typeof buildObserver> = null;
+  let backupPlane: HTMLImageElement | undefined;
   let surface: HTMLImageElement | undefined;
   let target: LensTarget = { x: 0, y: 0, radius: 1 };
   let portraitBox: DOMRect | undefined;
@@ -152,6 +171,31 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     c.fillStyle = light; c.fillRect(-r,-r,r*2,r*2);
     c.restore();
   }
+  // A low-cost version of the same grazing light for the two-dimensional
+  // fallback. Sample the same timeline so pausing cannot advance the light.
+  function fallbackLight(c:CanvasRenderingContext2D, lens:Lens, seconds:number) {
+    if (!reflected || seconds<2 || seconds>8.25) return;
+    const k=ease(seconds,5.43,7.08);
+    const capture=ease(seconds,4.1,5.1)*(1-ease(reflected.r/width,.43,.78));
+    const px=.23*width, py=.29*height;
+    const ax=px+(reflected.x-.63*reflected.r-px)*capture;
+    const ay=py+(reflected.y-.53*reflected.r-py)*capture;
+    const x=ax+(lens.x-lens.rx*.605-ax)*k;
+    const y=ay+(lens.y-lens.rx*.508-ay)*k;
+    const r=(1-k)*Math.min(reflected.r,width*.30)+k*lens.rx*.79;
+    const alpha=ease(seconds,2.5,5.12)*(1-ease(seconds,7.73,8.25));
+    c.save();
+    c.translate(x,y);
+    c.globalCompositeOperation="screen";
+    c.globalAlpha=alpha*(.83-.67*Math.sin(k*Math.PI));
+    const glow=c.createRadialGradient(0,0,0,0,0,r*.64);
+    glow.addColorStop(0,"#fff2c9");
+    glow.addColorStop(.11,"#ffbd688c");
+    glow.addColorStop(.41,"#ff962e42");
+    glow.addColorStop(1,"#ff992000");
+    c.fillStyle=glow;c.fillRect(-r,-r,r*2,r*2);
+    c.restore();
+  }
   function showStill() {
     const previousRig = rig;
     rig = null; eye = null; model.hidden = true; still.hidden = false;
@@ -185,6 +229,8 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     exposure.style.opacity = String(1 - smooth(0, 790, exposureMs));
     filmTitle.style.opacity = String(1 - ease(exposureMs, 550, 1060));
 
+    past.style.opacity=String(ease(elapsedMs,2180,2740)*(1-ease(elapsedMs,5240,5830)));
+    future.style.opacity=String(ease(elapsedMs,8760,9340)*(1-ease(elapsedMs,10530,10910)));
     // Both controls stay available until the pixel reveal.
     if (!controls.hidden && ms >= skipEndMs - 350) {
       controls.style.setProperty("--control-opacity", String(1 - ease(ms, skipEndMs - 350, skipEndMs)));
@@ -203,7 +249,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     if (t < .828 || !eye || lastRigT < .828) {
       const fallbackZoom = smooth(.171,.813,t);
       try {
-        eye = rig?.frame(ms/1000,t,zoom,focus,longitude,softness,target,sourceMs/1000) ?? fallbackLens(fallbackZoom,ms);
+        eye = rig?.frame(ms/1000,t,zoom,focus,longitude,softness,target,sourceMs/1000,elapsedMs/1000) ?? fallbackLens(fallbackZoom,ms);
       } catch { showStill(); eye = fallbackLens(fallbackZoom,ms); }
       lastRigT = t;
       if (!rig) still.style.opacity = String(smooth(320,1460,ms));
@@ -222,15 +268,33 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     if (glassPainted) ctx!.clearRect(0,0,width,height);
     const reflection = !rig && t < .828 && focus > 0 ? surface : null;
     const printing = printOnCanvas && ms < leadInMs + 1250;
-    glassPainted = !!reflection || printing;
+    // With WebGL unavailable, replay poses rendered from the same mesh.
+    if (!rig && elapsedMs>4200 && !backupPlane) {
+      backupPlane = new Image();
+      backupPlane.src = jetAngles;
+    }
+    const flight = !rig && surface && backupPlane?.naturalWidth
+      ? flyby(elapsedMs/1000, eye.rx*.8, width) : undefined;
+    glassPainted = !!reflection || printing || !!flight;
     if (printing) {
       if (!contact) {
-        contact = {sheet:document.createElement("canvas"), labels:document.createElement("canvas")};
+        contact = {sheet:document.createElement("canvas"), labels:document.createElement("canvas"),second:document.createElement("canvas"),roll:document.createElement("canvas"),newInk:document.createElement("canvas")};
         resizePrint();
       }
-      paintFilm(ctx!,contact.sheet,contact.labels,width,height,sourceMs/1000,reflected);
+      paintFilm(ctx!,contact.sheet,contact.labels,width,height,sourceMs/1000,elapsedMs/1000,contact.second,contact.newInk,contact.roll,reflected);
     }
     if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude);
+    if (!rig && glassPainted) fallbackLight(ctx!,eye,sourceMs/1000);
+    if (flight && backupPlane) {
+      const pose = Math.round(flight.phase*47);
+      const tile = backupPlane.naturalWidth/8;
+      const span = flight.length*1.425;
+      ctx!.save();
+      ctx!.globalAlpha = flight.opacity;
+      ctx!.drawImage(backupPlane,pose%8*tile,Math.floor(pose/8)*tile,tile,tile,
+        eye.x+flight.x-span/2,eye.y+flight.y-span/2,span,span);
+      ctx!.restore();
+    }
   }
   function tick(now: number) {
     frame = 0;
@@ -317,7 +381,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     rig?.setSurface(image);
     if (started) schedule();
   }).catch(() => { /* The original lens works without a map. */ });
-  const stock = room.decode().then(() => { stockReady = true; }, finish);
+  const stock = preparePrint(room).then(() => { stockReady = true; }, finish);
   void Promise.all([import("./observer"),stock]).then(([{ buildObserver }]) => {
     if (!live || completing || revealAt !== undefined || !room.naturalWidth) return;
     rig = buildObserver(model,room);

@@ -1,6 +1,6 @@
 // Original articulated binocular model. The optical centres are projected every frame.
 import * as T from "three";
-import { printSheet } from "./filmPosition";
+import { printSheet, rollingSheet } from "./filmPosition";
 import { studioLens } from "./studioLens";
 import { addHardware } from "./hardware";
 import { studioShader } from "./studioShader";
@@ -20,13 +20,15 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  // Share the contact print between the projection and the lens.
  const reflection = document.createElement("canvas");
  const studio = new T.Texture();
+ const rollPlate=new T.CanvasTexture(document.createElement("canvas"));
+ const nextPrint = new T.CanvasTexture(document.createElement("canvas"));
  const captions = new T.CanvasTexture(document.createElement("canvas"));
  const screen = new T.Vector2();
  let w=1, h=1, scale=1;
  const framing = new T.Vector4(.75,.75,.125,.125);
- const lens=studioLens(renderer,scene,studio,framing,captions);
+ const lens=studioLens(renderer,scene,studio,framing,captions,nextPrint,rollPlate);
  const uniforms={
-   planetIn:{value:0},
+   planetIn:{value:0},runningTime:{value:0},
    focalDistance:{value:0},framing:{value:framing},screenSize:{value:screen},
    headCentre:{value:new T.Vector3()},headAxis:{value:new T.Vector3()},
    studio:{value:studio},roomLight:{value:0},alive:{value:0},
@@ -125,6 +127,10 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   renderer.setPixelRatio(density); renderer.setSize(w,h,false);
   renderer.getDrawingBufferSize(screen);
   printSheet(reflection,room,w,h,renderer.capabilities.maxTextureSize,captions.image);
+  printSheet(nextPrint.image,room,w,h,renderer.capabilities.maxTextureSize,captions.image,true,true);
+  rollingSheet(rollPlate.image,w,h,renderer.capabilities.maxTextureSize);
+  rollPlate.needsUpdate=true;
+  nextPrint.needsUpdate=true;
   captions.needsUpdate=true;
   studio.image=reflection;
   studio.needsUpdate=true;
@@ -137,7 +143,7 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   surface.image=image;
   surface.needsUpdate=true;
  }
- function frame(seconds:number, t:number, zoom:number, focus:number, longitude:number, softness:number, target:LensTarget, elapsed:number) {
+ function frame(seconds:number, t:number, zoom:number, focus:number, longitude:number, softness:number, target:LensTarget, elapsed:number, album:number) {
   const {smoothstep,lerp} = T.MathUtils;
   const s=seconds, E=(a:number,b:number)=>T.MathUtils.smootherstep(s,a,b);
   // One continuous move: the camera leaves the right glass, travels
@@ -145,7 +151,8 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   const pull=E(.21,3.78);
   const bridge=E(1.58,5.04);
   // Let the iris open and camera start moving before the coastlines resolve.
-  uniforms.planetIn.value=surface.image ? smoothstep(t,.164,.443) : 0;
+  uniforms.runningTime.value=elapsed;
+  uniforms.planetIn.value=surface.image ? smoothstep(t,.113,.376) : 0;
   const pan = smoothstep(t,.016,.338);
   const pass = smoothstep(t,.453,.708);
   const land = smoothstep(t,.525,.816);
@@ -211,13 +218,13 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   // The projected barrel radius drives ONE scale for the whole film.
   const glassRadius=.389*focal/(rearLens+.112);
   lens.registerFilm(cx+otherX-x,cy+otherY-y,glassRadius,startRadius,E(.20,1.63),E(2.68,4.99));
-  lens.shoot(cam,t,cx,cy,planet,elapsed);
+  lens.shoot(cam,t,cx,cy,planet,elapsed,album);
   return {x:cx,y:cy,rx:planet/.8};
  }
  function dispose(){
   lens.dispose();
   scene.traverse(object=>{if(object instanceof T.Mesh)object.geometry.dispose()});
-  captions.dispose();studio.dispose();surface.dispose();shader.dispose();renderer.dispose();renderer.forceContextLoss();scene.clear();
+  rollPlate.dispose();nextPrint.dispose();captions.dispose();studio.dispose();surface.dispose();shader.dispose();renderer.dispose();renderer.forceContextLoss();scene.clear();
  }
  return {resize,frame,setSurface,dispose};
 }

@@ -96,3 +96,18 @@ html.intro-playing:has(#site[inert]), html.intro-playing body:has(#site[inert]) 
   .opening-controls button:is(:hover,:active) span { transition:none; transform:none; }
 }
 .opening-controls button:focus-visible { outline:2px solid white; outline-offset:2px; box-shadow:0 0 0 5px #10221bc2; }
+
+/* The two halves of the thought use the same eyeline, not a separate title card. */
+.opening-stanza {
+  pointer-events:none;position:absolute;inset:auto 0 0;
+  height:22%;margin:0;padding-top:0;display:flex;align-items:center;justify-content:center;
+  gap:.23em;color:#fffaf0;opacity:0;text-align:center;
+  font:400 clamp(19px,min(3.4vw + 6px,3.36vh),46px)/1.12 var(--display);
+  letter-spacing:-.025em;text-shadow:0 1px 6px #000,0 0 22px #000;
+  background:linear-gradient(transparent,rgba(2,7,6,.02) 17%,rgba(3,7,8,.76) 55%,rgba(3,6,6,.8));
+}
+.opening-stanza i{color:#ffe5bb;}
+@media(max-width:680px){
+  .opening-stanza {height:24%;font-size:clamp(17px,5.1vw,25px)}
+  .opening-future {height:34%;}
+}

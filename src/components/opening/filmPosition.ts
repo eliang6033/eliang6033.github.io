@@ -1,3 +1,8 @@
+import moreUrl from "../../assets/folio/beyond.webp";
+import rollingUrl from "../../assets/folio/more-frames.webp";
+import { changes, pullDuration, rolls, slot } from "./newExposures";
+import extras from "../../assets/folio/afterimage.webp";
+import { layout } from "./contactField";
 import { filmFrames } from "../../config/introContent";
 
 // The robot and the film use the same source clock.
@@ -21,162 +26,163 @@ export function filmTimeMs(elapsed: number) {
   return elapsed + filmTrimMs*smooth((elapsed-340)/2740);
 }
 
-export const filmMargin=.047;
-export const matTop=.093;
-export const matHeight=.760;
-
-// Indices refer to the same fourteen negatives in each orientation.
-type Strip=[number,number][];
-const landscape: Strip[] = [
-  [[3,17],[2,25],[8,19],[5,22],[12,17]],
-  [[7,25],[0,21],[4,26],[11,28]],
-  [[6,17],[10,22],[1,18],[9,26],[13,17]],
-];
-const square: Strip[] = [
-  [[10,28],[2,41],[8,31]],
-  [[7,31],[0,30],[4,39]],
-  [[1,23],[9,29],[13,26],[6,22]],
-  [[3,20],[5,30],[11,27],[12,23]],
-];
-const portrait: Strip[] = [
-  [[10,30],[2,41],[8,29]],
-  [[1,29],[11,39],[6,32]],
-  [[0,44],[4,56]],
-  [[7,32],[13,38],[9,30]],
-  [[3,29],[5,40],[12,31]],
-];
-export const filmStrips={landscape,square,portrait};
-
-export function filmLayout(width:number,height:number) {
-  const ratio=width/height;
-  const rows=ratio<.73 ? portrait : ratio<1.29 ? square : landscape;
-  const pitch=height*matHeight/rows.length;
-  const unit=Math.min(pitch,width/(rows===portrait ? 2.42 : rows===square ? 3.3 : 4.3));
-  const gap=unit*.012;
-  return {rows,unit,pitch,gap,top:height*matTop,margin:width*filmMargin};
-}
-
-// Paint the three bevels once per size, leaving moving reflections to the lens.
-function printMount(c:CanvasRenderingContext2D,width:number,height:number) {
-  const {margin,top,unit}=filmLayout(width,height);
-  const h=height*matHeight, w=width-2*margin;
-  const u=Math.min(unit,margin*6.8);
-  const leaf=(inset:number,radius:number,colors:string[]) => {
-    const d=inset*u;
-    const gradient=c.createLinearGradient(margin-d,top-d,margin+w+d,top+h+d);
-    colors.forEach((col,i)=>gradient.addColorStop(i/(colors.length-1),col));
-    c.fillStyle=gradient;
-    c.beginPath();
-    c.roundRect(margin-d,top-d,w+2*d,h+2*d,radius*u);
-    c.fill();
-  };
-  leaf(.052,.017,["#413830","#1d1d1b","#0a0a0c","#262221"]);
-  leaf(.046,.014,["#191411","#070707","#080707","#0b0c0c"]);
-  leaf(.006,.004,["#2c2927","#120f0d","#201b1a"]);
+const ratios=[0.75,0.75,1.33484,0.75,0.74915,0.75,0.75,0.75,0.75,0.75,1.33333,0.75,0.75,1.33333,0.75,1,0.75,1.33333,0.75,0.75,0.75,0.75,0.75,0.75,0.75,1.28122,0.75,0.75,1.33333,1.33333,1.33333,0.75,0.75,1.5,0.75,0.5625,0.75,0.75,0.75,0.75,0.75,0.75,0.75];
+let echoes:HTMLImageElement|undefined;
+const fresh=new Image();
+const spares=new Image();
+const cropRatios=[0.74915,1.5,0.75,0.75,0.75,0.75,0.75,0.75,0.75,1.33333,0.75,1.33333,0.75,0.75,0.75,0.74915];
+export const rollingAvailable=()=>!!spares.naturalWidth;
+export const nextRollAvailable=()=>!!fresh.naturalWidth;
+export async function preparePrint(stock:HTMLImageElement) {
+  if(!echoes){
+    fresh.src=moreUrl;
+    spares.src=rollingUrl;
+    echoes=new Image();
+    echoes.src=extras;
+  }
+  await Promise.all([stock.decode(),spares.decode().catch(()=>undefined),fresh.decode().catch(()=>undefined),echoes.decode().catch(()=>undefined)]);
 }
 
 export function viewfinder(t:number) {
-  const exposure=smooth((t-.6)/2.51);
-  const scale=Math.pow(.852,1-exposure)*(.953+.047*smooth((t-.34)/4.57));
-  return {x:.5,y:.5+(.5-matTop-matHeight/2)*(1-exposure),size:scale};
+  const from=.611;
+  const stop=.91;
+  const s=smooth((t-.59)/2.47);
+  const size=Math.pow(from,1-s)*Math.pow(stop,s)+.012*smooth((t-1)/3.3)+(.9595-stop)*smooth((t-3.85)/1.47);
+  return {x:.5,y:.5,size};
 }
 
 // Build the negative and a separate ink mask once per viewport, never per frame.
 // Both projection and the small reflections on the glass sample this print.
 export function printSheet(canvas: HTMLCanvasElement, stock: HTMLImageElement,
-  w: number, h: number, limit: number, captions: HTMLCanvasElement, encode = true) {
+  w: number, h: number, limit: number, captions: HTMLCanvasElement, encode = true, next=false) {
   const ratio = Math.min(limit/Math.max(w,h), 3, Math.sqrt(5500000/(w*h)));
   const width=Math.round(w*ratio), height=Math.round(h*ratio);
   if (canvas.width===width && canvas.height===height && captions.width===width && captions.height===height) return;
-  canvas.width=captions.width=width;
-  canvas.height=captions.height=height;
+  canvas.width=width;canvas.height=height;
+  if (!next||!encode){ captions.width=width;captions.height=height; }
   const c=canvas.getContext("2d",{alpha:false})!;
   const pen=captions.getContext("2d")!;
-  if(encode){
+  if(encode && !next){
     pen.fillStyle="#000";
     pen.fillRect(0,0,width,height);
   }
-  const {rows,unit,pitch,top,margin,gap}=filmLayout(width,height);
-  const tile=stock.naturalWidth/4;
+  const cssPixel=width/w;
+  const unit=Math.min(width/3.8,height/3.65);
+  const gap=Math.max(Math.min(width,height)*.0036,cssPixel*1.28);
   c.imageSmoothingQuality="high";
-  c.fillStyle="#070807";
+  c.fillStyle="#090a0a";
   c.fillRect(0,0,width,height);
-  printMount(c,width,height);
-  for (const [row,strip] of rows.entries()) {
-    const y=top+pitch*row;
-    const by=y+gap*.5, hh=pitch-gap;
-    let cursor=margin;
-    for (const [idx,weight] of strip) {
-      const {name,country,aspect,x,y:fy}=filmFrames[idx];
-      const space=gap;
-      const frame=(width-2*margin)*weight/100;
-      const bx=cursor+space*.5, fw=frame-space;
-      const du=Math.min(1,fw/hh/aspect),dv=Math.min(1,hh/fw*aspect);
-      const sx=tile*(idx%4+(1-du)*x),sy=tile*(Math.floor(idx/4)+(1-dv)*fy);
-      c.save();
-      c.beginPath();
-      c.roundRect(bx,by,fw,hh,gap*.52);
-      c.clip();
-      if (name==="Yellowstone") c.filter="contrast(1.06) brightness(1.015)";
-      c.drawImage(stock,sx,sy,tile*du,tile*dv,bx,by,fw,hh);
-      c.filter="none";
-      const shade=c.createLinearGradient(0,by,0,by+hh);
-      shade.addColorStop(0,"#10090055");
-      shade.addColorStop(.045,"#100b0910");
-      shade.addColorStop(.41,"#00000000");
-      shade.addColorStop(.8,"#0306074d");
-      shade.addColorStop(1,"#050708bc");
-      c.fillStyle=shade;
-      c.fillRect(bx,by,fw,hh);
-      c.lineWidth=unit*.0045;
-      c.strokeStyle="#060504ae";
-      c.stroke();
-      c.restore();
-      // A thin polished cut catches light on the top and left edges.
-      const rim=c.createLinearGradient(bx,by,bx+fw*.43,by+hh);
-      rim.addColorStop(0,"#f4debcce");
-      rim.addColorStop(.47,"#c3a78892");
-      rim.addColorStop(.86,"#5d5146aa");
-      rim.addColorStop(1,"#ac9373af");
-      c.lineWidth=unit*.002;
-      c.strokeStyle=rim;
-      c.stroke();
-      const cssPixel=width/w;
-      const size=Math.max(unit*(rows===portrait ? .108 : .091),cssPixel*14);
-      const location=country;
-      pen.save();
-      pen.font="400 "+size+"px Georgia, 'Times New Roman', serif";
-      const caption=size*Math.min(1,(fw-unit*.14)/pen.measureText(name).width);
-      const labelX=bx+unit*.069,baseline=by+hh-unit*.065;
-      const placeWidth=pen.measureText(name).width*caption/size;
-      const small=Math.max(10.7*cssPixel,size*.565);
-      const tracking=small*.057;
-      pen.letterSpacing=tracking+"px";
-      pen.font="500 "+small+"px Arial, sans-serif";
-      const countryWidth=pen.measureText(location.toUpperCase()).width;
-      const fit=Math.min(1,(fw-unit*.135)/Math.max(countryWidth,1));
-      const extent=Math.max(placeWidth,countryWidth*fit);
-      pen.letterSpacing="0px";
-      // Both ends of each label enter the gate together. The two remaining
-      // colour channels store the horizontal bounds, red stores ink coverage.
-      pen.fillStyle=encode ? "rgb(255,"+Math.round(255*labelX/width)+","+Math.round(255*(labelX+extent)/width)+")" : "#fffdf5";
-      pen.font="400 "+caption+"px Georgia, 'Times New Roman', serif";
-      const lift=small*fit*1.26;
-      pen.fillText(name,labelX,baseline-(location ? lift : 0));
-      if(location) {
-        pen.font="500 "+small*fit+"px Arial, sans-serif";
-        pen.letterSpacing=tracking*fit+"px";
-        pen.fillText(location.toUpperCase(),labelX,baseline);
-      }
-      pen.restore();
-      cursor+=frame;
+  for (const {id:idx,frame,distance} of layout(w/h)) {
+    const main=idx<filmFrames.length;
+    const swap=next?changes[idx]:undefined;
+    if(next&&!swap)continue;
+    const frameInfo=swap??filmFrames[idx];
+    const src=next?fresh:main?stock:echoes;
+    if(!src?.naturalWidth)continue;
+    const n=swap?swap.cell:main?idx:idx-filmFrames.length;
+    const cols=main?4:8;
+    const tile=src.naturalWidth/cols;
+    const aspect=main?frameInfo.aspect:ratios[n];
+    const x=main?frameInfo.x:.5;
+    const fy=main?frameInfo.y:([0,1,3,6,20].includes(n)?.31:.5);
+    const bx=width*frame[0]+gap/2,by=height*frame[1]+gap/2;
+    const fw=width*frame[2]-gap,hh=height*frame[3]-gap;
+    const du=Math.min(1,fw/hh/aspect),dv=Math.min(1,hh/fw*aspect);
+    const sx=tile*(n%cols+(1-du)*x),sy=tile*(Math.floor(n/cols)+(1-dv)*fy);
+    const channels=","+((slot(idx)+1)*8)+","+Math.round(255*distance)+")";
+    if(encode && !next){
+      pen.fillStyle="rgb(0"+channels;
+      pen.fillRect(bx,by,fw,hh);
     }
+    c.save();
+    c.beginPath();
+    c.roundRect(bx,by,fw,hh,gap*.64);
+    c.clip();
+    if (!encode) c.globalAlpha=1-distance*.51;
+    if (idx===11) c.filter="contrast(1.06) brightness(1.015)";
+    c.drawImage(src,sx,sy,tile*du,tile*dv,bx,by,fw,hh);
+    c.filter="none";
+    const shade=c.createLinearGradient(0,by,0,by+hh);
+    shade.addColorStop(0,"#1009004d");
+    shade.addColorStop(.06,"#100b0909");
+    shade.addColorStop(.42,"#00000000");
+    shade.addColorStop(.8,main?"#0306074d":"#03060717");
+    shade.addColorStop(1,main?"#050708bc":"#05070837");
+    c.fillStyle=shade;
+    c.fillRect(bx,by,fw,hh);
+    c.lineWidth=unit*.005;
+    c.strokeStyle="#060504ae";
+    c.stroke();
+    c.restore();
+    // A thin polished cut catches light on the top and left edges.
+    const rim=c.createLinearGradient(bx,by,bx+fw*.43,by+hh);
+    rim.addColorStop(0,"#f4debcce");
+    rim.addColorStop(.47,"#c3a78892");
+    rim.addColorStop(.86,"#5d5146aa");
+    rim.addColorStop(1,"#ac9373af");
+    c.lineWidth=unit*.002;
+    c.strokeStyle=rim;
+    c.stroke();
+    if(!main || !frameInfo.name)continue;
+    const {name,country}=frameInfo;
+    const inset=Math.min(Math.min(fw,hh)*.085,unit*.063);
+    const labelX=bx+inset, baseline=by+hh-inset;
+    const size=Math.max(cssPixel*13.4,Math.min(hh*.122,unit*.084));
+    const small=Math.max(9.65*cssPixel,size*.57);
+    pen.save();
+    pen.font="400 "+size+"px Georgia, 'Times New Roman', serif";
+    const caption=size*Math.min(1,(fw-2*inset)/pen.measureText(name).width);
+    const tracking=small*.065;
+    pen.letterSpacing=tracking+"px";
+    pen.font="500 "+small+"px Arial, sans-serif";
+    const fit=Math.min(1,(fw-2*inset)/Math.max(pen.measureText(country.toUpperCase()).width,1));
+    pen.letterSpacing="0px";
+    pen.fillStyle=encode?next?"#0000ff":"rgb(255"+channels:"#fffdf5";
+    if(encode&&next)pen.globalCompositeOperation="lighter";
+    pen.font="400 "+caption+"px Georgia, 'Times New Roman', serif";
+    pen.fillText(name,labelX,baseline-(country ? small*fit*1.26 : 0));
+    if(country) {
+      pen.font="500 "+small*fit+"px Arial, sans-serif";
+      pen.letterSpacing=tracking*fit+"px";
+      pen.fillText(country.toUpperCase(),labelX,baseline);
+    }
+    pen.restore();
+  }
+}
+
+// Prepare just one small plate for transient images. It stays registered
+// to the same contact sheet even as the optics pull back on mobile.
+export function rollingSheet(canvas:HTMLCanvasElement,w:number,h:number,limit:number){
+  if(!rollingAvailable())return;
+  const scale=Math.min(limit/Math.max(w,h),2,Math.sqrt(1600000/(w*h)));
+  const width=Math.round(w*scale),height=Math.round(h*scale);
+  if(canvas.width===width && canvas.height===height)return;
+  canvas.width=width;canvas.height=height;
+  const c=canvas.getContext("2d",{alpha:false})!;
+  c.imageSmoothingQuality="high";
+  const gap=Math.max(Math.min(width,height)*.0036,1.28*scale);
+  const tile=spares.naturalWidth/4;
+  for(const {id,frame:[x,y,b,d]} of layout(w/h)){
+    const roll=rolls[id];if(!roll)continue;
+    const n=roll.cell,ratio=cropRatios[n];
+    const left=x*width+gap/2,top=y*height+gap/2,fw=b*width-gap,fh=d*height-gap;
+    const du=Math.min(1,fw/fh/ratio),dv=Math.min(1,fh/fw*ratio);
+    const sx=(n%4+.5*(1-du))*tile;
+    const sy=(Math.floor(n/4)+(.5+(n===9?.08:0))*(1-dv))*tile;
+    c.save();
+    c.beginPath();c.roundRect(left,top,fw,fh,gap*.64);c.clip();
+    c.drawImage(spares,sx,sy,du*tile,dv*tile,left,top,fw,fh);
+    const g=c.createLinearGradient(0,top,0,top+fh);
+    g.addColorStop(0,"#10090033");g.addColorStop(.11,"#10090000");
+    g.addColorStop(.58,"#0306070a");g.addColorStop(1,id<14?"#030607ae":"#03060746");
+    c.fillStyle=g;c.fillRect(left,top,fw,fh);
+    c.strokeStyle="#e1c19267";c.lineWidth=gap*.27;c.stroke();c.restore();
   }
 }
 
 // Software projection uses the same camera and mount.
 export function paintFilm(c: CanvasRenderingContext2D, sheet: HTMLCanvasElement, captions: HTMLCanvasElement,
-  w: number, h: number, t: number, lens?: {x:number;y:number;r:number}) {
+  w: number, h: number, t: number, album:number, second:HTMLCanvasElement, newInk:HTMLCanvasElement, roll:HTMLCanvasElement, lens?: {x:number;y:number;r:number}) {
   const view=viewfinder(t);
   const radius=Math.hypot(w,h)*.54;
   const extent=lens && t>cameraStartMs/1000 ? lens.r/.92 : radius;
@@ -197,7 +203,29 @@ export function paintFilm(c: CanvasRenderingContext2D, sheet: HTMLCanvasElement,
   c.rect(0,h/2-open,w,2*open);
   c.clip();
   c.drawImage(sheet,x-dw*view.x,y-dh*(1-view.y),dw,dh);
-  c.globalAlpha=opacity*smooth((t-2.65)/.55)*(1-smooth((t-3.87)/.48));
-  if(c.globalAlpha>0) c.drawImage(captions,x-dw*view.x,y-dh*(1-view.y),dw,dh);
+  const title=opacity*smooth((t-2.43)/.59)*(1-smooth((t-3.93)/.50));
+  c.globalAlpha=title;
+  const left=x-dw*view.x, top=y-dh*(1-view.y);
+  for(const {id,frame:[a,b,s,h0]} of layout(w/h)){
+    const cut=changes[id];
+    const extra=rollingAvailable()?rolls[id]:undefined;
+    const r=cut&&fresh.naturalWidth?smooth((album-cut.at)/pullDuration):0;
+    const a2=extra?smooth((album-extra.at)/extra.length):0;
+    const x0=left+dw*a, y0=top+dh*b, fw=dw*s, fh=dh*h0;
+    const draw=(texture:HTMLCanvasElement,lo:number,hi:number,dy:number,level:number)=>{
+      if(hi<=lo || level<=0)return;
+      c.save();c.beginPath();c.rect(x0,y0+fh*lo,fw,fh*(hi-lo));c.clip();
+      c.globalAlpha=level;
+      c.drawImage(texture,left,top+fh*dy,dw,dh);
+      c.restore();
+    };
+    if(extra?.first && a2<1)draw(roll,0,1-a2,-.13*a2,opacity);
+    if(r>0)draw(second,1-r,1,.13*(1-r),opacity);
+    if(extra&&!extra.first && a2>0)draw(roll,1-a2,1,.13*(1-a2),opacity);
+    if(id<filmFrames.length && title>0){
+      draw(captions,0,1,0,title*(1-smooth(r/.06))*(extra&&!extra.first ? 1-smooth(a2/.08) : 1));
+      draw(newInk,0,1,0,title*smooth((r-.53)/.42));
+    }
+  }
   c.restore();
 }

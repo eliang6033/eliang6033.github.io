@@ -34,7 +34,7 @@ vec4 projectionRoom(vec2 p, vec4 subject) {
   vec3 room=vec3(.018,.022,.024);
   float striae=.86+.082*sin(angle*37.)+.044*sin(angle*80.)+.04*sin(angle*174.);
   float specks=projectorDust(p,42.,190.)+.52*projectorDust(p,22.,121.);
-  room+=ivory*(.46*beam*striae+.16+.5*specks)*light;
+  room+=ivory*(.46*beam*striae+.16+.5*specks)*light*(1.-.64*lightPass());
   room+=amber*(.043+.078*specks)*poolAt(p,vec2(.095,.57),vec2(.23,.51));
   room+=vec3(.024,.043,.054)*poolAt(p,vec2(.84,.51),vec2(.33,.43));
   room+=amber*(.28*outOfFocus(p,.902,.47,.017,.38)+.13*outOfFocus(p,.939,.473,.011,.38)+.051*outOfFocus(p,.856,.467,.021,.64));

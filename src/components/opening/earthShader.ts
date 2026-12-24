@@ -35,7 +35,10 @@ export const earthShader = `
 
      // Keep the map's terrain, snow and shallow water variation. Only the
      // ocean receives the broad, reflected streak of sunlight.
-     vec3 sunDirection = normalize(vec3(-.69,.48,.65));
+     // The terminator rolls in from the same direction as the catchlight.
+     // At the sensor handoff the planet is back at its original exposure.
+     float dawn=sunElevation();
+     vec3 sunDirection = normalize(mix(vec3(sunriseAxis,-.89),vec3(-.69,.48,.65),dawn));
      float incidence = dot(normal,sunDirection);
      float sea = 1.-smoothstep(.06,.145,map.g);
      vec3 land = vec3(.09,.22,.16) + map*vec3(.86,.73,.63);
@@ -55,10 +58,14 @@ export const earthShader = `
                        smoothstep(-.19,.14,incidence));
      lit = mix(lit,clouds,cover*.86);
 
+     float amber=(1.-dawn)*smoothstep(-.065,.185,incidence);
+     lit*=mix(vec3(1.),vec3(1.22,.882,.62),amber);
+     lit+=lampGold*.21*falloff((incidence-.102)*5.9)*(1.-dawn)*(.58+.42*cover);
      float grazing = 1.-normal.z;
      float path = grazing*grazing;
      float scatter = .075+.925*smoothstep(-.38,.53,incidence);
-     lit = mix(lit,vec3(.53,.8,.75)*scatter,.044+.49*path);
+     vec3 air=mix(vec3(.53,.8,.75),vec3(1.,.68,.34),amber);
+     lit = mix(lit,air*scatter,.044+.49*path);
      return lit + vec3(.59,.94,.89)*scatter*.49*path*path*path;
    }
 `;

@@ -1,5 +1,4 @@
 import { filmFrames } from "../../config/introContent";
-import { filmMargin, filmStrips } from "./filmPosition";
 
 // Trim each negative independently of its position on the responsive strips.
 const trims: Record<typeof filmFrames[number]["name"], string> = {
@@ -27,28 +26,8 @@ const trims: Record<typeof filmFrames[number]["name"], string> = {
   "Napa Valley": "roll=.012; sat+=.01;",
 };
 
-// Compile the same cuts used by printSheet once, without another GPU texture.
-function stripLookup(rows: typeof filmStrips.landscape) {
-  return rows.map((strip, row) => {
-    let right = filmMargin;
-    const cuts = strip.map(([index, weight], column) => {
-      right += (1 - 2 * filmMargin) * weight / 100;
-      return column === strip.length - 1 ? index : `x < ${right.toFixed(6)} ? ${index} : `;
-    });
-    const side = row - Math.floor((rows.length - 1) / 2);
-    return `if (side == ${side}.) return ${cuts.join("")};`;
-  }).join("\n");
-}
-
 export const filmGrade = `
-int negativeIndex(float x, float side) {
-  if (filmCount() == 3.) { ${stripLookup(filmStrips.landscape)} }
-  else if (filmCount() == 4.) { ${stripLookup(filmStrips.square)} }
-  else { ${stripLookup(filmStrips.portrait)} }
-  return -1;
-}
-
-vec3 gradePrint(vec3 lit, vec3 base, float x, float side, float r2) {
+vec3 gradePrint(vec3 lit, vec3 base, int shot, float side, float r2) {
   const vec3 luma=vec3(.2126,.7152,.0722);
   float v=dot(base,luma);
   float toe=smoothstep(.025,.23,v);
@@ -59,7 +38,6 @@ vec3 gradePrint(vec3 lit, vec3 base, float x, float side, float r2) {
   float sat=.09+.10*strength;
   float roll=.015;
   vec3 dye=vec3(1.);
-  int shot=negativeIndex(x,side);
   ${filmFrames.map(({name}, i) => `if (shot == ${i}) { ${trims[name]} }`).join(" else ")}
 
   float mid=toe*(1.-high);
