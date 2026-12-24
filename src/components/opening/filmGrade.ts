@@ -11,19 +11,19 @@ const trims: Record<typeof filmFrames[number]["name"], string> = {
   Copenhagen: "sat+=.32; roll=.023; dye=vec3(1.016,1.,1.035);",
   Singapore: "sat+=.02; roll=.022;",
   Xinjiang: "roll=.012; sat+=.125; dye=vec3(.967,1.021,1.048);",
-  Versailles: "sat-=.055; roll=.022;",
+  Guizhou: "roll=.04; sat+=.065;",
   Berlin: "roll=.083; dye=vec3(1.065,1.024,.997);",
   Arizona: "relight=1.; roll=.002; sat=-.004;",
   Alberta: "sat+=.06; roll=.012; dye=vec3(.98,1.015,1.055);",
-  Heilongjiang: "roll=.022; dye=vec3(.962,1.01,1.057);",
-  "Bryce Canyon": "roll=.019; sat-=.04;",
+  Heilongjiang: "roll=.026; sat-=.10;",
+  "Nikkō": "roll=.018; sat-=.055;",
   Yellowstone: `
     float poolBlue=smoothstep(.018,.155,base.b-base.r);
     roll=.007;
     sat+=.045+.19*poolBlue;
     dye=mix(vec3(1.,.997,.995),vec3(.82,1.012,1.057),poolBlue);`,
-  "Zaanse Schans": "roll=.034; dye=vec3(.987,1.045,1.022);",
-  "Napa Valley": "roll=.012; sat+=.01;",
+  "Big Sur": "roll=.03;",
+  "Inner Mongolia": "roll=.014; sat-=.035;",
 };
 
 export const filmGrade = `
@@ -34,7 +34,7 @@ vec3 gradePrint(vec3 lit, vec3 base, int shot, float side, float r2) {
   float high=smoothstep(.45,.98,v);
   float chroma=max(max(base.r,base.g),base.b)-min(min(base.r,base.g),base.b);
   float strength=1.-smoothstep(.20,.56,chroma);
-  float relight=mix(1.,1.14,step(.5,abs(side)))+.27*r2;
+  float relight=mix(1.,1.14,side)+.27*r2;
   float sat=.09+.10*strength;
   float roll=.015;
   vec3 dye=vec3(1.);

@@ -2,13 +2,13 @@
 // Keep a few frames stable through each beat. No random timers on replay.
 type Exposure={cell:number;name:string;country:string;aspect:number;x:number;y:number;at:number}
 export const changes:Record<number,Exposure>={
-  0:{cell:0,name:"Guangzhou",country:"China",aspect:.75,x:.506,y:.32,at:3.24},
-  11:{cell:5,name:"",country:"",aspect:.74915,x:.50,y:.47,at:4.60},
-  6:{cell:2,name:"Louvre",country:"France",aspect:.75,x:.50,y:.40,at:3.52},
-  3:{cell:3,name:"Königssee",country:"Germany",aspect:4/3,x:.5,y:.55,at:2.92},
-  10:{cell:4,name:"",country:"",aspect:.75,x:.5,y:.41,at:3.95},
-  9:{cell:1,name:"",country:"",aspect:.74915,x:.5,y:.50,at:4.31},
-  12:{cell:6,name:"",country:"",aspect:4/3,x:.50,y:.61,at:5.06},
+  0:{cell:0,name:"Tokyo",country:"Japan",aspect:0.66667,x:0.55,y:0.18,at:3.24},
+  11:{cell:5,name:"",country:"",aspect:1.5,x:0.54,y:0.45,at:4.60},
+  6:{cell:2,name:"",country:"",aspect:0.75,x:0.5,y:0.38,at:3.52},
+  3:{cell:3,name:"",country:"",aspect:0.75,x:0.5,y:0.52,at:2.92},
+  10:{cell:4,name:"",country:"",aspect:0.75,x:0.5,y:0.65,at:3.95},
+  9:{cell:1,name:"",country:"",aspect:1.5,x:0.5,y:0.16,at:4.31},
+  12:{cell:6,name:"",country:"",aspect:0.75,x:0.6,y:0.5,at:5.06},
 };
 export const pullDuration=.98;
 
@@ -31,12 +31,6 @@ export const rolls:Record<number,Roll>={
 
 export const slotCount = 14 + 43;
 export const atlasColumns = 10;
-
-// One recognizable view of each landmark on the reading-size print.
-// Replace the secondary harbour, pool, prairie and river views in the border.
-export const borderOverrides: Partial<Record<number, number>> = {
-  18: 8, 26: 17, 29: 84, 33: 47, 34: 20, 46: 29, 53: 39, 54: 92,
-};
 
 // Only the pullback uses dissolves. Stagger the large prints, allowing the
 // labelled exposures already in progress to finish before they dissolve.

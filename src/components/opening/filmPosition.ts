@@ -1,7 +1,7 @@
 import moreUrl from "../../assets/folio/beyond.webp";
 import rollingUrl from "../../assets/folio/more-frames.webp";
 import pullbackUrl from "../../assets/folio/pullback.webp";
-import { atlasColumns, borderOverrides, burstFrame, changes, dissolveAt, pullDuration, rolls, settleDuration } from "./newExposures";
+import { atlasColumns, burstFrame, changes, dissolveAt, pullDuration, rolls, settleDuration } from "./newExposures";
 import extras from "../../assets/folio/afterimage.webp";
 import { layout } from "./contactField";
 import { filmFrames } from "../../config/introContent";
@@ -27,13 +27,13 @@ export function filmTimeMs(elapsed: number) {
   return elapsed + filmTrimMs*smooth((elapsed-340)/2740);
 }
 
-const ratios=[0.75,0.75,1.33484,0.75,0.74915,0.75,0.75,0.75,0.75,0.75,1.33333,0.75,0.75,1.33333,0.75,1,0.75,1.33333,0.75,0.75,0.75,0.75,0.75,0.75,0.75,1.28122,0.75,0.75,1.33333,1.33333,1.33333,0.75,0.75,1.5,0.75,0.5625,0.75,0.75,0.75,0.75,0.75,0.75,0.75];
+const ratios=[0.75,1.5,1.5,0.74915,0.75,0.75,0.95015,0.75,1.5,1.5,1.5,0.75,1.5,0.75,0.75,0.75,0.75,1.5,0.75,0.75,1.5,0.75,0.75,0.75,1.5,0.75,0.75,0.75,0.75,0.75,0.75,1.33484,1.5,1.33333,0.70885,0.75,0.75,1.33333,0.75,0.75,0.75,0.75,0.75];
 let echoes:HTMLImageElement|undefined;
 const fresh=new Image();
 const spares=new Image();
 export const burstAtlas = new Image();
 export const pullbackAvailable = () => !!burstAtlas.naturalWidth;
-const cropRatios=[0.74915,1.5,0.75,0.75,0.75,0.75,0.75,0.75,0.75,1.33333,0.75,1.33333,0.75,0.75,0.75,0.74915];
+const cropRatios=[0.75,0.75,0.75,0.75,0.75,1.5,1,0.75,0.75,1.5,0.75,1,1,1,1,0.74915];
 export const rollingAvailable=()=>!!spares.naturalWidth;
 export const nextRollAvailable=()=>!!fresh.naturalWidth;
 export async function preparePrint(stock:HTMLImageElement) {
@@ -81,15 +81,14 @@ export function printSheet(canvas: HTMLCanvasElement, stock: HTMLImageElement,
     const swap=next?changes[idx]:undefined;
     if(next&&!swap)continue;
     const frameInfo=swap??filmFrames[idx];
-    const border = !main && pullbackAvailable() ? borderOverrides[idx] : undefined;
-    const src=next?fresh:main?stock:border!==undefined?burstAtlas:echoes;
+    const src=next?fresh:main?stock:echoes;
     if(!src?.naturalWidth)continue;
-    const n=border ?? swap?.cell ?? (main ? idx : idx-filmFrames.length);
-    const cols=main?4:border!==undefined?atlasColumns:8;
+    const n=swap?.cell ?? (main ? idx : idx-filmFrames.length);
+    const cols=main?4:8;
     const tile=src.naturalWidth/cols;
-    const aspect=main?frameInfo.aspect:border!==undefined?1:ratios[n];
+    const aspect=main?frameInfo.aspect:ratios[n];
     const x=main?frameInfo.x:.5;
-    const fy=main?frameInfo.y:([0,1,3,6,20].includes(n)?.31:.5);
+    const fy=main?frameInfo.y:(n===38?.3:.5);
     const bx=width*frame[0]+gap/2,by=height*frame[1]+gap/2;
     const fw=width*frame[2]-gap,hh=height*frame[3]-gap;
     const du=Math.min(1,fw/hh/aspect),dv=Math.min(1,hh/fw*aspect);
@@ -112,7 +111,7 @@ export function printSheet(canvas: HTMLCanvasElement, stock: HTMLImageElement,
     shade.addColorStop(0,"#1009004d");
     shade.addColorStop(.06,"#100b0909");
     shade.addColorStop(.42,"#00000000");
-    shade.addColorStop(.8,main?"#0306074d":"#03060717");
+    shade.addColorStop(.8,main?"#03060772":"#03060717");
     shade.addColorStop(1,main?"#050708bc":"#05070837");
     c.fillStyle=shade;
     c.fillRect(bx,by,fw,hh);

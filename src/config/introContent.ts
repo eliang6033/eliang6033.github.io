@@ -6,15 +6,15 @@ export const filmFrames = [
   { name: "Copenhagen", country: "Denmark", aspect: 4/3, x: .51, y: .50 },
   { name: "Singapore", country: "", aspect: 4/3, x: .37, y: .28 },
   { name: "Xinjiang", country: "China", aspect: .75, x: .546, y: .777 },
-  { name: "Versailles", country: "France", aspect: 4/3, x: .98, y: .135 },
+  { name: "Guizhou", country: "China", aspect: 0.75013, x: 0.6, y: 0.58 },
   { name: "Berlin", country: "Germany", aspect: .75, x: .652, y: .477 },
   { name: "Arizona", country: "USA", aspect: .75, x: .50, y: .44 },
   { name: "Alberta", country: "Canada", aspect: .97, x: .5, y: .68 },
-  { name: "Heilongjiang", country: "China", aspect: 4/3, x: .62, y: .56 },
-  { name: "Bryce Canyon", country: "USA", aspect: .75, x: .47, y: .49 },
+  { name: "Heilongjiang", country: "China", aspect: 1.5007, x: 0.57, y: 0.7 },
+  { name: "Nikkō", country: "Japan", aspect: 0.75, x: 0.4, y: 1 },
   { name: "Yellowstone", country: "USA", aspect: .75, x: .01, y: .294 },
-  { name: "Zaanse Schans", country: "Netherlands", aspect: .75, x: .583, y: .466 },
-  { name: "Napa Valley", country: "USA", aspect: .75, x: .38, y: .24 },
+  { name: "Big Sur", country: "USA", aspect: 0.75, x: 0.48, y: 0.5 },
+  { name: "Inner Mongolia", country: "China", aspect: 0.74972, x: 0.4, y: 0.62 },
 ] as const;
 
 // Controls for the opening sequence; the same labels apply to its static fallback.
