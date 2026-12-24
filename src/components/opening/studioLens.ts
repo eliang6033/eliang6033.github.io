@@ -1,8 +1,7 @@
-import { flightPass } from "./flightPass";
 import { changes, rolls, slot, slotCount } from "./newExposures";
 import { layout } from "./contactField";
 import * as T from "three";
-import { cellsPerRadius, lensPixelStart } from "./pixelGrid";
+import { cellsPerRadius, earthPixelMix } from "./pixelGrid";
 import { projectionRoom } from "./projectionRoom";
 import { filmShader } from "./travelFilm";
 import { cameraStartMs, filmScale, viewfinder, nextRollAvailable, rollingAvailable } from "./filmPosition";
@@ -23,9 +22,6 @@ const lens = `
   uniform vec2 texel;
   uniform float travel, rise, sampleMix;
   uniform vec4 grid;
-  uniform sampler2D planeImage;
-  uniform vec4 flightBox;
-  uniform float flightMix, flightSoftness;
   ${filmShader}
   ${projectionRoom}
   vec4 spectator(){
@@ -115,24 +111,6 @@ const lens = `
   void main(){
     vec4 frame=runningTime<pullStart ? vec4(develop(coord,vec2(0.),0.),1.)
       : filmInGlass(coord,projectionRoom(coord,spectator()));
-    if (flightMix>0.) {
-      vec2 local=(coord-flightBox.xy)*flightBox.zw + .5;
-      if(max(abs(local.x-.5),abs(local.y-.5)) < .5){
-        // Integrate the lit airframe through the same soft glass as Earth.
-        // Filter premultiplied samples, so neither a white outline nor a dark
-        // fringe appears on the night side. No previous-frame history.
-        vec4 metal=vec4(0.);
-        for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
-          float w=(i==0?.5:.25)*(j==0?.5:.25);
-          metal+=w*texture2D(planeImage,local+vec2(float(i),float(j))*flightSoftness);
-        }
-        vec3 paint=sqrt(metal.rgb/max(.001,metal.a));
-        vec3 ambient=textureLod(photograph,coord,0.).rgb;
-        vec3 air=vec3(.033,.066,.062)+ambient*.13;
-        paint=paint*.87+air;
-        frame.rgb=mix(frame.rgb,paint,metal.a*flightMix);
-      }
-    }
     gl_FragColor=vec4(transmission(coord,frame.rgb),frame.a);
   }
 `;
@@ -143,11 +121,9 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
   const quad = new T.PlaneGeometry(2,2);
   const film = new T.Scene();
   const texel = new T.Vector2(), viewport = new T.Vector2();
-  const airliner = flightPass(renderer);
   const optics = new T.ShaderMaterial({
     vertexShader:fullscreen, fragmentShader:lens, depthWrite:false,depthTest:false,
     uniforms:{
-      ...airliner.uniforms,
       rollPlate:{value:rollPlate},nextPrint:{value:nextPrint},albumTime:{value:0},
       gates:{value:Array.from({length:slotCount},()=>new T.Vector4(0,1,99,99))},
       durations:{value:new Float32Array(slotCount).fill(1)},
@@ -193,7 +169,7 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
     const view=viewfinder(elapsed);
     optics.uniforms.gateView.value.set(view.x,view.y,view.size);
     optics.uniforms.grid.value.set(x/width,1-y/height,pitch/width,pitch/height);
-    optics.uniforms.sampleMix.value=T.MathUtils.smoothstep(t,lensPixelStart,.646);
+    optics.uniforms.sampleMix.value=earthPixelMix(t);
     optics.uniforms.travel.value=1.-T.MathUtils.smootherstep(t,-.697,-.468)+T.MathUtils.smoothstep(t,.096,.393);
     optics.uniforms.rise.value=T.MathUtils.smoothstep(t,.56,.73);
     // Warm up both passes under black, then leave the covered robot idle.
@@ -203,11 +179,9 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
       renderer.setRenderTarget(null);
       plateReady=true;
     }
-    airliner.render(album,x,y,radius,width,height);
     renderer.render(film,camera);
   }
   function dispose(){
-    airliner.dispose();
     quad.dispose();optics.dispose();image.dispose();
   }
   return {resize,registerFilm,shoot,dispose};

@@ -22,7 +22,7 @@ export default function Opening({ onClose }: { onClose: () => void }) {
         <canvas className="opening-model" aria-hidden="true" hidden />
         <canvas className="opening-glass" role="img" aria-label={copy.scene} />
         <p className="opening-stanza opening-past">{visitedCountryCodes.length} countries <i>so far.</i></p>
-        <p className="opening-stanza opening-future">Still <i>exploring.</i></p>
+        <p className="opening-stanza opening-future">{copy.filmTitle.lead} <i>machines see.</i></p>
         <div className="opening-exposure" aria-hidden="true" />
         <p className="opening-film-title">
           <span className="chapter-marker">{copy.filmTitle.marker}</span>

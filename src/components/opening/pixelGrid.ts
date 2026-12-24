@@ -2,7 +2,12 @@
 // coincides with the centre of a cell, even while the camera is moving.
 export const cellsPerRadius = 28;
 export const portraitAxis = .405;
-export const lensPixelStart = .525;
+
+// Shutter progress, not wall time: a faint grid at sunrise, half revealed
+// as "The world machines see." becomes legible, resolved before it fades.
+export function earthPixelMix(t: number) {
+  return smooth((t - .16) / (.475 - .16));
+}
 
 // Spatial noise, never frame noise: dragging the timeline backwards returns
 // every point to exactly the same position and size.

@@ -1,11 +1,9 @@
-import jetAngles from "../../assets/folio/airliner-still.webp";
-import { flyby } from "./overHorizon";
 import widePoster from "../../assets/folio/valley-fallback-wide.webp";
 import tallPoster from "../../assets/folio/valley-fallback-tall.webp";
 import { loadEarthSurface } from "../../data/earthSurface";
 import type { buildObserver, LensTarget } from "./observer";
 import { createPortraitReveal } from "./portraitReveal";
-import { lensPixelStart, portraitAxis } from "./pixelGrid";
+import { cellsPerRadius, earthPixelMix, portraitAxis } from "./pixelGrid";
 import { createTextReveal, typeDurationMs } from "./textReveal";
 import { cameraStartMs, filmTrimMs, filmTimeMs, paintFilm, printSheet, preparePrint, projectorMs, rollingSheet } from "./filmPosition";
 
@@ -43,7 +41,8 @@ function sourceTime(elapsedMs: number) {
 }
 
 const leadInMs = 3500, orbitMs = 4650;
-const skipEndMs = leadInMs + lensPixelStart * orbitMs;
+// The controls and camera follow the handoff to the face, not the first Earth dots.
+const skipEndMs = leadInMs + .525 * orbitMs;
 const nameStartMs = leadInMs + 2780;
 const cameraEndMs = leadInMs + 4700;
 function cameraTime(sourceMs: number) {
@@ -86,7 +85,6 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   const locks = new AbortController();
   const { signal } = locks;
   let rig: ReturnType<typeof buildObserver> = null;
-  let backupPlane: HTMLImageElement | undefined;
   let surface: HTMLImageElement | undefined;
   let target: LensTarget = { x: 0, y: 0, radius: 1 };
   let portraitBox: DOMRect | undefined;
@@ -155,7 +153,8 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     reflected = { x:cx+(rx-x)*scale, y:cy+(ry-y)*scale, r:r*scale*.92 };
     return { x:cx, y:cy, rx:r*scale };
   }
-  function reflectStill(c: CanvasRenderingContext2D, eye: Lens, image: HTMLImageElement, focus: number, longitude: number) {
+  let sensor: CanvasPattern | null = null;
+  function reflectStill(c: CanvasRenderingContext2D, eye: Lens, image: HTMLImageElement, focus: number, longitude: number, pixels: number) {
     // A small, clipped reflection if WebGL isn't available. No second renderer.
     const r = eye.rx * .79;
     c.save();
@@ -169,6 +168,27 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     light.addColorStop(0,"#92dcc87a"); light.addColorStop(.59,"#20654659");
     light.addColorStop(.94,"#071e1c99"); light.addColorStop(1,"#95ddc2c4");
     c.fillStyle = light; c.fillRect(-r,-r,r*2,r*2);
+    // One reusable perforated tile for the non-WebGL lens. Centre the first
+    // dot on the optical axis so the portrait picks up the same grid.
+    if (pixels > 0 && !sensor) {
+      const tile = document.createElement("canvas");
+      tile.width = tile.height = 32;
+      const ink = tile.getContext("2d")!;
+      ink.fillStyle = "#1f3c32";
+      ink.rect(0,0,32,32);
+      ink.arc(16,16,12,0,Math.PI*2);
+      ink.fill("evenodd");
+      sensor = c.createPattern(tile,"repeat");
+    }
+    if (sensor && pixels > 0) {
+      const pitch = r / cellsPerRadius;
+      c.translate(-pitch/2, -pitch/2);
+      c.scale(pitch/32,pitch/32);
+      c.globalAlpha *= pixels;
+      c.fillStyle = sensor;
+      const size = cellsPerRadius*32;
+      c.fillRect(-size,-size,2*size+32,2*size+32);
+    }
     c.restore();
   }
   // A low-cost version of the same grazing light for the two-dimensional
@@ -231,7 +251,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
 
     past.style.opacity=String(ease(elapsedMs,2180,2740)*(1-ease(elapsedMs,5240,5830)));
     future.style.opacity=String(ease(elapsedMs,8760,9340)*(1-ease(elapsedMs,10530,10910)));
-    // Both controls stay available until the pixel reveal.
+    // Both controls stay available through the start of the Earth dissolve.
     if (!controls.hidden && ms >= skipEndMs - 350) {
       controls.style.setProperty("--control-opacity", String(1 - ease(ms, skipEndMs - 350, skipEndMs)));
       if (ms >= skipEndMs) {
@@ -268,14 +288,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     if (glassPainted) ctx!.clearRect(0,0,width,height);
     const reflection = !rig && t < .828 && focus > 0 ? surface : null;
     const printing = printOnCanvas && ms < leadInMs + 1250;
-    // With WebGL unavailable, replay poses rendered from the same mesh.
-    if (!rig && elapsedMs>4200 && !backupPlane) {
-      backupPlane = new Image();
-      backupPlane.src = jetAngles;
-    }
-    const flight = !rig && surface && backupPlane?.naturalWidth
-      ? flyby(elapsedMs/1000, eye.rx*.8, width) : undefined;
-    glassPainted = !!reflection || printing || !!flight;
+    glassPainted = !!reflection || printing;
     if (printing) {
       if (!contact) {
         contact = {sheet:document.createElement("canvas"), labels:document.createElement("canvas"),second:document.createElement("canvas"),roll:document.createElement("canvas"),newInk:document.createElement("canvas")};
@@ -283,18 +296,8 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
       }
       paintFilm(ctx!,contact.sheet,contact.labels,width,height,sourceMs/1000,elapsedMs/1000,contact.second,contact.newInk,contact.roll,reflected);
     }
-    if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude);
+    if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude,earthPixelMix(t));
     if (!rig && glassPainted) fallbackLight(ctx!,eye,sourceMs/1000);
-    if (flight && backupPlane) {
-      const pose = Math.round(flight.phase*47);
-      const tile = backupPlane.naturalWidth/8;
-      const span = flight.length*1.425;
-      ctx!.save();
-      ctx!.globalAlpha = flight.opacity;
-      ctx!.drawImage(backupPlane,pose%8*tile,Math.floor(pose/8)*tile,tile,tile,
-        eye.x+flight.x-span/2,eye.y+flight.y-span/2,span,span);
-      ctx!.restore();
-    }
   }
   function tick(now: number) {
     frame = 0;
