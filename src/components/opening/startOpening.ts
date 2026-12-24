@@ -60,6 +60,8 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   let reflected: { x:number; y:number; r:number } | undefined;
   const model = stage.querySelector<HTMLCanvasElement>(".opening-model")!;
   const glass = stage.querySelector<HTMLCanvasElement>(".opening-glass")!;
+  const controls = stage.querySelector<HTMLElement>(".opening-controls")!;
+  const toggle = stage.querySelector<HTMLButtonElement>(".opening-toggle")!;
   const skip = stage.querySelector<HTMLButtonElement>(".opening-skip")!;
   const ctx = glass.getContext("2d");
   if (!ctx) { onClose(); return; }
@@ -77,7 +79,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   let width = 1, height = 1, position = 0;
   // Include initial shader/texture setup in the visible running time.
   let previous = performance.now(), visibleMs = 0;
-  let frame = 0;
+  let frame = 0, paused = false;
   let eye: Lens | null = null, lastRigT = -1;
   let glassPainted = false;
   const priorFocus = document.activeElement;
@@ -183,12 +185,12 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     exposure.style.opacity = String(1 - smooth(0, 790, exposureMs));
     filmTitle.style.opacity = String(1 - ease(exposureMs, 550, 1060));
 
-    // Skip is visible even before the film is ready. Fade it only at the pixel reveal.
-    if (!skip.hidden && ms >= skipEndMs - 350) {
-      skip.style.opacity = String(1 - ease(ms, skipEndMs - 350, skipEndMs));
+    // Both controls stay available until the pixel reveal.
+    if (!controls.hidden && ms >= skipEndMs - 350) {
+      controls.style.setProperty("--control-opacity", String(1 - ease(ms, skipEndMs - 350, skipEndMs)));
       if (ms >= skipEndMs) {
-        if (document.activeElement === skip) stage.focus({ preventScroll: true });
-        skip.hidden = true;
+        if (controls.contains(document.activeElement)) stage.focus({ preventScroll: true });
+        controls.hidden = true;
       }
     }
 
@@ -232,7 +234,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   }
   function tick(now: number) {
     frame = 0;
-    if (!live || completing || document.hidden) return;
+    if (!live || completing || document.hidden || paused) return;
     const dt = previous ? Math.max(now - previous,0) : 0;
     previous = now;
     visibleMs += dt;
@@ -255,12 +257,33 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     try { draw(position); } catch { finish(); return; }
     schedule();
   }
-  function schedule() { if (!document.hidden && !frame && live && !completing) frame = requestAnimationFrame(tick); }
+  function schedule() {
+    if (!paused && !document.hidden && !frame && live && !completing) frame = requestAnimationFrame(tick);
+  }
+  function togglePlayback() {
+    paused = !paused;
+    stage.classList.toggle("is-paused", paused);
+    if (paused) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    } else {
+      previous = performance.now();
+      schedule();
+    }
+  }
+  toggle.addEventListener("click", togglePlayback, { signal });
   skip.addEventListener("click", finish, { signal });
   document.addEventListener("keydown", e => {
-    if (e.key === "Tab" && !stage.hidden && !skip.hidden) {
+    if (e.key === "Tab" && !stage.hidden && !controls.hidden) {
       e.preventDefault();
-      skip.focus({ preventScroll: true });
+      const active = document.activeElement;
+      const next = active === toggle || (active !== skip && e.shiftKey) ? skip : toggle;
+      next.focus({ preventScroll: true });
+    }
+    // Let focused buttons handle Space natively, including Skip.
+    if (e.code === "Space" && !controls.hidden && e.target === stage && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      if (!e.repeat) togglePlayback();
     }
     if (e.key === "Escape" && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();

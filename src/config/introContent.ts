@@ -23,5 +23,7 @@ export const introContent = {
   filmTitle: { marker: "Prologue", lead: "The world", emphasis: "I see." },
   scene: "The camera pulls back from travel photographs to reveal the film reflected in one robot eye, then moves into the other eye to reveal Earth.",
   introLength: (seconds: number) => `${seconds}s intro`,
+  pause: "Pause",
+  play: "Play",
   skip: "Skip",
 } as const;
