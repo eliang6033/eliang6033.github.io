@@ -3,7 +3,8 @@ import tallPoster from "../../assets/folio/valley-fallback-tall.webp";
 import { loadEarthSurface } from "../../data/earthSurface";
 import type { buildObserver, LensTarget } from "./observer";
 import { createPortraitReveal } from "./portraitReveal";
-import { cellsPerRadius, earthPixelMix, portraitAxis } from "./pixelGrid";
+import { cellsPerRadius, pixelSpread, portraitAxis, smooth as smoothUnit } from "./pixelGrid";
+import { earthPixelProgress, sunriseAxis } from "./firstLight";
 import { createTextReveal, typeDurationMs } from "./textReveal";
 import { cameraStartMs, filmTrimMs, filmTimeMs, paintFilm, printSheet, preparePrint, projectorMs, rollingSheet } from "./filmPosition";
 
@@ -21,8 +22,17 @@ const blackLeadMs = 200;
 const sourceDurationMs = 10000;
 const pullTrimMs = 200;
 const albumMs=2250, horizonMs=1250;
-const durationMs = sourceDurationMs - filmTrimMs - pullTrimMs + albumMs + horizonMs;
-export const introLengthSeconds = (blackLeadMs + durationMs) / 1000;
+const reelTrimMs = 2000;
+const pullbackHoldMs = 800;
+const durationMs = sourceDurationMs - filmTrimMs - pullTrimMs + albumMs + horizonMs - reelTrimMs + pullbackHoldMs;
+
+// Advance the negatives and the camera together. Return to 1x before
+// crossing to the other eye so the sunrise keeps its original timing.
+function reelTime(elapsedMs: number) {
+  // Let the lens travel more slowly without holding a still or stretching the sunrise.
+  const cameraMs = elapsedMs - pullbackHoldMs * ease(elapsedMs, 4240, 6500);
+  return cameraMs + reelTrimMs * ease(cameraMs, 1000, 5500);
+}
 
 function sourceTime(elapsedMs: number) {
   // Take time only where the film advances and the horizon opens. Integral
@@ -153,7 +163,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     reflected = { x:cx+(rx-x)*scale, y:cy+(ry-y)*scale, r:r*scale*.92 };
     return { x:cx, y:cy, rx:r*scale };
   }
-  let sensor: CanvasPattern | null = null;
+  let sensor: Path2D | undefined;
   function reflectStill(c: CanvasRenderingContext2D, eye: Lens, image: HTMLImageElement, focus: number, longitude: number, pixels: number) {
     // A small, clipped reflection if WebGL isn't available. No second renderer.
     const r = eye.rx * .79;
@@ -168,26 +178,30 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     light.addColorStop(0,"#92dcc87a"); light.addColorStop(.59,"#20654659");
     light.addColorStop(.94,"#071e1c99"); light.addColorStop(1,"#95ddc2c4");
     c.fillStyle = light; c.fillRect(-r,-r,r*2,r*2);
-    // One reusable perforated tile for the non-WebGL lens. Centre the first
-    // dot on the optical axis so the portrait picks up the same grid.
+    // Cache the perforations in grid space so the fallback can expose them
+    // with one soft gradient, centred on the same highlight (canvas y is down).
     if (pixels > 0 && !sensor) {
-      const tile = document.createElement("canvas");
-      tile.width = tile.height = 32;
-      const ink = tile.getContext("2d")!;
-      ink.fillStyle = "#1f3c32";
-      ink.rect(0,0,32,32);
-      ink.arc(16,16,12,0,Math.PI*2);
-      ink.fill("evenodd");
-      sensor = c.createPattern(tile,"repeat");
+      const n = cellsPerRadius;
+      sensor = new Path2D();
+      sensor.rect(-n-1,-n-1,2*n+2,2*n+2);
+      for (let y=-n; y<=n; y++) for (let x=-n; x<=n; x++) {
+        if (Math.hypot(x,y) > n+.5) continue;
+        sensor.moveTo(x+.375,y);
+        sensor.arc(x,y,.375,0,Math.PI*2);
+      }
     }
     if (sensor && pixels > 0) {
       const pitch = r / cellsPerRadius;
-      c.translate(-pitch/2, -pitch/2);
-      c.scale(pitch/32,pitch/32);
-      c.globalAlpha *= pixels;
-      c.fillStyle = sensor;
-      const size = cellsPerRadius*32;
-      c.fillRect(-size,-size,2*size+32,2*size+32);
+      c.scale(pitch,pitch);
+      const x = cellsPerRadius*sunriseAxis.x, y = -cellsPerRadius*sunriseAxis.y;
+      const exposure = c.createRadialGradient(x,y,0,x,y,2*cellsPerRadius);
+      for (let i=0; i<=8; i++) {
+        const delay = pixelSpread*i/8;
+        const alpha = smoothUnit((pixels-delay)/(1-pixelSpread));
+        exposure.addColorStop(i/8, `rgba(31,60,50,${alpha})`);
+      }
+      c.fillStyle = exposure;
+      c.fill(sensor,"evenodd");
     }
     c.restore();
   }
@@ -237,7 +251,13 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   }
   function draw(progress: number) {
     const elapsedMs = progress * durationMs;
-    const sourceMs = sourceTime(elapsedMs);
+    const reelMs = reelTime(elapsedMs);
+    const sourceMs = sourceTime(reelMs);
+    // Once the lens starts pulling away, run the prints independently of
+    // the dolly. This stays pause-safe because both use visible elapsed time.
+    const pullStart = 4265;
+    const album = elapsedMs <= pullStart ? reelMs / 1000
+      : (reelTime(pullStart) + elapsedMs - pullStart) / 1000;
     const ms = cameraTime(sourceMs);
     // Choose the source while it is still hidden. A late decode must not
     // switch from the fallback to a fully exposed lamp halfway through.
@@ -249,8 +269,9 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     exposure.style.opacity = String(1 - smooth(0, 790, exposureMs));
     filmTitle.style.opacity = String(1 - ease(exposureMs, 550, 1060));
 
-    past.style.opacity=String(ease(elapsedMs,2180,2740)*(1-ease(elapsedMs,5240,5830)));
-    future.style.opacity=String(ease(elapsedMs,8760,9340)*(1-ease(elapsedMs,10530,10910)));
+    // Keep a full two-second reading hold independent of the faster photo cuts.
+    past.style.opacity = String(ease(elapsedMs, 1570, 2070) * (1 - ease(elapsedMs, 4080, 4520)));
+    future.style.opacity = String(ease(reelMs, 8760, 9340) * (1 - ease(reelMs, 10530, 10910)));
     // Both controls stay available through the start of the Earth dissolve.
     if (!controls.hidden && ms >= skipEndMs - 350) {
       controls.style.setProperty("--control-opacity", String(1 - ease(ms, skipEndMs - 350, skipEndMs)));
@@ -269,7 +290,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     if (t < .828 || !eye || lastRigT < .828) {
       const fallbackZoom = smooth(.171,.813,t);
       try {
-        eye = rig?.frame(ms/1000,t,zoom,focus,longitude,softness,target,sourceMs/1000,elapsedMs/1000) ?? fallbackLens(fallbackZoom,ms);
+        eye = rig?.frame(ms/1000,t,zoom,focus,longitude,softness,target,sourceMs/1000,album) ?? fallbackLens(fallbackZoom,ms);
       } catch { showStill(); eye = fallbackLens(fallbackZoom,ms); }
       lastRigT = t;
       if (!rig) still.style.opacity = String(smooth(320,1460,ms));
@@ -291,12 +312,13 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     glassPainted = !!reflection || printing;
     if (printing) {
       if (!contact) {
-        contact = {sheet:document.createElement("canvas"), labels:document.createElement("canvas"),second:document.createElement("canvas"),roll:document.createElement("canvas"),newInk:document.createElement("canvas")};
+        const canvas = () => document.createElement("canvas");
+        contact = { sheet:canvas(), labels:canvas(), second:canvas(), roll:canvas(), newInk:canvas() };
         resizePrint();
       }
-      paintFilm(ctx!,contact.sheet,contact.labels,width,height,sourceMs/1000,elapsedMs/1000,contact.second,contact.newInk,contact.roll,reflected);
+      paintFilm(ctx!,contact.sheet,contact.labels,width,height,sourceMs/1000,album,contact.second,contact.newInk,contact.roll,reflected);
     }
-    if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude,earthPixelMix(t));
+    if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude,earthPixelProgress(sourceMs/1000));
     if (!rig && glassPainted) fallbackLight(ctx!,eye,sourceMs/1000);
   }
   function tick(now: number) {
@@ -377,7 +399,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   try { measure(); } catch { finish(); }
   // Share Journey's decoded map. A late texture fades in, or waits for replay.
   void loadEarthSurface().then(image => {
-    const t = shotTime(cameraTime(sourceTime(position * durationMs)));
+    const t = shotTime(cameraTime(sourceTime(reelTime(position * durationMs))));
     if (!live || completing || t > .37) return;
     reflectionStart = t;
     surface = image;

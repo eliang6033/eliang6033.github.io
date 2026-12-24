@@ -22,7 +22,8 @@ export const introContent = {
   title: "Introduction",
   filmTitle: { marker: "Prologue", lead: "The world", emphasis: "I see." },
   scene: "The camera pulls back from travel photographs to reveal the film reflected in one robot eye, then moves into the other eye to reveal Earth.",
-  introLength: (seconds: number) => `${seconds}s intro`,
+  // The page is interactive around 10.3s; only the type finishes behind it.
+  introLength: "10s intro",
   pause: "Pause",
   play: "Play",
   skip: "Skip",

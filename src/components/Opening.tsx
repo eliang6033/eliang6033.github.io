@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import album from "../assets/folio/contacts.webp";
 import { introContent as copy } from "../config/introContent";
 import { visitedCountryCodes } from "../data/travel";
-import { introLengthSeconds, startOpening } from "./opening/startOpening";
+import { startOpening } from "./opening/startOpening";
 import "../styles/opening.css";
 
 export default function Opening({ onClose }: { onClose: () => void }) {
@@ -46,7 +46,7 @@ export default function Opening({ onClose }: { onClose: () => void }) {
         </button>
         <button type="button" className="opening-skip">
           <span>
-            <small>{copy.introLength(introLengthSeconds)}</small>{" "}
+            <small>{copy.introLength}</small>{" "}
             {copy.skip}
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M3.5 12.5l9-9m-8 .05h8v8" />

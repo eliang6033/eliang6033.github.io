@@ -1,10 +1,11 @@
-import { changes, rolls, slot, slotCount } from "./newExposures";
+import { burstFrame, changes, rolls, slotCount } from "./newExposures";
 import { layout } from "./contactField";
 import * as T from "three";
-import { cellsPerRadius, earthPixelMix } from "./pixelGrid";
+import { cellsPerRadius, pixelSpread } from "./pixelGrid";
+import { earthPixelProgress } from "./firstLight";
 import { projectionRoom } from "./projectionRoom";
 import { filmShader } from "./travelFilm";
-import { cameraStartMs, filmScale, viewfinder, nextRollAvailable, rollingAvailable } from "./filmPosition";
+import { cameraStartMs, filmScale, viewfinder, nextRollAvailable, rollingAvailable, pullbackAvailable, burstAtlas } from "./filmPosition";
 
 // Keep the lens blur separate from antialiased silhouette coverage.
 const fullscreen = `
@@ -69,11 +70,17 @@ const lens = `
     if (sampleMix > 0.) {
       vec2 cell = (coord - grid.xy) / grid.zw;
       float iris = 1. - smoothstep(.92, 1.035, length(cell) / ${cellsPerRadius.toFixed(1)});
-      vec2 offset = cell - floor(cell + .5);
+      vec2 site = floor(cell + .5);
+      vec2 offset = cell - site;
+      // Centre the soft falloff on the sunrise. Stagger whole sensor sites,
+      // never individual fragments or frames, so the grain stays still.
+      float reach = .5 * distance(site / ${cellsPerRadius.toFixed(1)}, sunriseAxis);
+      float delay = ${pixelSpread} * clamp(reach + .22 * noiseAt(site), 0., 1.);
+      float exposure = smoothstep(delay, delay + 1. - ${pixelSpread}, sampleMix);
       float dotInk = 1. - smoothstep(.32, .43, length(offset));
       vec3 pigment = texture2D(photograph,coord-offset*grid.zw).rgb;
       vec3 paper = mix(vec3(.12,.235,.195), vec3(.91,.94,.90), rise);
-      c=mix(c,mix(paper,pigment,dotInk),sampleMix*iris);
+      c=mix(c,mix(paper,pigment,dotInk),exposure*iris);
     }
     return vec4(c*base.a,base.a);
   }
@@ -120,13 +127,17 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
   image.textures[1].format = T.RedFormat;
   const quad = new T.PlaneGeometry(2,2);
   const film = new T.Scene();
+  const finalPlate = new T.Texture(pullbackAvailable() ? burstAtlas : null);
+  finalPlate.needsUpdate = pullbackAvailable();
   const texel = new T.Vector2(), viewport = new T.Vector2();
   const optics = new T.ShaderMaterial({
     vertexShader:fullscreen, fragmentShader:lens, depthWrite:false,depthTest:false,
     uniforms:{
       rollPlate:{value:rollPlate},nextPrint:{value:nextPrint},albumTime:{value:0},
       gates:{value:Array.from({length:slotCount},()=>new T.Vector4(0,1,99,99))},
-      durations:{value:new Float32Array(slotCount).fill(1)},
+      timings:{value:Array.from({length:slotCount},()=>new T.Vector4(1,0,1,0))},
+      negatives:{value:Array.from({length:slotCount},()=>new T.Vector2(-1,-1))},
+      finalPlate:{value:finalPlate},
       photograph:{value:image.texture},focusMap:{value:image.textures[1]},
       gateView:{value:new T.Vector3()},filmTrack:{value:new T.Vector4()},coating:{value:new T.Vector2()},
       runningTime:{value:0},captions:{value:captions},aspect:{value:1},
@@ -142,11 +153,10 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
 
   function resize(w:number,h:number){
     for(const {id,frame} of layout(w/h)){
-      const index=slot(id);if(index<0)continue;
       const roll=rollingAvailable()?rolls[id]:undefined;
       const cut=nextRollAvailable()?changes[id]:undefined;
-      optics.uniforms.gates.value[index].set(1-frame[1]-frame[3],frame[3],cut?.at??99,roll?.at??99);
-      optics.uniforms.durations.value[index]=roll ? roll.length*(roll.first?-1:1) : 1;
+      optics.uniforms.gates.value[id].set(1-frame[1]-frame[3],frame[3],cut?.at??99,roll?.at??99);
+      optics.uniforms.timings.value[id].set(roll ? roll.length*(roll.first?-1:1) : 1,frame[0],frame[2],0);
     }
     const span = Math.min(5.8,h*.0058);
     texel.set(span/w,span/h);
@@ -165,11 +175,19 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
     const {width, height} = renderer.getSize(viewport);
     optics.uniforms.runningTime.value=elapsed;
     optics.uniforms.albumTime.value=album;
+    if (pullbackAvailable() && album >= 5.89 && elapsed < 8) {
+      for (let id=0;id<slotCount;id++) {
+        const frame=burstFrame(id,album);
+        if (!frame) continue;
+        optics.uniforms.negatives.value[id].set(frame.from,frame.to);
+        optics.uniforms.timings.value[id].w=frame.mix;
+      }
+    }
     optics.uniforms.aspect.value=width/height;
     const view=viewfinder(elapsed);
     optics.uniforms.gateView.value.set(view.x,view.y,view.size);
     optics.uniforms.grid.value.set(x/width,1-y/height,pitch/width,pitch/height);
-    optics.uniforms.sampleMix.value=earthPixelMix(t);
+    optics.uniforms.sampleMix.value=earthPixelProgress(elapsed);
     optics.uniforms.travel.value=1.-T.MathUtils.smootherstep(t,-.697,-.468)+T.MathUtils.smoothstep(t,.096,.393);
     optics.uniforms.rise.value=T.MathUtils.smoothstep(t,.56,.73);
     // Warm up both passes under black, then leave the covered robot idle.
@@ -182,7 +200,7 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
     renderer.render(film,camera);
   }
   function dispose(){
-    quad.dispose();optics.dispose();image.dispose();
+    finalPlate.dispose();quad.dispose();optics.dispose();image.dispose();
   }
   return {resize,registerFilm,shoot,dispose};
 }

@@ -1,4 +1,4 @@
-import { pullDuration, slotCount } from "./newExposures";
+import { atlasColumns, dissolveAt, pullDuration, settleDuration, slotCount } from "./newExposures";
 import { firstLight } from "./firstLight";
 import { filmGrade } from "./filmGrade";
 
@@ -6,10 +6,11 @@ import { filmGrade } from "./filmGrade";
 export const filmCarrier = `
 ${firstLight}
 uniform float aspect;
-uniform sampler2D captions,nextPrint,rollPlate;
+uniform sampler2D captions,nextPrint,rollPlate,finalPlate;
 uniform float albumTime;
 uniform vec4 gates[${slotCount}];
-uniform float durations[${slotCount}];
+uniform vec4 timings[${slotCount}];
+uniform vec2 negatives[${slotCount}];
 const vec3 tungsten=vec3(1.,.718,.414);
 
 float noiseAt(vec2 p) {
@@ -43,6 +44,12 @@ vec3 catchLight(vec2 p,vec2 q,float take,float t){
   return k*coat;
 }
 
+vec3 lensPrint(float cellId,vec2 crop,vec2 gradX,vec2 gradY) {
+  const float cols=${atlasColumns}.;
+  vec2 cell=vec2(mod(cellId,cols),cols-1.-floor(cellId/cols));
+  return textureGrad(finalPlate,(cell+clamp(crop,.012,.988))/cols,gradX,gradY).rgb;
+}
+
 vec3 develop(vec2 uv,vec2 q,float reveal) {
   float t=runningTime;
   vec2 p=uv-.5;
@@ -54,36 +61,65 @@ vec3 develop(vec2 uv,vec2 q,float reveal) {
   // Do not interpolate plate IDs along cut edges as the print recedes.
   ivec2 pixels=textureSize(captions,0);
   float field=texelFetch(captions,min(ivec2(coord*vec2(pixels)),pixels-1),0).g;
-  int slotId=int(floor(field*31.875+.5))-1;
+  int slotId=int(floor(field*63.75+.5))-1;
   int index=clamp(slotId,0,${slotCount-1});
   int shot=slotId<14?slotId:-1;
   float depth=shot<0?mark.b:0.;
   vec4 gate=gates[index];
-  float duration=durations[index];
+  vec4 timing=timings[index];
+  vec2 pair=negatives[index];
+  float duration=timing.x;
   bool first=duration<0. && slotId>=0;
   bool after=!first && slotId>=0 && albumTime>=gate.w;
   float named=slotId<0?0.:smoothstep(gate.z,gate.z+${pullDuration},albumTime);
   float extra=smoothstep(gate.w,gate.w+abs(duration),albumTime);
+  bool closing=slotId>=0 && pair.y>=0.;
   float advance=first||after?extra:named;
   float seam=(coord.y-gate.x)/gate.y-advance;
-  vec2 shift=vec2(0.,gate.y*(slotId>=14?.18:.13));
+  // As the iris appears, let the last few moving prints settle into the
+  // reflection instead of finishing with a hard line across the horizon.
+  float settle=after?smoothstep(${dissolveAt},${dissolveAt}+${settleDuration},albumTime):0.;
+  vec2 shift=vec2(0.,gate.y*(slotId>=14?.18:.13)*(1.-settle));
   vec2 outgoing=coord-shift*advance;
   vec2 incoming=coord+shift*(1.-advance);
-  float lift=smoothstep(.0,.055,advance)*(1.-smoothstep(.945,1.,advance));
-  float mask=advance<=0.?0.:advance>=1.?1.:1.-smoothstep(-.012,.012,seam);
-  vec2 at=mix(outgoing,incoming,mask);
+  float lift=closing?0.:(1.-settle)*smoothstep(.0,.055,advance)*(1.-smoothstep(.945,1.,advance));
+  float feather=.012+.54*settle;
+  float mask=advance<=0.?0.:advance>=1.?1.:1.-smoothstep(-feather,feather,seam);
+  mask=mix(mask,1.,settle);
+  vec2 at=closing?coord:mix(outgoing,incoming,mask);
   vec3 original=texture2D(valley,at,1.29*depth).rgb;
   vec3 replacement=texture2D(nextPrint,at).rgb;
   vec3 reserve=texture2D(rollPlate,at,1.29*depth).rgb;
-  float developed=first ? 0. : after ? named : mask;
-  float rollMix=first?1.-mask:after?mask:0.;
+  float developed=first ? 0. : (after||closing) ? named : mask;
+  float rollMix=closing?(after?1.:0.):first?1.-mask:after?mask:0.;
   vec3 base=mix(mix(original,replacement,developed),reserve,rollMix);
+  // The camera provides the motion. Dissolve two registered images without
+  // moving their horizons or running a bright seam through the reflection.
+  vec2 dx=dFdx(uv), dy=dFdy(uv);
+  if(closing) {
+    vec2 size=vec2(timing.z,gate.y);
+    vec2 cellUV=(coord-vec2(timing.y,gate.x))/size;
+    vec2 extents=size*scale;
+    vec2 fit=extents/max(extents.x,extents.y);
+    vec2 crop=.5+(cellUV-.5)*fit;
+    vec2 grad=gateView.z*fit/(size*${atlasColumns}.);
+    float shade=.94+.06*smoothstep(0.,.2,cellUV.y);
+    if(pair.x>=0. && timing.w<1.) base=lensPrint(pair.x,crop,dx*grad,dy*grad)*shade;
+    vec3 incomingPrint=lensPrint(pair.y,crop,dx*grad,dy*grad)*shade;
+    base=mix(base,incomingPrint,timing.w);
+  }
   float ink=shot<0?0.:mark.r*(1.-smoothstep(0.,.06,named))+mark.b*smoothstep(.53,.95,named);
   if(after) ink*=1.-smoothstep(0.,.08,extra);
+  if(closing) ink*=pair.x>=0.?0.:1.-timing.w;
   float side=smoothstep(.035,.215,abs(st.y-.5));
   float edgeFall=smoothstep(.32,.61,length(p*vec2(.93,1.02)));
   vec3 lit=base*(1.-.38*r2)*(1.-.114*side);
-  lit=gradePrint(lit,base,max(developed,rollMix)>.5 ? -1 : shot,side,r2);
+  int grade=max(developed,rollMix)>.5 ? -1 : shot;
+  vec3 color=gradePrint(lit,base,closing ? -1 : grade,side,r2);
+  if(closing && pair.x<0. && grade>=0 && timing.w<1.) {
+    color=mix(gradePrint(lit,base,grade,side,r2),color,timing.w);
+  }
+  lit=color;
   // Edge of the next print catches light, and shades only the frame behind it.
   lit*=1.-lift*(.23*bellCurve(seam*53.)+.145*bellCurve((seam-.035)*12.));
   lit+=lift*vec3(.16,.126,.08)*bellCurve((seam+.009)*131.);

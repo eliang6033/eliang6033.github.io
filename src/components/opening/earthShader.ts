@@ -38,7 +38,7 @@ export const earthShader = `
      // The terminator rolls in from the same direction as the catchlight.
      // At the sensor handoff the planet is back at its original exposure.
      float dawn=sunElevation();
-     vec3 sunDirection = normalize(mix(vec3(sunriseAxis,-.89),vec3(-.69,.48,.65),dawn));
+     vec3 sunDirection = sunVector(dawn);
      float incidence = dot(normal,sunDirection);
      float sea = 1.-smoothstep(.06,.145,map.g);
      vec3 land = vec3(.09,.22,.16) + map*vec3(.86,.73,.63);

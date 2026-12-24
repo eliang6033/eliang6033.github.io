@@ -3,11 +3,8 @@
 export const cellsPerRadius = 28;
 export const portraitAxis = .405;
 
-// Shutter progress, not wall time: a faint grid at sunrise, half revealed
-// as "The world machines see." becomes legible, resolved before it fades.
-export function earthPixelMix(t: number) {
-  return smooth((t - .16) / (.475 - .16));
-}
+// Most of each dot's exposure overlaps its neighbours, even across the globe.
+export const pixelSpread = .42;
 
 // Spatial noise, never frame noise: dragging the timeline backwards returns
 // every point to exactly the same position and size.
