@@ -15,13 +15,13 @@ function EntryLinks({ links = [] }: { links?: EntryLink[] }) {
 function AcademicHeading({ name, children }: { name: "publications" | "experience"; children: ReactNode }) {
   const { lead, emphasis, numeral } = siteContent.chapters[name];
   const papers = name === "publications";
-  const { publications, experienceHeading: [research, and, internships] } = siteContent.projects;
+  const { publications, experienceHeading } = siteContent.projects;
   return <div className="sectionhead">
     <div className="academic-meta">
       <p className="academic-label" id={`${name}-label`}>
         <span className="academic-number">{siteContent.chapterLabel} <b>{numeral}</b></span>
         <span aria-hidden="true">/</span>
-        <span>{papers ? publications : <>{research} {and} {initialI(internships, "internships")}</>}</span>
+        <span>{papers ? publications : initialI(experienceHeading, "internships")}</span>
       </p>
       {children}
     </div>

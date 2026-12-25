@@ -20,7 +20,7 @@ export const siteContent = {
     items: [
       { label: "Home", href: "#home" },
       { label: "Publications", href: "#research" },
-      { label: "Experience", href: "#experience" },
+      { label: "Internship", href: "#experience" },
       { label: "Travel", href: "#interests" },
       { label: "Contact", href: "#contact" },
     ],
@@ -71,7 +71,7 @@ export const siteContent = {
   projects: {
     publications: "Publications",
     authors: "Authors",
-    experienceHeading: ["Research", "&", "Internships"],
+    experienceHeading: "Internships",
     cv: "Full CV",
     ongoing: { status: "In progress", title: "Robot Failure Recovery" },
     eyebrow: "02 · Research & Internship",
