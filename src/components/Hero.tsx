@@ -33,7 +33,7 @@ export function Hero({ deferPortrait }: { deferPortrait: boolean }) {
         <SocialLinks />
       </div>
       <figure className="portrait">
-        <img width="1122" height="1402" src={deferPortrait ? undefined : portrait} alt={hero.portraitAlt} />
+        <img width="1048" height="1501" src={deferPortrait ? undefined : portrait} alt={hero.portraitAlt} />
       </figure>
       <div className="hero-scroll-hint" aria-hidden="true">
         {hero.scrollHint}
