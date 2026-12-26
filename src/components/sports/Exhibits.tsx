@@ -135,6 +135,7 @@ export function Exhibits({ preview, onPreview, onEnter }: Props) {
             {!showing && <span role="status" className="projection-loading">Loading photograph…</span>}
             <span className="booth-open" aria-hidden="true">View story <ArrowUpRight size={16} /></span>
           </a>}
+          <div className="epilogue-screen" aria-hidden="true" />
         </div>
       </div>
     </div>

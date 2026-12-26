@@ -196,9 +196,12 @@
   background:linear-gradient(155deg,#31312b,#0c100e 50%,#11120f);
   box-shadow:0 1.3em 2.6em #000a, inset 0 2px 2px #beb79948, inset 0 -3px 3px #000;
 }
+.booth-frame :is(.projection,.epilogue-screen) {
+  border-radius:1.24% / 1.65%;
+}
 .booth-frame .projection {
   position:absolute; inset:0; display:block; isolation:isolate; overflow:hidden;
-  border-radius:1.24% / 1.65%; background:#131711;
+  background:#131711;
   box-shadow:0 0 6px 3px #040907,0 0 2px 1px #e6d6b445;
 }
 /* An unlit silver screen doubles as the starter, with no preview beneath it. */
@@ -307,9 +310,6 @@
   transform:translateX(var(--edge-x)) scale(calc(1 + .72 * var(--approach)));
   opacity:calc(1 - var(--approach) * var(--approach));
 }
-[data-projecting] .booth-frame::before,
-[data-projecting] .booth-frame::after,
-[data-projecting] .booth-frame .projection { transform:var(--screen-move); }
 [data-projecting] .booth-frame::before { transition:none; }
 [data-projecting] .sport-gallery[data-powered=false] .booth-frame::before {
   color:#f8dfad; opacity:calc(.36 * var(--lamp));
@@ -317,19 +317,15 @@
 [data-projecting] .sport-gallery[data-powered=false] .booth-beam {
   transition:none; opacity:var(--lamp); scale:1 var(--lamp);
 }
-[data-projecting] .sport-gallery[data-powered=true] .booth-beam {
-  transition:none; opacity:calc(1 - .8 * var(--shutter) + .8 * var(--lamp));
-}
-[data-projecting] .projection::before,
-[data-projecting] .projection::after {
-  content:""; position:absolute; inset:0; z-index:2; pointer-events:none;
-}
-[data-projecting] .projection::before { background:#101511; opacity:var(--shutter); }
-[data-projecting] .projection::after {
-  background:
-    radial-gradient(ellipse at 50% 48%,#fffef4 8%,#f5f1dc 63%,#d6d1b6 100%);
+/* The photo, its dark mount and the wide spill stay at their native size.
+   Only this one unmasked surface travels, independent of the photo controls. */
+.epilogue-screen { display:none; }
+[data-projecting] .epilogue-screen {
+  display:block; position:absolute; inset:0; z-index:2; pointer-events:none;
+  background:#f5f1dc radial-gradient(ellipse at 50% 48%,#fffef4 8%,#f5f1dc 63%,#d6d1b6 100%);
   box-shadow:inset 0 0 1.25em #392a165c, inset 0 0 0 1px #fff9df;
-  opacity:var(--lamp);
+  will-change:transform,opacity;
+  transform:var(--screen-move); opacity:var(--lamp);
 }
 [data-projecting] .chapter--contact .chapter-line {
   transform:var(--intertitle); opacity:var(--title-opacity); filter:none;

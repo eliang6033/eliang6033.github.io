@@ -104,14 +104,14 @@ export function globeEnding(travel: HTMLElement, sports: HTMLElement, contact: H
     const cover = 1.025 * Math.max(source.width / screen.width, innerHeight / screen.height);
     const push = ease(.235, .885, t);
     const scale = 1 + (cover - 1) * push;
-    const light = ease(.105, .285, t);
+    // Finish the dissolve before the screen travels, in either direction.
+    const light = ease(0, .22, t);
     const initial = Math.min(.78, screen.width / (12 * parseFloat(getComputedStyle(line).fontSize)));
 
     active = "contact";
     pin(sports, t * distance);
     pin(contact, (t - 1) * distance);
     sports.style.setProperty("--house", String(1 - ease(.06, .33, t)));
-    sports.style.setProperty("--shutter", String(ease(0, .105, t)));
     sports.style.setProperty("--lamp", String(light));
     sports.style.setProperty("--wind", String(.35 * ease(.015, .58, t)));
     sports.style.setProperty("--approach", String(push));
