@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Chapter, useChapterReel } from "./components/Chapter";
 import { Footer } from "./components/Footer";
 import { Hero } from "./components/Hero";
@@ -20,7 +20,8 @@ function shouldShowIntro() {
 }
 
 export default function App() {
-  const [intro, setIntro] = useState(shouldShowIntro);
+  const [intro, setIntro] = useState<"preload" | "active" | null>(() => shouldShowIntro() ? "preload" : null);
+  const requestPortrait = useCallback(() => setIntro(state => state === "preload" ? "active" : state), []);
   const site = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (intro) {
@@ -32,7 +33,7 @@ export default function App() {
   useLayoutEffect(() => {
     function syncHash() {
       if (!location.hash) return;
-      setIntro(false);
+      setIntro(null);
       const target = /^#(sports|hobbies)\//.test(location.hash) ? "sports"
         : legacyAnchors[location.hash] ?? location.hash.slice(1);
       document.getElementById(target)?.scrollIntoView({ behavior: "instant" });
@@ -49,7 +50,7 @@ export default function App() {
       </div>
       <main>
         <div className="reel-step portfolio-root" data-scene="home">
-          <div className="reel-plane"><Hero /></div>
+          <div className="reel-plane"><Hero deferPortrait={intro === "preload"} /></div>
         </div>
         <Projects />
         <Chapter name="travel" />
@@ -69,11 +70,11 @@ export default function App() {
           <Chapter name="contact" />
           <Footer onReplay={() => {
             window.scrollTo({ top: 0, behavior: "instant" });
-            setIntro(true);
+            setIntro("active");
           }} />
         </div>
       </div>
     </div>
-    {intro && <Opening onClose={() => setIntro(false)} />}
+    {intro && <Opening onPortraitNeeded={requestPortrait} onClose={() => setIntro(null)} />}
   </>;
 }

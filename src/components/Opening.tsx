@@ -1,23 +1,22 @@
 import { useLayoutEffect, useRef } from "react";
-import album from "../assets/folio/contacts.webp";
 import { introContent as copy } from "../config/introContent";
 import { visitedCountryCodes } from "../data/travel";
 import { startOpening } from "./opening/startOpening";
 import "../styles/opening.css";
 
-export default function Opening({ onClose }: { onClose: () => void }) {
+export default function Opening({ onPortraitNeeded, onClose }: { onPortraitNeeded: () => void; onClose: () => void }) {
   const stage = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   useLayoutEffect(() => { close.current = onClose; }, [onClose]);
   useLayoutEffect(() => {
     if (!stage.current) return;
-    return startOpening(stage.current, () => close.current());
-  }, []);
+    return startOpening(stage.current, () => close.current(), onPortraitNeeded);
+  }, [onPortraitNeeded]);
 
   return (
     <section id="opening" ref={stage} role="dialog" aria-modal="true" aria-label={copy.title} tabIndex={-1}>
       <div className="opening-scene">
-        <img hidden className="opening-stock" src={album} alt="" />
+        <img hidden className="opening-stock" alt="" />
         <div className="opening-still"><img alt="" /></div>
         <canvas className="opening-model" aria-hidden="true" hidden />
         <canvas className="opening-glass" role="img" aria-label={copy.scene} />

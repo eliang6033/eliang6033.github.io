@@ -5,7 +5,7 @@ import { matchWords } from "./Chapter";
 import { SocialLinks } from "./SocialLinks";
 import { preloadJourneyExperience } from "../utils/preloadJourney";
 
-export function Hero() {
+export function Hero({ deferPortrait }: { deferPortrait: boolean }) {
   const { hero } = siteContent;
   const [first, preferred, last] = hero.nameParts;
   return (
@@ -33,7 +33,7 @@ export function Hero() {
         <SocialLinks />
       </div>
       <figure className="portrait">
-        <img width="1122" height="1402" src={portrait} alt={hero.portraitAlt} />
+        <img width="1122" height="1402" src={deferPortrait ? undefined : portrait} alt={hero.portraitAlt} />
       </figure>
       <div className="hero-scroll-hint" aria-hidden="true">
         {hero.scrollHint}

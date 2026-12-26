@@ -1,3 +1,4 @@
+import albumUrl from "../../assets/folio/contacts.webp";
 import moreUrl from "../../assets/folio/beyond.webp";
 import rollingUrl from "../../assets/folio/more-frames.webp";
 import pullbackUrl from "../../assets/folio/pullback.webp";
@@ -28,7 +29,7 @@ export function filmTimeMs(elapsed: number) {
 }
 
 const ratios=[0.75,1.5,1.5,0.74915,0.75,0.75,0.95015,0.75,1.5,1.5,1.5,0.75,1.5,0.75,0.75,0.75,0.75,1.5,0.75,0.75,1.5,0.75,0.75,0.75,1.5,0.75,0.75,0.75,0.75,0.75,0.75,1.33484,1.5,1.33333,0.70885,0.75,0.75,1.33333,0.75,0.75,0.75,0.75,0.75];
-let echoes:HTMLImageElement|undefined;
+const echoes=new Image();
 const fresh=new Image();
 const spares=new Image();
 export const burstAtlas = new Image();
@@ -36,15 +37,24 @@ export const pullbackAvailable = () => !!burstAtlas.naturalWidth;
 const cropRatios=[0.75,0.75,0.75,0.75,0.75,1.5,1,0.75,0.75,1.5,0.75,1,1,1,1,0.74915];
 export const rollingAvailable=()=>!!spares.naturalWidth;
 export const nextRollAvailable=()=>!!fresh.naturalWidth;
-export async function preparePrint(stock:HTMLImageElement) {
-  if(!echoes){
-    fresh.src=moreUrl;
-    spares.src=rollingUrl;
-    burstAtlas.src=pullbackUrl;
-    echoes=new Image();
-    echoes.src=extras;
-  }
-  await Promise.all([stock.decode(), ...[spares, fresh, echoes, burstAtlas].map(image => image.decode().catch(() => undefined))]);
+export async function preparePrint(stock: HTMLImageElement, signal: AbortSignal, onDecoded: () => void) {
+  // All five plates are part of the same shot. Never expose a partial print.
+  const plates: [HTMLImageElement, string][] = [
+    [stock, albumUrl], [spares, rollingUrl], [fresh, moreUrl],
+    [echoes, extras], [burstAtlas, pullbackUrl],
+  ];
+  const cancel = () => {
+    for (const [image] of plates) {
+      if (!image.complete || !image.naturalWidth) image.removeAttribute("src");
+    }
+  };
+  signal.addEventListener("abort", cancel, { once: true });
+  await Promise.all(plates.map(async ([image, url]) => {
+    if (!image.getAttribute("src")) image.src = url;
+    await image.decode();
+    onDecoded();
+  }));
+  signal.removeEventListener("abort", cancel);
 }
 
 export function viewfinder(t:number) {

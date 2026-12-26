@@ -19,6 +19,7 @@ const smooth = (lo: number, hi: number, t: number) => {
 };
 // Keep exposure on wall time and retime the film and camera together.
 const blackLeadMs = 200;
+const stockBudgetMs = 3000;
 const sourceDurationMs = 10000;
 const pullTrimMs = 200;
 const albumMs=2250, horizonMs=1250;
@@ -62,9 +63,8 @@ function cameraTime(sourceMs: number) {
 const shotTime = (ms: number) => (ms - leadInMs) / orbitMs + .077 * ease(ms, skipEndMs, cameraEndMs);
 type Lens = { x: number; y: number; rx: number };
 
-// Timeline state lives outside React's render cycle. The Three module is optional:
-// still-image projection, keyboard controls and Skip work before it arrives.
-export function startOpening(stage: HTMLElement, onClose: () => void) {
+// Controls work while the film loads. Devices without WebGL use still projection.
+export function startOpening(stage: HTMLElement, onClose: () => void, onPortraitNeeded: () => void) {
   const site = document.getElementById("site");
   const scene = stage.querySelector<HTMLElement>(".opening-scene")!;
   const filmTitle = scene.querySelector<HTMLElement>(".opening-film-title")!;
@@ -99,10 +99,9 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   let target: LensTarget = { x: 0, y: 0, radius: 1 };
   let portraitBox: DOMRect | undefined;
   let live = true, completing = false, started = false;
-  let stockReady = false, stockWaitMs = 0;
+  let stockReady = false, stockWaitMs = 0, decodedPlates = 0;
   let revealAt: number | undefined;
   let printOnCanvas = false;
-  let reflectionStart = 0;
   let width = 1, height = 1, position = 0;
   // Include initial shader/texture setup in the visible running time.
   let previous = performance.now(), visibleMs = 0;
@@ -283,7 +282,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
 
     const t = shotTime(ms);
     const zoom = smooth(.196,.552,t);
-    const focus = ease(t,Math.max(.068,reflectionStart),Math.max(.419,reflectionStart+.14));
+    const focus = ease(t,.068,.419);
     // Preserve the coastlines inside the matrix until the face takes over.
     const softness = .81 * (1-ease(t,.198,.417)) + (rig ? .18 : 1) * ease(t,.59,.75);
     const longitude = -.49 + 2.32 * ease(t,.073,.766);
@@ -329,10 +328,14 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
     visibleMs += dt;
     // Hold the title (with Skip active) rather than expose an empty negative.
     // If the atlas stalls, release the homepage instead of blocking access.
-    if (!stockReady && visibleMs >= blackLeadMs + 120) {
-      stockWaitMs += visibleMs - (blackLeadMs + 120);
-      visibleMs = blackLeadMs + 120;
-      if (stockWaitMs >= 3000) { finish(); return; }
+    if (!stockReady) {
+      // No speculative fallback render while the actual model is downloading.
+      const hold = blackLeadMs + 120;
+      stockWaitMs += Math.max(0, visibleMs - hold);
+      visibleMs = Math.min(visibleMs, hold);
+      // Allow a final second only if the print is already making progress.
+      const graceMs = decodedPlates >= 2 ? 1000 : 0;
+      if (stockWaitMs >= stockBudgetMs + graceMs) { finish(); return; }
       schedule();
       return;
     }
@@ -397,25 +400,31 @@ export function startOpening(stage: HTMLElement, onClose: () => void) {
   model.addEventListener("webglcontextlost", () => { if (live) showStill(); }, { signal });
   schedule();
   try { measure(); } catch { finish(); }
-  // Share Journey's decoded map. A late texture fades in, or waits for replay.
-  void loadEarthSurface().then(image => {
-    const t = shotTime(cameraTime(sourceTime(reelTime(position * durationMs))));
-    if (!live || completing || t > .37) return;
-    reflectionStart = t;
+  // Give the film first use of the connection, then overlap the portrait
+  // with the last two decodes and GPU setup. Keep the grace period for
+  // film only; Skip releases the portrait immediately in either case.
+  let portraitDeferred = true;
+  const stock = preparePrint(room, signal, () => {
+    decodedPlates++;
+    if (decodedPlates === 3 && stockWaitMs < stockBudgetMs && live && !completing) {
+      portraitDeferred = false;
+      onPortraitNeeded();
+    }
+  });
+  void Promise.all([import("./observer"), loadEarthSurface(), stock]).then(([{ buildObserver }, image]) => {
+    if (!live || completing) return;
+    stockReady = true;
+    if (portraitDeferred) onPortraitNeeded();
     surface = image;
-    rig?.setSurface(image);
-    if (started) schedule();
-  }).catch(() => { /* The original lens works without a map. */ });
-  const stock = preparePrint(room).then(() => { stockReady = true; }, finish);
-  void Promise.all([import("./observer"),stock]).then(([{ buildObserver }]) => {
-    if (!live || completing || revealAt !== undefined || !room.naturalWidth) return;
-    rig = buildObserver(model,room);
+    try {
+      rig = buildObserver(model,room);
+    } catch { showStill(); }
     if (rig) {
-      if (surface) rig.setSurface(surface);
+      rig.setSurface(surface);
       rig.resize(width, height); eye = null; still.hidden = true; draw(position);
       model.hidden = !rig;
     }
-  }).catch(() => { if (live) showStill(); });
+  }).catch(finish);
   return () => {
     live = false; locks.abort(); cancelAnimationFrame(frame);
     rig?.dispose(); rig = null;
