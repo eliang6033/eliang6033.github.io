@@ -4,10 +4,11 @@ import { hobbyStories as stories } from "../data/hobbyStories";
 import { Exhibits } from "./sports/Exhibits";
 import { matchCut } from "./sports/matchCut";
 import "../styles/hobby-stories.css";
+import "../styles/phone-sports.css";
 
 const link = (id: string) => "#sports/" + id;
 
-export function HobbyStories() {
+export function HobbyStories({ phone = false }: { phone?: boolean }) {
   const [active, setActive] = useState(-1);
   // A deep link selects its print on arrival. Otherwise wait for the viewer.
   const [preview, setPreview] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function HobbyStories() {
     const trigger = source.current;
     source.current = undefined;
     dialog.showModal();
-    if (trigger && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!phone && trigger && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       dialog.dataset.opened = "";
       cut.current = matchCut(dialog, trigger, false, () => { cut.current = undefined; });
     }
@@ -45,7 +46,7 @@ export function HobbyStories() {
       dialog.close();
       if (location.hash === "#sports") trigger?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, phone]);
 
   function choose(i: number) {
     if (returning.current) return;
@@ -55,7 +56,7 @@ export function HobbyStories() {
       history.replaceState(history.state, "", "#sports");
       setActive(-1);
     };
-    if (i < 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (i < 0 && !phone && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       returning.current = true;
       if (cut.current?.reverse) {
         cut.current.reverse(close);
@@ -82,7 +83,17 @@ export function HobbyStories() {
   }
 
   return <>
-    <Exhibits preview={preview} onPreview={setPreview} onEnter={trigger => { source.current = trigger; }} />
+    <Exhibits key={phone ? "phone" : "desktop"} phone={phone}
+      preview={preview ?? (phone ? stories[0].id : null)} onPreview={setPreview}
+      onEnter={event => {
+        source.current = event.currentTarget;
+        if (!phone) return;
+        // A local opening should not send the document back up to the heading.
+        event.preventDefault();
+        const hash = event.currentTarget.hash;
+        history.pushState(history.state, "", hash);
+        setActive(stories.findIndex(item => link(item.id) === hash));
+      }} />
     {open && <dialog ref={panel} className="hobby-viewer" aria-label="Sports"
       onCancel={event => { event.preventDefault(); choose(-1); }}>
       <div className="hobby-layout">

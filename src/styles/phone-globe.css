@@ -1,0 +1,167 @@
+/* Travel is a single piece of the document on phones. The photograph has
+   its own place before the link target, without a sticky flight timeline. */
+#site[data-phone] .phone-shore {
+  position: relative;
+  margin: 0;
+  height: clamp(225px, 66vw, 380px);
+  background: var(--atlas-globe-rim);
+  color: var(--atlas-paper);
+}
+#site[data-phone] .phone-shore img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#site[data-phone] .phone-shore figcaption {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 6vw 26px;
+  background: linear-gradient(transparent 28%, #10171526 48%, #101715ef);
+  font: 400 clamp(30px, 8vw, 42px)/1.1 var(--folio-serif);
+  letter-spacing: -.035em;
+}
+#site[data-phone] .phone-shore span {
+  font: italic 400 18px/1.3 var(--folio-serif);
+  letter-spacing: 0;
+  margin-top: 6px;
+}
+#site[data-phone] .travel-dock {
+  --earth: min(100vw, 52svh, 490px);
+  position: relative;
+  /* Contain the loading shell's top margin so direct links keep their place. */
+  display: flow-root;
+  top: auto;
+  height: auto;
+  background: var(--atlas-globe-rim);
+}
+/* Reserve the globe and directory before the lazy bundle arrives. */
+#site[data-phone] .travel-dock:not(:has(.atlas-scene)) {
+  min-height: calc(var(--earth) + 632px);
+}
+#site[data-phone] .travel-dock :is(.journey-mode, .atlas-scene) {
+  position: relative;
+  inset: auto;
+  height: auto;
+  overflow: clip;
+}
+#site[data-phone] .travel-dock .journey-loading-frame {
+  position: relative;
+  inset: auto;
+  height: var(--earth);
+  margin: 58px 0 0;
+}
+#site[data-phone] .atlas-scene {
+  display: flex;
+  flex-direction: column;
+  padding: 62px 0 34px;
+}
+#site[data-phone] .journey-mode__topbar { inset: 14px 5% auto; }
+#site[data-phone] .journey-mode__topbar h2 {
+  font: 400 30px/1.15 var(--folio-serif);
+  letter-spacing: -.035em;
+}
+#site[data-phone] .journey-back {
+  min-height: 44px;
+  font-size: 13px;
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  color: var(--atlas-muted);
+}
+#site[data-phone] .journey-globe-stage {
+  position: relative;
+  inset: auto;
+  order: -2;
+  height: var(--earth);
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  touch-action: pan-y pinch-zoom;
+}
+#site[data-phone] :is(.journey-map-key, .selection-note) {
+  order: -1;
+  position: relative;
+  inset: auto;
+  width: 100%;
+  min-height: 54px;
+  padding: 0 4% 12px;
+}
+#site[data-phone] .selection-note button { width: 44px; height: 44px; }
+#site[data-phone] .country-toast { inset-block: calc(var(--earth) - 18px) auto; }
+#site[data-phone] .journey-directory {
+  position: relative;
+  inset: auto;
+  height: auto;
+  width: min(89%, 530px);
+  margin: 0 auto;
+  transform: none;
+}
+#site[data-phone] .journey-directory__toggle { display: none; }
+#site[data-phone] .journey-directory__index {
+  display: flex;
+  height: auto;
+  max-height: none;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--atlas-rule);
+  border-radius: 0;
+  background: transparent;
+}
+#site[data-phone] .journey-directory__heading {
+  display: flex;
+  font-size: 24px;
+  padding: 0 4px 10px;
+}
+#site[data-phone] :is(.journey-directory__scroll, .china-places-list) {
+  overflow: visible;
+  overscroll-behavior: auto;
+  touch-action: pan-y pinch-zoom;
+}
+#site[data-phone] .journey-directory__scroll h3 { padding: 9px 4px; }
+#site[data-phone] .journey-directory__scroll ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 5%;
+}
+#site[data-phone] .journey-directory__index button {
+  padding: 6px 4px;
+  min-height: 44px;
+  gap: 3px;
+  flex-wrap: wrap;
+  font-size: 15px;
+}
+#site[data-phone] .journey-directory__index [data-tier="chapter"] button {
+  flex-direction: column;
+  align-items: flex-start;
+}
+#site[data-phone] [data-tier="chapter"] .atlas-year { margin: 0; }
+#site[data-phone] .atlas-map-label { flex-basis: auto; }
+
+/* The desktop regional view locks the document. Here it replaces just the
+   globe and directory, and the next section stays reachable in one swipe. */
+html:has(#site[data-phone] .china-regional-stage) {
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+html:has(#site[data-phone] .china-regional-stage) body { overflow: visible; overflow-x: clip; }
+#site[data-phone] .atlas-scene:not([data-phase="globe"]) .journey-directory { display: none; }
+#site[data-phone] .atlas-scene:not([data-phase="globe"]) .journey-globe-stage { position: absolute; width: 100%; }
+#site[data-phone] .china-regional-stage { position: relative; }
+#site[data-phone] .china-regional-stage::before { inset: -62px 0 -34px; }
+#site[data-phone] .china-regional-mode {
+  height: auto;
+  width: min(96%, 540px);
+  padding: 8px 0 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto min(67vw, 355px) auto;
+  gap: 16px;
+}
+#site[data-phone] .china-regional-mode__header > div { grid-area: 1 / 1; padding: 0; text-align: center; }
+#site[data-phone] .china-regional-mode__header p { justify-content: center; }
+#site[data-phone] .china-regional-mode__header p::before { display: none; }
+#site[data-phone] .china-regional-mode__map-frame { grid-area: 2 / 1; touch-action: pan-y pinch-zoom; }
+#site[data-phone] .china-regional-mode__places { grid-area: 3 / 1; padding: 0 4%; }
+#site[data-phone] .china-places-list { grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 12px; }
+#site[data-phone] .china-places-list button { min-height: 44px; }

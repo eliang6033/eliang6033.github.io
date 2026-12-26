@@ -148,14 +148,21 @@ export function useRegionalFlight(country: Country | undefined, phase: MapPhase,
       const delta = dock.getBoundingClientRect().top - mast.getBoundingClientRect().bottom;
       if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: "instant" });
     }
+    // Inline maps don't lock the page. Keep them open as focus moves down
+    // the page, so the next section doesn't jump underneath a finger.
+    const inline = scene.closest("#site[data-phone]");
     // The regional layer owns the scroll lock. Release it also for same-hash
     // links, history navigation and keyboard users tabbing out of the atlas.
-    const leave = () => finish(true);
+    const leave = () => {
+      if (!inline || /^#(interests|travel|journey)$/.test(location.hash)) finish(true);
+    };
     const navigate = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest('#site header a[href^="#"]')) leave();
+      if (!(event.target instanceof Element)) return;
+      const link = inline ? '#site a[href="#interests"]' : '#site header a[href^="#"]';
+      if (event.target.closest(link)) finish(true);
     };
     const focusOutside = (event: FocusEvent) => {
-      if (event.target instanceof Element && !scene.contains(event.target) &&
+      if (!inline && event.target instanceof Element && !scene.contains(event.target) &&
           !event.target.closest("#site header")) leave();
     };
     document.addEventListener("click", navigate);

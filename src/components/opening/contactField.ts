@@ -16,7 +16,7 @@ function divide(box:Rect,weights:number[],vertical=false):Rect[]{
   });
 }
 
-export function layout(ratio:number) {
+export function layout(ratio:number,phone=false) {
   const tall=ratio<.73, square=ratio>=.73 && ratio<1.29;
   const result:Print[]=[];
   const put=(id:number,frame:Rect,distance=0)=>result.push({id,frame,distance});
@@ -40,9 +40,11 @@ export function layout(ratio:number) {
     spill([x,t+b,w,y+h-t-b],cols,false,d,6);
   };
   const all:Rect=[0,0,1,1];
-  const core:Rect=tall?[.113,.135,.774,.674]:[.112,.136,.776,.682];
+  const portraitCut = phone && ratio < 1;
+  const core:Rect=portraitCut?[.064,.106,.872,.746]:tall?[.113,.135,.774,.674]:[.112,.136,.776,.682];
   if(tall||square){
-    const [north,upper,lower,south,base]=divide(core,[18,28,21,17,16],true);
+    // Give the centre negatives room to breathe without losing the perimeter.
+    const [north,upper,lower,south,base]=divide(core,portraitCut?[14,34,25,14,13]:[18,28,21,17,16],true);
     scatter(north,[[3,26],[2,44],[8,30]]);
     const [left,right]=divide(upper,[48,52]);
     put(0,left);

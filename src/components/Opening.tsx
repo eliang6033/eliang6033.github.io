@@ -1,20 +1,22 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { introContent as copy } from "../config/introContent";
 import { visitedCountryCodes } from "../data/travel";
 import { startOpening } from "./opening/startOpening";
 import "../styles/opening.css";
 
-export default function Opening({ onPortraitNeeded, onClose }: { onPortraitNeeded: () => void; onClose: () => void }) {
+export default function Opening({ phone = false, onPortraitNeeded, onClose }: { phone?: boolean; onPortraitNeeded: () => void; onClose: () => void }) {
+  // One edit per play: rotating the device should reframe, not restart the film.
+  const [phoneCut] = useState(phone);
   const stage = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   useLayoutEffect(() => { close.current = onClose; }, [onClose]);
   useLayoutEffect(() => {
     if (!stage.current) return;
-    return startOpening(stage.current, () => close.current(), onPortraitNeeded);
-  }, [onPortraitNeeded]);
+    return startOpening(stage.current, () => close.current(), onPortraitNeeded, phoneCut);
+  }, [onPortraitNeeded, phoneCut]);
 
   return (
-    <section id="opening" ref={stage} role="dialog" aria-modal="true" aria-label={copy.title} tabIndex={-1}>
+    <section id="opening" className={phoneCut ? "opening-phone" : undefined} ref={stage} role="dialog" aria-modal="true" aria-label={copy.title} tabIndex={-1}>
       <div className="opening-scene">
         <img hidden className="opening-stock" alt="" />
         <div className="opening-still"><img alt="" /></div>
@@ -45,7 +47,7 @@ export default function Opening({ onPortraitNeeded, onClose }: { onPortraitNeede
         </button>
         <button type="button" className="opening-skip">
           <span>
-            <small>{copy.introLength}</small>{" "}
+            <small>{phoneCut ? "9s intro" : copy.introLength}</small>{" "}
             {copy.skip}
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M3.5 12.5l9-9m-8 .05h8v8" />

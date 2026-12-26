@@ -122,7 +122,7 @@ const lens = `
   }
 `;
 
-export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Texture, framing:T.Vector4, captions:T.Texture, nextPrint:T.Texture, rollPlate:T.Texture) {
+export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Texture, framing:T.Vector4, captions:T.Texture, nextPrint:T.Texture, rollPlate:T.Texture, phone=false) {
   const image = new T.WebGLRenderTarget(1,1,{ samples:4, count:2 });
   // Red = focus, green = distance inside the moving photo lens.
   image.textures[1].format = T.RGFormat;
@@ -132,6 +132,7 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
   finalPlate.needsUpdate = pullbackAvailable();
   const texel = new T.Vector2(), viewport = new T.Vector2();
   const optics = new T.ShaderMaterial({
+    defines: phone ? { PHONE_PRINT: 1 } : {},
     vertexShader:fullscreen, fragmentShader:lens, depthWrite:false,depthTest:false,
     uniforms:{
       rollPlate:{value:rollPlate},nextPrint:{value:nextPrint},albumTime:{value:0},
@@ -153,7 +154,7 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
   let plateReady=false;
 
   function resize(w:number,h:number){
-    for(const {id,frame} of layout(w/h)){
+    for(const {id,frame} of layout(w/h,phone)){
       const roll=rollingAvailable()?rolls[id]:undefined;
       const cut=nextRollAvailable()?changes[id]:undefined;
       optics.uniforms.gates.value[id].set(1-frame[1]-frame[3],frame[3],cut?.at??99,roll?.at??99);
@@ -185,7 +186,7 @@ export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Tex
       }
     }
     optics.uniforms.aspect.value=width/height;
-    const view=viewfinder(elapsed);
+    const view=viewfinder(elapsed,phone);
     optics.uniforms.gateView.value.set(view.x,view.y,view.size);
     optics.uniforms.grid.value.set(x/width,1-y/height,pitch/width,pitch/height);
     optics.uniforms.sampleMix.value=earthPixelProgress(elapsed);

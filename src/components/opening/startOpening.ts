@@ -64,7 +64,10 @@ const shotTime = (ms: number) => (ms - leadInMs) / orbitMs + .077 * ease(ms, ski
 type Lens = { x: number; y: number; rx: number };
 
 // Controls work while the film loads. Devices without WebGL use still projection.
-export function startOpening(stage: HTMLElement, onClose: () => void, onPortraitNeeded: () => void) {
+export function startOpening(stage: HTMLElement, onClose: () => void, onPortraitNeeded: () => void, phone = false) {
+  // Leave the title at real speed, then trim the album and dawn holds.
+  // Both the glass and its reflection still share the same source clock.
+  const playMs = phone ? 9300 : durationMs;
   const site = document.getElementById("site");
   const scene = stage.querySelector<HTMLElement>(".opening-scene")!;
   const filmTitle = scene.querySelector<HTMLElement>(".opening-film-title")!;
@@ -79,9 +82,9 @@ export function startOpening(stage: HTMLElement, onClose: () => void, onPortrait
   let contact: { sheet:HTMLCanvasElement; labels:HTMLCanvasElement; second:HTMLCanvasElement; roll:HTMLCanvasElement; newInk:HTMLCanvasElement } | undefined;
   function resizePrint() {
     if (contact) {
-      printSheet(contact.sheet,room,width,height,4096,contact.labels,false);
-      rollingSheet(contact.roll,width,height,4096);
-      printSheet(contact.second,room,width,height,4096,contact.newInk,false,true);
+      printSheet(contact.sheet,room,width,height,4096,contact.labels,false,false,phone);
+      rollingSheet(contact.roll,width,height,4096,phone);
+      printSheet(contact.second,room,width,height,4096,contact.newInk,false,true,phone);
     }
   }
   let reflected: { x:number; y:number; r:number } | undefined;
@@ -249,7 +252,9 @@ export function startOpening(stage: HTMLElement, onClose: () => void, onPortrait
     site?.style.setProperty("--intro-header", String(ease(ms,1270,1550)));
   }
   function draw(progress: number) {
-    const elapsedMs = progress * durationMs;
+    const wallMs = progress * playMs;
+    const elapsedMs = phone ? wallMs + 1100 * ease(wallMs, 700, 3300)
+      + 1200 * ease(wallMs, 5250, 8800) : wallMs;
     const reelMs = reelTime(elapsedMs);
     const sourceMs = sourceTime(reelMs);
     // Once the lens starts pulling away, run the prints independently of
@@ -315,7 +320,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void, onPortrait
         contact = { sheet:canvas(), labels:canvas(), second:canvas(), roll:canvas(), newInk:canvas() };
         resizePrint();
       }
-      paintFilm(ctx!,contact.sheet,contact.labels,width,height,sourceMs/1000,album,contact.second,contact.newInk,contact.roll,reflected);
+      paintFilm(ctx!,contact.sheet,contact.labels,width,height,sourceMs/1000,album,contact.second,contact.newInk,contact.roll,reflected,phone);
     }
     if (reflection) reflectStill(ctx!,eye,reflection,focus * (1-softness),longitude,earthPixelProgress(sourceMs/1000));
     if (!rig && glassPainted) fallbackLight(ctx!,eye,sourceMs/1000);
@@ -344,7 +349,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void, onPortrait
       return;
     }
     started = true;
-    position = (visibleMs - blackLeadMs) / durationMs;
+    position = (visibleMs - blackLeadMs) / playMs;
     if (position >= 1) { finish(); return; }
     try { draw(position); } catch { finish(); return; }
     schedule();
@@ -417,7 +422,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void, onPortrait
     if (portraitDeferred) onPortraitNeeded();
     surface = image;
     try {
-      rig = buildObserver(model,room);
+      rig = buildObserver(model,room,phone);
     } catch { showStill(); }
     if (rig) {
       rig.setSurface(surface);

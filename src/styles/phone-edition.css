@@ -1,0 +1,81 @@
+/* A continuous reading edition. The desktop reel still owns all its
+   positioning, gesture and transition rules, even in narrow windows. */
+#site[data-phone]::before,
+#site[data-phone] > main::before,
+#site[data-phone] > main::after,
+#site[data-phone] .reel-step::after,
+#site[data-phone] :is(.chapter--publications,.initial-reel,.coast-window,.hero-scroll-hint),
+#site[data-phone] :is(.experience,.intro)::before {
+  content: none;
+  display: none;
+}
+#site[data-phone] .reel-step { margin: 0; }
+#site[data-phone] .reel-step > .reel-plane {
+  position: relative;
+  top: auto;
+  min-height: 0;
+}
+#site[data-phone] #interests { scroll-margin-top: -18px; }
+#site[data-phone] header[data-over-film]::before {
+  background: color-mix(in srgb, var(--atlas-globe-rim) 90%, transparent);
+  opacity: 1;
+}
+#site[data-phone] header[data-over-film]::after { opacity: 0; }
+#site[data-phone] header:not([data-over-film])::before { background-color: color-mix(in srgb, var(--bg) 83%, transparent); }
+#site[data-phone] [data-scene=home] { background: linear-gradient(var(--sage), var(--sage-light)); }
+#site[data-phone] [data-scene=publications] { background: var(--paper); }
+#site[data-phone] [data-scene=experience] { background: var(--mist); }
+#site[data-phone] .reel-step .intro {
+  width: min(89%, 480px);
+  padding-block: 26px 42px;
+}
+#site[data-phone] .reel-step :is(.writing,.experience) {
+  margin-block: 0;
+  padding-block: clamp(36px, 6svh, 56px);
+}
+#site[data-phone] .reel-step .experience { padding-bottom: 52px; }
+#site[data-phone] .chapter { user-select: auto; pointer-events: auto; }
+#site[data-phone] .chapter-line { transform: none; filter: none; }
+#site[data-phone] :is(.chapter--travel,.chapter--contact) {
+  display: grid;
+  position: relative;
+  inset: auto;
+  opacity: 1;
+  min-height: 0;
+  padding-block: 48px;
+}
+#site[data-phone] :is(.chapter--travel,.chapter--contact) .chapter-marker {
+  position: static;
+  display: block;
+  translate: none;
+  margin: 0 auto 16px;
+}
+#site[data-phone] .chapter--travel {
+  background: var(--atlas-globe-rim);
+  color: var(--atlas-paper);
+  --accent: #b9d5c5;
+}
+#site[data-phone] .chapter--travel .chapter-line { font-size: clamp(37px, 11.7vw, 56px); }
+#site[data-phone] .chapter-stop { color: inherit; }
+#site[data-phone] .chapter-stop > span { display: none; }
+#site[data-phone] [data-scene=contact] { background: linear-gradient(var(--sage-light), var(--sage)); }
+#site[data-phone] .chapter--contact .chapter-line { font-size: clamp(36px, 10.4vw, 52px); }
+#site[data-phone] .travel-feature__other { max-width: 32ch; padding-top: 42px; text-wrap: balance; }
+#site[data-phone] footer { margin-top: 0; }
+#site[data-phone] .credits { padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+@media (max-width: 720px) {
+  #site[data-phone] .intro h1 { font-size: min(13.3cqi, 62px); }
+  #site[data-phone] .intro h1 span { display: inline; }
+  #site[data-phone] .portrait { width: min(92%, 30svh); margin-top: 20px; }
+  #site[data-phone] .social { margin-bottom: 0; }
+  #site[data-phone] .bio { line-height: 1.48; }
+}
+@media (max-width: 720px) and (max-height: 710px) {
+  #site[data-phone] .reel-step .intro { padding-top: 16px; }
+  #site[data-phone] .portrait { margin-top: 12px; }
+  #site[data-phone] :is(.statement,.bio) { margin-top: 11px; }
+}
+@media (min-width: 721px) {
+  #site[data-phone] .reel-step .intro { width: 90%; }
+  #site[data-phone] .portrait { width: min(100%, 66svh); }
+}

@@ -86,6 +86,13 @@ vec3 develop(vec2 uv,vec2 q,float reveal) {
   float feather=.012+.54*settle;
   float mask=advance<=0.?0.:advance>=1.?1.:1.-smoothstep(-feather,feather,seam);
   mask=mix(mask,1.,settle);
+#ifdef PHONE_PRINT
+  // Keep each horizon still on a small screen. Only the camera moves.
+  mask=advance;
+  lift=0.;
+  outgoing=coord;
+  incoming=coord;
+#endif
   vec2 at=closing?coord:mix(outgoing,incoming,mask);
   vec3 original=texture2D(valley,at,1.29*depth).rgb;
   vec3 replacement=texture2D(nextPrint,at).rgb;

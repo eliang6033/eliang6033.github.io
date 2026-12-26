@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Chapter, useChapterReel } from "./components/Chapter";
 import { Footer } from "./components/Footer";
 import { Hero } from "./components/Hero";
@@ -9,6 +9,13 @@ import { Projects } from "./components/Projects";
 import { HobbyStories } from "./components/HobbyStories";
 
 const introKey = "portrait-intro-seen-v1";
+// Keep narrow mouse windows on the desktop reel, including split view.
+const compact = window.matchMedia("(max-width: 720px), (max-width: 960px) and (max-height: 500px)");
+function watchSize(change: () => void) {
+  compact.addEventListener("change", change);
+  return () => compact.removeEventListener("change", change);
+}
+const isPhone = () => compact.matches && navigator.maxTouchPoints > 0;
 const legacyAnchors: Record<string, string> = {
   "#top": "home", "#about": "home", "#projects": "research",
   "#hobbies": "sports", "#travel": "interests", "#journey": "interests",
@@ -20,6 +27,7 @@ function shouldShowIntro() {
 }
 
 export default function App() {
+  const phone = useSyncExternalStore(watchSize, isPhone);
   const [intro, setIntro] = useState<"preload" | "active" | null>(() => shouldShowIntro() ? "preload" : null);
   const requestPortrait = useCallback(() => setIntro(state => state === "preload" ? "active" : state), []);
   const site = useRef<HTMLDivElement>(null);
@@ -29,11 +37,12 @@ export default function App() {
     }
   }, [intro]);
 
-  useChapterReel(site);
+  useChapterReel(site, phone);
   useLayoutEffect(() => {
-    function syncHash() {
+    function syncHash(event?: HashChangeEvent) {
       if (!location.hash) return;
       setIntro(null);
+      if (phone && event && /#(sports|hobbies)\//.test(event.oldURL) && location.hash === "#sports") return;
       const target = /^#(sports|hobbies)\//.test(location.hash) ? "sports"
         : legacyAnchors[location.hash] ?? location.hash.slice(1);
       document.getElementById(target)?.scrollIntoView({ behavior: "instant" });
@@ -41,25 +50,25 @@ export default function App() {
     syncHash();
     window.addEventListener("hashchange", syncHash);
     return () => window.removeEventListener("hashchange", syncHash);
-  }, []);
+  }, [phone]);
   return <>
-    <div id="site" ref={site}>
+    <div id="site" key={String(phone)} data-phone={phone ? "" : undefined} ref={site}>
       <div className="portfolio-root">
         <div id="home" />
         <Navbar />
       </div>
       <main>
         <div className="reel-step portfolio-root" data-scene="home">
-          <div className="reel-plane"><Hero deferPortrait={intro === "preload"} /></div>
+          <div className="reel-plane"><Hero phone={phone} deferPortrait={intro === "preload"} /></div>
         </div>
         <Projects />
         <Chapter name="travel" />
-        <JourneyPreview />
+        <JourneyPreview phone={phone} />
         <section className="reel-step portfolio-root" id="sports" data-scene="sports" aria-label="Sports">
           <div className="reel-plane">
             <div className="sport-stage">
               <Chapter name="sports" />
-              <HobbyStories />
+              <HobbyStories phone={phone} />
             </div>
           </div>
         </section>
@@ -75,6 +84,6 @@ export default function App() {
         </div>
       </div>
     </div>
-    {intro && <Opening onPortraitNeeded={requestPortrait} onClose={() => setIntro(null)} />}
+    {intro && <Opening phone={phone} onPortraitNeeded={requestPortrait} onClose={() => setIntro(null)} />}
   </>;
 }

@@ -14,7 +14,7 @@ const smooth = (a: number, b: number, t: number) => {
 
 // The academic titles belong to their reading surfaces. Only the signature
 // and the later film chapters need a fixed stage between pages.
-export function useChapterReel(site: RefObject<HTMLElement>) {
+export function useChapterReel(site: RefObject<HTMLElement>, phone: boolean) {
   useLayoutEffect(() => {
     const root = site.current!;
     const nav = root.querySelector("header")!;
@@ -32,6 +32,33 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       title: step.previousElementSibling?.matches(".chapter") ? step.previousElementSibling as HTMLElement : null,
       name: step.dataset.scene!, last: NaN, extra: 0,
     }));
+    // The phone edition reads in document order. Only the mast follows
+    // the reader; no scene controllers or gesture handlers are installed.
+    if (phone) {
+      const sections = frames.map(frame => frame.name === "travel" ? frame.title! : frame.step);
+      let tick = 0;
+      const read = () => {
+        tick = 0;
+        const mast = nav.offsetHeight;
+        const line = mast + (innerHeight - mast) * .3;
+        const tops = sections.map(section => section.getBoundingClientRect().top);
+        const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+        markSection(end ? sections.length - 1 : tops.reduce((last, y, i) => y <= line ? i : last, 0));
+        nav.toggleAttribute("data-over-film", tops[3] <= mast / 2 && tops[5] > mast / 2);
+      };
+      const queue = () => { if (!tick) tick = requestAnimationFrame(read); };
+      const observer = new ResizeObserver(queue);
+      observer.observe(root);
+      window.addEventListener("scroll", queue, { passive: true });
+      window.addEventListener("resize", queue);
+      read();
+      return () => {
+        observer.disconnect();
+        cancelAnimationFrame(tick);
+        window.removeEventListener("scroll", queue);
+        window.removeEventListener("resize", queue);
+      };
+    }
     const academic = academicReel(root);
     const initial = initialReel(root, smooth);
     const coast = coastReel(frames[3].title!, frames[3].plane, smooth);
@@ -253,7 +280,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       reduced.removeEventListener("change", reset);
       root.removeEventListener("focusin", focus);
     };
-  }, [site]);
+  }, [site, phone]);
 }
 
 export function matchWords(text: string) {

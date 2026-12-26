@@ -5,7 +5,7 @@ import { matchWords } from "./Chapter";
 import { SocialLinks } from "./SocialLinks";
 import { preloadJourneyExperience } from "../utils/preloadJourney";
 
-export function Hero({ deferPortrait }: { deferPortrait: boolean }) {
+export function Hero({ deferPortrait, phone }: { deferPortrait: boolean; phone: boolean }) {
   const { hero } = siteContent;
   const [first, preferred, last] = hero.nameParts;
   return (
@@ -24,8 +24,8 @@ export function Hero({ deferPortrait }: { deferPortrait: boolean }) {
           <a
             href="#interests"
             className="second"
-            onPointerEnter={preloadJourneyExperience}
-            onFocus={preloadJourneyExperience}
+            onPointerEnter={phone ? undefined : preloadJourneyExperience}
+            onFocus={phone ? undefined : preloadJourneyExperience}
           >
             {hero.secondaryAction}<ArrowUpRight size={16} aria-hidden="true" />
           </a>

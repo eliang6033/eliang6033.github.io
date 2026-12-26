@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 import { siteContent, uiStatusText } from "../../config/siteContent";
+import { travelPreviewContent } from "../../data/travelPreviewContent";
 import { chinaRegions } from "../../data/chinaRegions";
 import { usaStates } from "../../data/usaStates";
 import {
@@ -65,12 +66,13 @@ class GlobeBoundary extends Component<{ children: ReactNode; onFail: () => void 
 
 interface JourneyModeProps {
   onClose: () => void;
+  phone?: boolean;
   passageStage: PassageStage;
   onReady: () => void;
   initialView?: { lat: number; lng: number };
 }
 
-export default memo(function JourneyMode({ onClose, onReady, initialView, passageStage }: JourneyModeProps) {
+export default memo(function JourneyMode({ onClose, onReady, initialView, passageStage, phone = false }: JourneyModeProps) {
   const content = siteContent.journeyMode;
   const reduceMotion = useReducedMotionPreference();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -98,7 +100,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
     if (back) setSelectedLocation(null);
     setPhase(back ? "globe" : "map");
   }, []);
-  const { root, globeRef } = useRegionalFlight(country, phase, reduceMotion || globeFailed, finish);
+  const { root, globeRef } = useRegionalFlight(country, phase, phone || reduceMotion || globeFailed, finish);
   useLayoutEffect(() => {
     if (root.current) root.current.inert = passageStage !== "globe";
   }, [root, passageStage]);
@@ -226,6 +228,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
   return (
     <div ref={root} className="atlas-scene" data-phase={phase}>
       <div className="journey-mode__topbar">
+        {phone && !country && <h2>{travelPreviewContent.title}</h2>}
         <button
           className="journey-back"
           type="button"
@@ -273,6 +276,13 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
                         aria-pressed={selectedLocation?.isoCode === location.isoCode}
                         onClick={event => {
                           keyboardReturnCountry.current = event.detail === 0 ? location.isoCode : null;
+                          // A long native directory may have scrolled the atlas off screen.
+                          // Regional maps already align themselves on entry.
+                          if (phone && !regionalMapCode(location) && location !== selectedLocation) {
+                            root.current?.querySelector(".journey-globe-stage")?.scrollIntoView({
+                              block: "nearest", behavior: reduceMotion ? "instant" : "smooth",
+                            });
+                          }
                           handleSelectLocation(!country && selectedLocation === location ? null : location);
                         }}
                       >
@@ -290,7 +300,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
       </nav>
 
       <div className="journey-map-key" hidden={Boolean(selectedLocation) || globeFailed}>
-        <p>{content.instructions}</p>
+        <p>{phone ? "Swipe sideways to rotate · Tap to explore" : content.instructions}</p>
       </div>
 
       <div className="journey-globe-stage" aria-hidden={!!country}>

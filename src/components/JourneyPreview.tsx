@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { travelPreviewContent as copy } from "../data/travelPreviewContent";
+import { travelLocationByIsoCode } from "../data/travel";
 import { preloadJourneyExperience, shoreUrl } from "../utils/preloadJourney";
 import { JourneySession } from "./journey/JourneySession";
 import "../styles/travel-preview.css";
+import "../styles/phone-globe.css";
 
-export function JourneyPreview() {
+export function JourneyPreview({ phone = false }: { phone?: boolean }) {
   const dock = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [started, setStarted] = useState(false);
@@ -16,6 +18,21 @@ export function JourneyPreview() {
 
   useEffect(() => {
     const stage = dock.current!;
+    // A continuous phone page can show less than a whole directory at once.
+    // Mount just ahead of the viewport without downloading the ascent film.
+    if (phone) {
+      if (typeof IntersectionObserver === "undefined") {
+        setStarted(true);
+        return;
+      }
+      const observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        setStarted(true);
+      }, { rootMargin: "650px 0px" });
+      observer.observe(stage);
+      return () => observer.disconnect();
+    }
     function warm() {
       preloadJourneyExperience();
       setNear(true);
@@ -44,7 +61,19 @@ export function JourneyPreview() {
       document.querySelectorAll("#sports, #contact").forEach(section => start.observe(section));
     }
     return () => { preload.disconnect(); start.disconnect(); };
-  }, []);
+  }, [phone]);
+
+  if (phone) return (
+    <section className="reel-step" data-scene="travel" aria-label={copy.heading}>
+      <figure className="phone-shore">
+        <img src={shoreUrl} alt="" loading="lazy" decoding="async" />
+        <figcaption>{copy.origin}<span>{travelLocationByIsoCode.get("CHN")?.highlight}</span></figcaption>
+      </figure>
+      <div className="travel-dock" id="interests" ref={dock}>
+        {started && <JourneySession phone onClose={goHome} />}
+      </div>
+    </section>
+  );
 
   return (
     <section className="reel-step" data-scene="travel" aria-label={copy.heading}>

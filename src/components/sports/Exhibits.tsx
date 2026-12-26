@@ -1,16 +1,17 @@
 import { ArrowUpRight, Power } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { socialLinks } from "../../config/siteContent";
 import { hobbyStories as stories } from "../../data/hobbyStories";
 import "../../styles/sports.css";
 
 type Props = {
+  phone: boolean;
   preview: string | null;
   onPreview: (sport: string) => void;
-  onEnter: (trigger: HTMLAnchorElement) => void;
+  onEnter: (event: MouseEvent<HTMLAnchorElement>) => void;
 };
 
-export function Exhibits({ preview, onPreview, onEnter }: Props) {
+export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
   const room = useRef<HTMLDivElement>(null);
   const incoming = useRef<HTMLImageElement>(null);
   const screen = useRef<HTMLAnchorElement>(null);
@@ -39,11 +40,12 @@ export function Exhibits({ preview, onPreview, onEnter }: Props) {
     // Observe the chapter in document space, not its pinned, moving contents.
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) setEntered(true);
+      if (phone && entry.isIntersecting) observer.disconnect();
       setRunning(entry.isIntersecting);
-    });
-    observer.observe(room.current!.closest("#sports")!);
+    }, phone ? { rootMargin: "280px 0px" } : undefined);
+    observer.observe(phone ? room.current! : room.current!.closest("#sports")!);
     return () => observer.disconnect();
-  }, []);
+  }, [phone]);
 
   useEffect(() => {
     const frame = incoming.current;
@@ -64,7 +66,7 @@ export function Exhibits({ preview, onPreview, onEnter }: Props) {
         || matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (instant) return expose(false);
       setClosed(true);
-      timer = window.setTimeout(() => expose(false), 250);
+      timer = window.setTimeout(() => expose(false), phone ? 125 : 250);
     }, () => {
       if (!cancelled) expose(true); // The detail link still works without a print.
     });
@@ -73,7 +75,17 @@ export function Exhibits({ preview, onPreview, onEnter }: Props) {
       window.clearTimeout(timer);
       setClosed(false);
     };
-  }, [entered, preview, showing]);
+  }, [entered, preview, showing, phone]);
+
+  const choices = <div className="sport-choices" role="group" aria-label={phone ? "Choose a sport" : "Choose a sport to project"}>
+    {stories.map((item, index) => (
+      <button type="button" key={item.id} className="sport-item" data-sport={item.id}
+        aria-pressed={item.id === preview} aria-controls="sports-screen"
+        onClick={() => project(item.id)}>
+        <span className="booth-key"><span aria-hidden="true">0{index + 1}</span>{item.label}</span>
+      </button>
+    ))}
+  </div>;
 
   return <>
     <div className="sport-gallery" ref={room} data-running={running}
@@ -81,7 +93,7 @@ export function Exhibits({ preview, onPreview, onEnter }: Props) {
       data-closed={closed} data-print={showing || preview}
       style={{ "--advance": advance } as CSSProperties}>
       <div className="screen-stage">
-        <div className="booth-device">
+        {!phone && <div className="booth-device">
           {entered && <>
             <div className="booth-machine" aria-hidden="true">
               <div className="booth-reel supply"><span><i /></span></div>
@@ -92,16 +104,8 @@ export function Exhibits({ preview, onPreview, onEnter }: Props) {
               <div className="booth-air" />
             </div>
           </>}
-          <div className="sport-choices" role="group" aria-label="Choose a sport to project">
-            {stories.map((item, index) => (
-              <button type="button" key={item.id} className="sport-item" data-sport={item.id}
-                aria-pressed={item.id === preview} aria-controls="sports-screen"
-                onClick={() => project(item.id)}>
-                <span className="booth-key"><span aria-hidden="true">0{index + 1}</span>{item.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+          {choices}
+        </div>}
         <div className="booth-frame">
           {!chosen ? <button id="sports-screen" className="projection booth-start" type="button"
             onClick={event => {
@@ -118,7 +122,7 @@ export function Exhibits({ preview, onPreview, onEnter }: Props) {
             aria-busy={preview !== showing}
             onClick={event => {
               if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey)
-                onEnter(event.currentTarget);
+                onEnter(event);
             }}>
             <span className="booth-emulsion">
               {entered && stories.filter(item => item.id === preview || item.id === showing)
@@ -135,8 +139,9 @@ export function Exhibits({ preview, onPreview, onEnter }: Props) {
             {!showing && <span role="status" className="projection-loading">Loading photograph…</span>}
             <span className="booth-open" aria-hidden="true">View story <ArrowUpRight size={16} /></span>
           </a>}
-          <div className="epilogue-screen" aria-hidden="true" />
+          {!phone && <div className="epilogue-screen" aria-hidden="true" />}
         </div>
+        {phone && choices}
       </div>
     </div>
     <p className="sport-invite">I’m learning badminton, and tennis is next on my list.{" "}

@@ -111,3 +111,43 @@ html.intro-playing:has(#site[inert]), html.intro-playing body:has(#site[inert]) 
   .opening-stanza {height:24%;font-size:clamp(17px,5.1vw,25px)}
   .opening-future {height:34%;}
 }
+
+/* Both captions share a baseline just above the transport, leaving the
+   projected frames and the sunrise clear on the shortest phones. */
+.opening-phone {
+  --transport-bottom: max(12px, 2.7svh, env(safe-area-inset-bottom));
+}
+.opening-phone .opening-film-title {
+  top: 39%;
+  font-size: clamp(34px, min(11.6vw, 10svh), 62px);
+}
+.opening-phone .opening-film-title .chapter-marker {
+  bottom: calc(100% + clamp(14px, 2.6svh, 24px));
+  font-size: 12px;
+}
+.opening-phone .opening-stanza {
+  height: auto;
+  padding: 9svh 0 calc(var(--transport-bottom) + max(64px, 11svh));
+  font-size: clamp(21px, 6.6vw, 34px);
+  background: linear-gradient(transparent, #0307069c 36%, #030706dc);
+}
+.opening-phone .opening-controls {
+  --inset: max(8px, 2.5vw);
+  bottom: var(--transport-bottom);
+}
+.opening-phone .opening-controls button {
+  min-height: 48px;
+  font-size: .9375rem;
+}
+.opening-phone .opening-controls span {
+  height: 40px;
+  padding-inline: .95em;
+  text-shadow: 0 1px 4px #000, 0 0 12px #000;
+}
+@media (orientation: landscape) {
+  .opening-phone .opening-stanza {
+    padding: 8svh 0 calc(var(--transport-bottom) + 12px);
+    font-size: clamp(18px, 4.8svh, 25px);
+  }
+  .opening-phone .opening-skip small { display: none; }
+}

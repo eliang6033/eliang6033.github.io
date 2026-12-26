@@ -57,9 +57,9 @@ export async function preparePrint(stock: HTMLImageElement, signal: AbortSignal,
   signal.removeEventListener("abort", cancel);
 }
 
-export function viewfinder(t:number) {
-  const from=.611;
-  const stop=.91;
+export function viewfinder(t:number, phone=false) {
+  const from=phone ? .68 : .611;
+  const stop=phone ? .895 : .91;
   const s=smooth((t-.59)/2.47);
   const size=Math.pow(from,1-s)*Math.pow(stop,s)+.012*smooth((t-1)/3.3)+(.9595-stop)*smooth((t-3.85)/1.47);
   return {x:.5,y:.5,size};
@@ -68,7 +68,7 @@ export function viewfinder(t:number) {
 // Build the negative and a separate ink mask once per viewport, never per frame.
 // Both projection and the small reflections on the glass sample this print.
 export function printSheet(canvas: HTMLCanvasElement, stock: HTMLImageElement,
-  w: number, h: number, limit: number, captions: HTMLCanvasElement, encode = true, next=false) {
+  w: number, h: number, limit: number, captions: HTMLCanvasElement, encode = true, next=false, phone=false) {
   const ratio = Math.min(limit/Math.max(w,h), 3, Math.sqrt(5500000/(w*h)));
   const width=Math.round(w*ratio), height=Math.round(h*ratio);
   if (canvas.width===width && canvas.height===height && captions.width===width && captions.height===height) return;
@@ -86,7 +86,7 @@ export function printSheet(canvas: HTMLCanvasElement, stock: HTMLImageElement,
   c.imageSmoothingQuality="high";
   c.fillStyle="#090a0a";
   c.fillRect(0,0,width,height);
-  for (const {id:idx,frame,distance} of layout(w/h)) {
+  for (const {id:idx,frame,distance} of layout(w/h,phone)) {
     const main=idx<filmFrames.length;
     const swap=next?changes[idx]:undefined;
     if(next&&!swap)continue;
@@ -139,14 +139,19 @@ export function printSheet(canvas: HTMLCanvasElement, stock: HTMLImageElement,
     c.strokeStyle=rim;
     c.stroke();
     if(!main || !frameInfo.name)continue;
-    const {name,country}=frameInfo;
-    const inset=Math.min(Math.min(fw,hh)*.085,unit*.063);
+    // Keep just the main place names. The other channels of this mask still
+    // register every image, including the unlabelled ones, for the dolly.
+    if(phone && idx!==0 && idx!==7 && idx!==11) continue;
+    const {name}=frameInfo;
+    const country=phone ? "" : frameInfo.country;
+    const inset=phone ? Math.min(fw,hh)*.074 : Math.min(Math.min(fw,hh)*.085,unit*.063);
     const labelX=bx+inset, baseline=by+hh-inset;
-    const size=Math.max(cssPixel*13.4,Math.min(hh*.122,unit*.084));
+    const size=phone ? cssPixel*16 : Math.max(cssPixel*13.4,Math.min(hh*.122,unit*.084));
     const small=Math.max(9.65*cssPixel,size*.57);
     pen.save();
     pen.font="400 "+size+"px Georgia, 'Times New Roman', serif";
     const caption=size*Math.min(1,(fw-2*inset)/pen.measureText(name).width);
+    if(phone && caption<cssPixel*14) { pen.restore(); continue; }
     const tracking=small*.065;
     pen.letterSpacing=tracking+"px";
     pen.font="500 "+small+"px Arial, sans-serif";
@@ -167,7 +172,7 @@ export function printSheet(canvas: HTMLCanvasElement, stock: HTMLImageElement,
 
 // Prepare just one small plate for transient images. It stays registered
 // to the same contact sheet even as the optics pull back on mobile.
-export function rollingSheet(canvas:HTMLCanvasElement,w:number,h:number,limit:number){
+export function rollingSheet(canvas:HTMLCanvasElement,w:number,h:number,limit:number,phone=false){
   const source=spares;
   if(!source.naturalWidth)return;
   const scale=Math.min(limit/Math.max(w,h),2,Math.sqrt(1600000/(w*h)));
@@ -177,7 +182,7 @@ export function rollingSheet(canvas:HTMLCanvasElement,w:number,h:number,limit:nu
   const c=canvas.getContext("2d",{alpha:false})!;
   c.imageSmoothingQuality="high";
   const gap=Math.max(Math.min(width,height)*.0036,1.28*scale);
-  for(const {id,frame:[x,y,b,d]} of layout(w/h)){
+  for(const {id,frame:[x,y,b,d]} of layout(w/h,phone)){
     const roll=rolls[id];if(!roll)continue;
     const n=roll.cell,ratio=cropRatios[n],cols=4,tile=source.naturalWidth/cols;
     const left=x*width+gap/2,top=y*height+gap/2,fw=b*width-gap,fh=d*height-gap;
@@ -198,8 +203,8 @@ export function rollingSheet(canvas:HTMLCanvasElement,w:number,h:number,limit:nu
 
 // Software projection uses the same camera and mount.
 export function paintFilm(c: CanvasRenderingContext2D, sheet: HTMLCanvasElement, captions: HTMLCanvasElement,
-  w: number, h: number, t: number, album:number, second:HTMLCanvasElement, newInk:HTMLCanvasElement, roll:HTMLCanvasElement, lens?: {x:number;y:number;r:number}) {
-  const view=viewfinder(t);
+  w: number, h: number, t: number, album:number, second:HTMLCanvasElement, newInk:HTMLCanvasElement, roll:HTMLCanvasElement, lens?: {x:number;y:number;r:number}, phone=false) {
+  const view=viewfinder(t,phone);
   const radius=Math.hypot(w,h)*.54;
   const extent=lens && t>cameraStartMs/1000 ? lens.r/.92 : radius;
   const size=filmScale(extent/radius,w/h);
@@ -222,7 +227,7 @@ export function paintFilm(c: CanvasRenderingContext2D, sheet: HTMLCanvasElement,
   const title=opacity*smooth((t-2.43)/.59)*(1-smooth((t-3.93)/.50));
   c.globalAlpha=title;
   const left=x-dw*view.x, top=y-dh*(1-view.y);
-  for(const {id,frame:[a,b,s,h0]} of layout(w/h)){
+  for(const {id,frame:[a,b,s,h0]} of layout(w/h,phone)){
     const cut=changes[id];
     const extra=rollingAvailable()?rolls[id]:undefined;
     const burst = pullbackAvailable() ? burstFrame(id,album) : null;
@@ -236,12 +241,17 @@ export function paintFilm(c: CanvasRenderingContext2D, sheet: HTMLCanvasElement,
       c.drawImage(texture,left,top+fh*dy,dw,dh);
       c.restore();
     };
-    if(extra?.first && a2<1)draw(roll,0,1-a2,-.13*a2,opacity);
-    if(r>0)draw(second,1-r,1,.13*(1-r),opacity);
-    if(extra&&!extra.first && a2>0){
-      const settle=smooth((album-dissolveAt)/settleDuration);
-      if(settle<1)draw(roll,1-a2,1,.13*(1-a2)*(1-settle),opacity);
-      if(settle>0)draw(roll,0,1,0,opacity*settle);
+    if(phone){
+      if(r>0)draw(second,0,1,0,opacity*r);
+      if(extra)draw(roll,0,1,0,opacity*(extra.first ? 1-a2 : a2));
+    }else{
+      if(extra?.first && a2<1)draw(roll,0,1-a2,-.13*a2,opacity);
+      if(r>0)draw(second,1-r,1,.13*(1-r),opacity);
+      if(extra&&!extra.first && a2>0){
+        const settle=smooth((album-dissolveAt)/settleDuration);
+        if(settle<1)draw(roll,1-a2,1,.13*(1-a2)*(1-settle),opacity);
+        if(settle>0)draw(roll,0,1,0,opacity*settle);
+      }
     }
     if(id<filmFrames.length && title>0){
       draw(captions,0,1,0,title*(1-smooth(r/.06))*(extra&&!extra.first ? 1-smooth(a2/.08) : 1));

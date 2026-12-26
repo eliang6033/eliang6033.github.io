@@ -9,14 +9,14 @@ import { HainanPassage, landingView, type PassageStage } from "./HainanPassage";
 import { StarBackground } from "./StarBackground";
 import "../../styles/journey-directory.css";
 
-export function JourneySession({ onClose }: { onClose: () => void }) {
+export function JourneySession({ onClose, phone = false }: { onClose: () => void; phone?: boolean }) {
   const [Journey, setJourney] = useState(() => lazy(loadJourneyMode));
   const [ready, setReady] = useState(false);
   const reduced = useReducedMotionPreference();
   const [stage, setStage] = useState<PassageStage>("shore");
   const [failed, setFailed] = useState(false);
   const skip = useCallback(() => setFailed(true), []);
-  const passage = !reduced && !failed;
+  const passage = !phone && !reduced && !failed;
   const view = passage ? stage : "globe";
   const onReady = useCallback(() => setReady(true), []);
   const mode = useRef<HTMLDivElement>(null);
@@ -49,7 +49,7 @@ export function JourneySession({ onClose }: { onClose: () => void }) {
           </button>
         )}
         <Suspense fallback={<JourneyLoadingShell onClose={onClose} />}>
-          <Journey onClose={onClose}
+          <Journey onClose={onClose} phone={phone}
             passageStage={view} initialView={landingView} onReady={onReady} />
         </Suspense>
       </JourneyLoadBoundary>

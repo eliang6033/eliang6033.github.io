@@ -7,7 +7,7 @@ import { addHardware } from "./hardware";
 import { studioShader } from "./studioShader";
 
 export type LensTarget = { x: number; y: number; radius: number };
-export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement) {
+export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement, phone=false) {
  const context=canvas.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'low-power'});
  if(!context)return null;
  const renderer=new T.WebGLRenderer({canvas,context,alpha:true,premultipliedAlpha:true});
@@ -27,7 +27,7 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  const screen = new T.Vector2();
  let w=1, h=1, scale=1;
  const framing = new T.Vector4(.75,.75,.125,.125);
- const lens=studioLens(renderer,scene,studio,framing,captions,nextPrint,rollPlate);
+ const lens=studioLens(renderer,scene,studio,framing,captions,nextPrint,rollPlate,phone);
  const uniforms={
    planetIn:{value:0},runningTime:{value:0},
    focalDistance:{value:0},framing:{value:framing},screenSize:{value:screen},
@@ -123,9 +123,9 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   const density=Math.min(devicePixelRatio||1,2.5,Math.sqrt(4800000/(w*h)));
   renderer.setPixelRatio(density); renderer.setSize(w,h,false);
   renderer.getDrawingBufferSize(screen);
-  printSheet(reflection,room,w,h,renderer.capabilities.maxTextureSize,captions.image);
-  printSheet(nextPrint.image,room,w,h,renderer.capabilities.maxTextureSize,captions.image,true,true);
-  rollingSheet(rollPlate.image,w,h,renderer.capabilities.maxTextureSize);
+  printSheet(reflection,room,w,h,renderer.capabilities.maxTextureSize,captions.image,true,false,phone);
+  printSheet(nextPrint.image,room,w,h,renderer.capabilities.maxTextureSize,captions.image,true,true,phone);
+  rollingSheet(rollPlate.image,w,h,renderer.capabilities.maxTextureSize,phone);
   rollPlate.needsUpdate=true;
   nextPrint.needsUpdate=true;
   captions.needsUpdate=true;
@@ -145,8 +145,9 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   const s=seconds, E=(a:number,b:number)=>T.MathUtils.smootherstep(s,a,b);
   // One continuous move: the camera leaves the right glass, travels
   // laterally across the bridge at the widest point and enters the left.
-  const pull=E(.21,3.78);
-  const bridge=E(1.58,5.04);
+  const narrow=phone && w<h;
+  const pull=narrow ? E(.08,3.64) : E(.21,3.78);
+  const bridge=narrow ? E(1.35,5.74) : E(1.58,5.04);
   // Let the iris open and camera start moving before the coastlines resolve.
   uniforms.runningTime.value=elapsed;
   uniforms.planetIn.value=surface.image ? smoothstep(t,.113,.376) : 0;
@@ -181,7 +182,7 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   // Keep the reflected planet on its own, deeper focal plane. As the camera
   // crosses the outer ring it sweeps out of frame, but Earth is still in focus.
   // Keep the base of the model below the frame on tall phones.
-  const opening=Math.max(scale,h*.205)*(1+.094*pan);
+  const opening=(narrow ? Math.min(w*.32,h*.262) : Math.max(scale,h*.205))*(1+.094*pan);
   const heroRadius=Math.min(w*.359,h*.302);
   const planet=lerp(lerp(opening*.307,heroRadius,zoom),target.radius,land);
   const barrel=lerp(planet/.79,Math.hypot(w,h)*1.04,pass);
@@ -191,10 +192,12 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   const rearLens=cam.position.z-otherEye.z;
   const arcDepth=lerp(rearLens,distance,bridge);
   // Fill ultrawide corners at the start, and fit both lenses on portrait screens.
-  const startRadius=Math.max(h*1.098,Math.hypot(w,h)*.538);
-  const wideRadius=Math.max(h*.063,Math.min(h*1.098*Math.exp(-2.39),w*.137));
+  // For tall screens, size the two-eye shot from the width of the bridge.
+  // The opening pupil need only cover the corners, reducing the zoom ratio.
+  const startRadius=Math.max(h*(narrow ? .67 : 1.098),Math.hypot(w,h)*.538);
+  const wideRadius=narrow ? Math.min(w*.123,h*.101) : Math.max(h*.063,Math.min(h*1.098*Math.exp(-2.39),w*.137));
   const revealFocal=startRadius*Math.pow(wideRadius/startRadius,pull)*(arcDepth+.112)/.389;
-  const focal=lerp(revealFocal,closeFocal,E(3.01,4.54));
+  const focal=lerp(revealFocal,closeFocal,narrow ? E(3.54,4.83) : E(3.01,4.54));
   uniforms.discRadius.value=fraction;
   cam.fov=2*Math.atan(h/(2*focal))*180/Math.PI;
   cam.clearViewOffset();cam.updateProjectionMatrix();cam.updateMatrixWorld();
@@ -204,7 +207,8 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   // sideways pan that previously interrupted the reflection handoff.
   const anchorX=w*(.50-.008*bridge);
   const portrait=1-smoothstep(w/h,.5,.84);
-  const anchorY=h*(.50-(.081-.072*portrait)*E(1.48,3.54)+.047*E(3.35,5.63));
+  const anchorY=narrow ? h*(.50+.026*E(1.48,3.54)-.046*E(3.85,5.63))
+    : h*(.50-(.081-.072*portrait)*E(1.48,3.54)+.047*E(3.35,5.63));
   const cx=lerp(anchorX+(x-otherX)*(1-bridge),target.x,land);
   const cy=lerp(anchorY+(y-otherY)*(1-bridge),target.y,land);
   cam.setViewOffset(w,h,x-cx,y-cy,w,h);
