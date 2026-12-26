@@ -80,7 +80,7 @@ body:has(#guide[open]) { overflow:hidden; }
 @media(prefers-reduced-motion:reduce) {
   :where(.portfolio-root) header :is(.identity i,a,button) { transition:none; }
 }
-:where(.portfolio-root) .mast, :where(.portfolio-root) nav, :where(.portfolio-root) .identity, :where(.portfolio-root) nav a, :where(.portfolio-root) nav button, :where(.portfolio-root) .actions, :where(.portfolio-root) .actions a, :where(.portfolio-root) .social, :where(.portfolio-root) .social a, :where(.portfolio-root) .links, :where(.portfolio-root) .sectionhead, :where(.portfolio-root) footer, :where(.portfolio-root) .credits, :where(.portfolio-root) #replay, :where(.portfolio-root) .dialog-head {display:flex;align-items:center}
+:where(.portfolio-root) .mast, :where(.portfolio-root) nav, :where(.portfolio-root) .identity, :where(.portfolio-root) nav a, :where(.portfolio-root) nav button, :where(.portfolio-root) .social, :where(.portfolio-root) .social a, :where(.portfolio-root) .links, :where(.portfolio-root) .sectionhead, :where(.portfolio-root) footer, :where(.portfolio-root) .credits, :where(.portfolio-root) #replay, :where(.portfolio-root) .dialog-head {display:flex;align-items:center}
 :where(.portfolio-root) .mast, :where(.portfolio-root) .sectionhead, :where(.portfolio-root) footer, :where(.portfolio-root) .credits, :where(.portfolio-root) .dialog-head {justify-content:space-between}
 :where(.portfolio-root) .mast {height:var(--header);border-bottom:1px solid color-mix(in srgb,var(--rule) calc(68% * var(--glass)),transparent)}
 :where(.portfolio-root) .identity {font-weight:500;gap:12px;min-height:44px;letter-spacing:-.015em}
@@ -92,13 +92,13 @@ body:has(#guide[open]) { overflow:hidden; }
  :where(.portfolio-root) header:not([data-over-film]) nav {color:var(--low)}
 }
 :where(.portfolio-root) #menu {display:none}
-/* Name and portrait share one grid. The portrait always keeps its source aspect ratio. */
+/* The name and links align with opposite edges of the portrait. */
 :where(.portfolio-root) .intro {
  --portrait-width:clamp(416px,34vw,458px);
  --intro-space:clamp(54px,6.2vw,96px);
  position:relative;isolation:isolate;
- display:grid;grid-template-columns:1.08fr 1fr;grid-template-rows:auto auto;align-content:center;
- column-gap:clamp(38px,6vw,94px);padding-block:var(--intro-space);
+ display:grid;grid-template-columns:minmax(0,1fr) min(40%,var(--portrait-width));grid-template-rows:auto auto;align-content:center;
+ column-gap:min(3.7vw,52px);padding-block:var(--intro-space);
  min-height:min(860px,calc(100svh - var(--header)));
 }
 @media(min-width:1011px) and (min-height:781px){
@@ -114,23 +114,35 @@ body:has(#guide[open]) { overflow:hidden; }
  bottom:max(20px,calc((100% - var(--portrait-width) * 1.25) / 4));
  background:linear-gradient(var(--sage),var(--sage-light));
 }
-:where(.portfolio-root) .title-block {grid-area:1/1;align-self:end;container-type:inline-size}
-:where(.portfolio-root) .kicker {
- color:var(--forest);font-weight:500;font-size:clamp(16px,2.1vw,20px);
- text-align:left;text-transform:uppercase;letter-spacing:.05em;margin-bottom:11px;
- /* Share the available width across the four spaces around the two dots. */
- word-spacing:clamp(0px,25cqi - 5.1em,1em);
+:where(.portfolio-root) .title-block {
+ grid-area:1/1;align-self:start;container-type:inline-size;
+ display:flex;flex-direction:column;align-items:start;padding-top:1px;
 }
+:where(.portfolio-root) .kicker {
+ display:flex;align-items:center;justify-content:space-between;width:min(100%,473px);
+ color:#2c4339;font-weight:500;font-size:clamp(13px,4cqi,19px);line-height:1.14;
+ text-transform:uppercase;letter-spacing:.055em;margin:-5px 0 clamp(16px,1.7vw,24px);
+}
+:where(.portfolio-root) .kicker .sep {font-size:1.05em;font-weight:400;color:#60816e}
 :where(.portfolio-root) h1 {font-size:clamp(70px,7.65vw,110px);line-height:1.02;letter-spacing:-.058em}
 :where(.portfolio-root) h1 span {display:block;white-space:nowrap;padding-bottom:.025em}
 :where(.portfolio-root) .statement {
- margin-top:clamp(12px,1.35vw,20px);color:var(--forest);
- font:400 clamp(16px,5.65cqi,24px)/1.26 var(--display);letter-spacing:-.015em;white-space:pre-line;
+ margin-top:clamp(16px,1.8vw,25px);color:var(--forest);
+ font:400 clamp(16px,5.65cqi,27px)/1.28 var(--display);letter-spacing:-.015em;white-space:pre-line;
 }
-:where(.portfolio-root) .bio {grid-area:2/1;align-self:start}
-:where(.portfolio-root) .degree {margin-top:14px;font-weight:500;text-wrap:pretty}
-:where(.portfolio-root) .school {margin-top:3px;color:var(--low)}
-:where(.portfolio-root) .research-focus {margin-top:10px;color:var(--accent);font:400 20px/1.25 var(--display)}
+:where(.portfolio-root) .bio {
+ grid-area:2/1;align-self:end;container-type:inline-size;display:flex;flex-direction:column;
+ align-items:start;margin-top:20px;letter-spacing:-.012em;
+}
+:where(.portfolio-root) .school {font-size:18px;font-weight:500;margin-bottom:3px}
+:where(.portfolio-root) .degree {color:#465c51;font-size:clamp(15px,2.98cqi,17px)}
+:where(.portfolio-root) .research-focus {
+ display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 13px;margin-top:16px;
+ color:#275e47;font-size:clamp(15px,2.98cqi,17px);line-height:1.48;
+}
+:where(.portfolio-root) .research-focus b {font-weight:500;color:var(--ink)}
+:where(.portfolio-root) .areas {display:inline-flex;align-items:baseline;gap:.47em}
+:where(.portfolio-root) .areas .sep {color:#58806d}
 :where(.portfolio-root) .portrait {grid-area:1/2/3/3;align-self:center;justify-self:end;width:min(100%,var(--portrait-width))}
 :where(.portfolio-root) .portrait img {width:100%;height:auto;display:block}
 .hero-scroll-hint {
@@ -156,31 +168,30 @@ body:has(#guide[open]) { overflow:hidden; }
 @media (max-width:720px) and (prefers-reduced-motion:no-preference) {
  .hero-scroll-hint {bottom:clamp(24px,12svh,108px)}
 }
-:where(.portfolio-root) .actions {margin-top:25px;gap:29px}
-:where(.portfolio-root) .actions :is(a,button) {display:flex;align-items:center;min-height:44px;font-size:var(--action-size);gap:12px;font-weight:500}
-:where(.portfolio-root) .actions .primary {background:var(--forest);padding:.6rem 1.1rem;border-radius:2px;color:var(--bg)}
-:where(.portfolio-root) .actions .primary:hover {background:var(--accent)}
-:where(.portfolio-root) .actions .second {gap:8px}
-:where(.portfolio-root) .actions svg, :where(.portfolio-root) #replay svg {transition:transform .4s var(--ease)}
-:where(.portfolio-root) .actions a:hover svg {transform:translateY(3px)}
-:where(.portfolio-root) .actions .second:hover svg {transform:translate(2px,-2px)}
-:where(.portfolio-root) .social {margin:14px 0 -9px;gap:2px 21px;flex-wrap:wrap}
-:where(.portfolio-root) .social a {min-height:40px;gap:6px;font-size:var(--action-size)}
-:where(.portfolio-root) .social svg {width:15px;height:15px;flex:none}
+:where(.portfolio-root) #replay svg {transition:transform .4s var(--ease)}
+:where(.portfolio-root) .social {margin-top:27px;gap:2px min(4.1cqi,27px);flex-wrap:wrap}
+:where(.portfolio-root) .social a {min-height:46px;gap:7px;font-size:clamp(15px,3.12cqi,19px);letter-spacing:-.014em}
+:where(.portfolio-root) .social svg {width:1.05em;height:1.05em;stroke-width:1.65;flex:none}
+:where(.portfolio-root) .social [data-icon=resume] {
+ color:white;background:#172a23;border-radius:3px;font-weight:500;gap:9px;padding-inline:20px;
+}
+:where(.portfolio-root) .social [data-icon=resume]:hover {background:var(--accent)}
+:where(.portfolio-root) .social [data-icon=resume] span {text-decoration:none}
 @media(min-width:721px){
- /* Align the caps and link underlines to the photo, not their line and hit boxes. */
- :where(.portfolio-root) .title-block {align-self:stretch;display:grid;align-content:space-between;padding-top:1px}
  :where(.portfolio-root) .kicker {text-box:trim-start cap alphabetic}
- @supports not (text-box:trim-start cap alphabetic){
-  :where(.portfolio-root) .kicker {margin-top:-.4em}
- }
- :where(.portfolio-root) .bio {align-self:end}
+}
+@container (max-width:495px) {
+ :where(.portfolio-root) .spec {display:block}
+ :where(.portfolio-root) .research-focus {flex-direction:column;margin-top:11px}
+ :where(.portfolio-root) .social {margin-top:17px}
+ :where(.portfolio-root) .social svg {display:none}
+ :where(.portfolio-root) .social [data-icon=resume] {padding-inline:12px}
+ :where(.portfolio-root) .social a {min-height:40px}
 }
 @media(min-width:901px) and (max-height:780px){
  :where(.portfolio-root) .intro {padding-block:clamp(35px,6.8svh,54px);--portrait-width:clamp(400px,calc((100svh - 162px)*.8),448px)}
  :where(.portfolio-root) h1 {font-size:clamp(75px,min(7.65vw,13.3svh),106px)}
- :where(.portfolio-root) .actions {margin-top:22px}
- :where(.portfolio-root) .social {margin-top:12px}
+ :where(.portfolio-root) .social {margin-top:18px}
 }
 /* Academic sections share a heading and a right-hand link margin. */
 :where(.portfolio-root) .travel-feature h2 {font-size:clamp(38px,4vw,58px)}
@@ -262,23 +273,16 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) #replay:hover svg {transform:rotate(-45deg)}
 @media(max-width:1010px){
  .portfolio-root {--action-size:var(--note-size)}
- :where(.portfolio-root) .intro {column-gap:4%;min-height:auto}
+ :where(.portfolio-root) .intro {column-gap:4%}
  :where(.portfolio-root) .intro::before {bottom:30px}
  :where(.portfolio-root) .roles li, :where(.portfolio-root) .current {grid-template-columns:18% 1fr 12%;gap:3%}
  :where(.portfolio-root) .roles .dates {font-size:var(--note-size)}
- :where(.portfolio-root) .social {column-gap:14px;margin-bottom:-10.5px}
 }
 @media(max-width:900px) and (min-width:721px){
  :where(.portfolio-root) .mast {font-size:var(--note-size)}
  :where(.portfolio-root) nav {gap:1.8vw}
- :where(.portfolio-root) .intro {grid-template-columns:1.08fr 1fr;column-gap:3%}
- :where(.portfolio-root) .social {gap:0 13px;margin-top:5px}
- :where(.portfolio-root) .social svg {display:none}
  :where(.portfolio-root) .intro h1 {font-size:7.65vw}
- :where(.portfolio-root) .bio {font-size:var(--note-size);line-height:1.35}
- :where(.portfolio-root) .degree {letter-spacing:min(0px, .9vw - .5em);margin-top:12px}
- :where(.portfolio-root) .research-focus {margin-top:5px}
- :where(.portfolio-root) .actions {gap:22px;margin-top:14px}
+ :where(.portfolio-root) .bio {line-height:1.35}
 }
 @media(max-width:720px){
  :where(.portfolio-root) .mast {--header:60px}
@@ -294,13 +298,18 @@ body:has(#guide[open]) { overflow:hidden; }
  :where(.portfolio-root) .portrait {grid-area:3/1;justify-self:center;width:100%;margin-top:16px}
  :where(.portfolio-root) .statement {grid-area:4/1;margin-top:16px}
  :where(.portfolio-root) .bio {grid-area:5/1;margin-top:16px}
- :where(.portfolio-root) .kicker {font-size:clamp(14px,4.8cqi,16px);letter-spacing:.02em;word-spacing:clamp(0px,25cqi - 4.95em,.7em);margin-bottom:9px}
- :where(.portfolio-root) h1 {font-size:clamp(51px,14.6vw,77px)}
- :where(.portfolio-root) .degree {margin:0}
- :where(.portfolio-root) .actions {margin-top:15px;gap:25px}
- :where(.portfolio-root) .social {margin:11px 0 -9px;column-gap:14px} .social svg{display:none}
- :where(.portfolio-root) .social a {gap:4px}
- :where(.portfolio-root) .social a svg {width:13px}
+ :where(.portfolio-root) .kicker {font-size:min(4.52cqi,18px);letter-spacing:.022em;line-height:1.25;margin:0 0 12px}
+ :where(.portfolio-root) h1 {font-size:min(14cqi,62px)}
+ :where(.portfolio-root) h1 span {display:inline}
+ :where(.portfolio-root) .statement {font-size:min(5.88cqi,26px);margin-top:18px}
+ :where(.portfolio-root) .bio {margin-top:15px;line-height:1.38}
+ :where(.portfolio-root) .school {font-size:16.7px}
+ :where(.portfolio-root) .degree {font-size:clamp(13px,4.52cqi,15.5px);letter-spacing:-.01em}
+ :where(.portfolio-root) .research-focus {line-height:1.35}
+ :where(.portfolio-root) .research-focus b {font-size:16.5px}
+ :where(.portfolio-root) .areas {font-size:min(4.4cqi,17px);gap:.38em}
+ :where(.portfolio-root) .social {width:100%;justify-content:space-between;gap:0}
+ :where(.portfolio-root) .social a {font-size:min(4.68cqi,17px);letter-spacing:-.02em}
  :where(.portfolio-root) .travel-feature h2 {font-size:clamp(27px,8.3vw,38px)}
  :where(.portfolio-root) .sectionhead {padding-bottom:17px}
  :where(.portfolio-root) .sectionhead h2, :where(.portfolio-root) .writing .sectionhead h2 {font-size:clamp(36px,10.9vw,52px);line-height:1.03}
@@ -339,13 +348,12 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) .paper h3 {font:500 20px/1.45 var(--sans);letter-spacing:-.02em;margin:23px 0 10px}
 :where(.portfolio-root) .paper h3:first-child {margin-top:0}
 :where(.portfolio-root) .paper a {color:var(--accent);text-decoration:underline}
-@media(min-width:451px) and (max-width:720px){.intro{width:min(87%,440px)}.portrait{max-width:100%}.social{gap:0 22px}}
+@media(min-width:451px) and (max-width:720px){.intro{width:min(87%,440px)}.portrait{max-width:100%}}
 @media(max-width:349px) {
  .academic-label {font-size:10.5px;letter-spacing:.01em;gap:.4em}
  .academic-number {letter-spacing:.015em}
  :where(.portfolio-root) .sectionhead .line-link {font-size:12px}
 }
-@media(max-width:359px),(max-width:720px) and (max-height:800px){:where(.portfolio-root) .social {column-gap:11px}}
 
 .portfolio-root .paper section + section{margin-top:22px}
 .portfolio-root #guide{margin:auto}

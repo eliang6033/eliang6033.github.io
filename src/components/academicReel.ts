@@ -77,7 +77,10 @@ export function academicReel(root: HTMLElement) {
     // it from that exact position, even if a short viewport clips a line.
     echoOnly = !stacked && originY < 0;
     echo.style.width = source.width + "px";
-    echo.style.fontSize = getComputedStyle(statement).fontSize;
+    const type = getComputedStyle(statement);
+    echo.style.fontSize = type.fontSize;
+    echo.style.lineHeight = type.lineHeight;
+    echo.style.letterSpacing = type.letterSpacing;
     const range = document.createRange();
     range.selectNodeContents(echo);
     const ink = range.getBoundingClientRect();
@@ -124,7 +127,7 @@ export function academicReel(root: HTMLElement) {
     echo.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
     echo.style.opacity = String(echoOnly ? smooth(start + .05, lifted, p) : 1);
     // Keep the bio below the moving lines until the rest of the hero fades.
-    const part = (stacked ? y - originY : 0) + h * .1 * lift;
+    const part = (stacked ? y - originY : Math.max(0, y - originY)) + h * .1 * lift;
     home.style.setProperty("--part", (echoOnly ? 0 : part) + "px");
     // Give the two words most of the shot. Their sentence stays on the
     // page, so there is no timed title hold or second handoff.

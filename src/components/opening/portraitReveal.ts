@@ -34,7 +34,17 @@ export function createPortraitReveal(figure: HTMLElement, photo: HTMLImageElemen
     tiles.width = Math.ceil((w - left) / pitch);
     tiles.height = Math.ceil((h - top) / pitch);
     colors!.imageSmoothingQuality = "high";
-    colors!.drawImage(photo, 0, 0, tiles.width, tiles.height);
+    // Sample the same crop as the still portrait when the mobile reveal resolves.
+    const style = getComputedStyle(photo);
+    if (style.objectFit === "cover") {
+      const [x, y] = style.objectPosition.split(" ").map(value => parseFloat(value) / 100);
+      const fit = Math.max(w / photo.naturalWidth, h / photo.naturalHeight);
+      const sw = w / fit, sh = h / fit;
+      colors!.drawImage(photo, (photo.naturalWidth - sw) * x, (photo.naturalHeight - sh) * y,
+        sw, sh, 0, 0, tiles.width, tiles.height);
+    } else {
+      colors!.drawImage(photo, 0, 0, tiles.width, tiles.height);
+    }
     cells = [];
     for (let row = 0; row < tiles.height; row++) {
       for (let col = 0; col < tiles.width; col++) {

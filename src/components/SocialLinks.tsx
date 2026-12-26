@@ -53,6 +53,7 @@ export function SocialLinks({
         return (
           <a
             className="social-link"
+            data-icon={link.icon}
             href={link.href}
             key={link.label}
             target={link.href.startsWith("mailto:") ? undefined : "_blank"}

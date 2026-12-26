@@ -59,7 +59,7 @@ export default function App() {
       </div>
       <main>
         <div className="reel-step portfolio-root" data-scene="home">
-          <div className="reel-plane"><Hero phone={phone} deferPortrait={intro === "preload"} /></div>
+          <div className="reel-plane"><Hero deferPortrait={intro === "preload"} /></div>
         </div>
         <Projects />
         <Chapter name="travel" />

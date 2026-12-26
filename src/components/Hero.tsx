@@ -1,35 +1,35 @@
-import { ArrowDown, ArrowUpRight } from "lucide-react";
+import { Fragment } from "react";
 import { siteContent } from "../config/siteContent";
 import portrait from "../assets/folio/eli-portrait-sage.webp";
 import { matchWords } from "./Chapter";
 import { SocialLinks } from "./SocialLinks";
-import { preloadJourneyExperience } from "../utils/preloadJourney";
 
-export function Hero({ deferPortrait, phone }: { deferPortrait: boolean; phone: boolean }) {
+function DottedLine({ items }: { items: readonly string[] }) {
+  return items.map((item, index) => (
+    <Fragment key={item}>
+      {index > 0 && <span className="sep" aria-hidden="true">·</span>}
+      <span>{item}</span>
+    </Fragment>
+  ));
+}
+
+export function Hero({ deferPortrait }: { deferPortrait: boolean }) {
   const { hero } = siteContent;
   const [first, preferred, last] = hero.nameParts;
   return (
     <section className="intro wrap" aria-labelledby="name">
       <div className="title-block">
-        <p className="kicker">{hero.eyebrow}</p>
+        <p className="kicker"><DottedLine items={hero.eyebrow} /></p>
         <h1 id="name" aria-label={hero.name}><span>{first}</span> <span><i>{preferred}</i> {last}</span></h1>
         <p className="statement">{matchWords(hero.statement)}</p>
       </div>
       <div className="bio">
-        <p className="degree">{hero.degrees}</p>
-        <p className="school">{hero.school}</p>
-        <p className="research-focus">{hero.researchFocus}</p>
-        <div className="actions">
-          <a className="primary" href="#research">{hero.primaryAction}<ArrowDown size={16} aria-hidden="true" /></a>
-          <a
-            href="#interests"
-            className="second"
-            onPointerEnter={phone ? undefined : preloadJourneyExperience}
-            onFocus={phone ? undefined : preloadJourneyExperience}
-          >
-            {hero.secondaryAction}<ArrowUpRight size={16} aria-hidden="true" />
-          </a>
-        </div>
+        <p className="school">{hero.education}</p>
+        <p className="degree">{hero.degrees} <span className="spec">({hero.specialization})</span></p>
+        <p className="research-focus">
+          <b>{hero.interestLabel}</b>
+          <span className="areas"><DottedLine items={hero.researchFocus} /></span>
+        </p>
         <SocialLinks />
       </div>
       <figure className="portrait">

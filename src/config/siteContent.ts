@@ -26,15 +26,16 @@ export const siteContent = {
     ],
   },
   hero: {
-    eyebrow: "Researcher · Traveler · Student",
-    researchFocus: "Embodied Intelligence",
+    eyebrow: ["Researcher", "Traveler", "Student"],
+    interestLabel: "Research interests",
+    researchFocus: ["Embodied Intelligence", "World Models", "Robotics"],
     name: "Qifeng (Eli) Liang",
     nameParts: ["Qifeng", "(Eli)", "Liang"],
     statement: "I explore the world,\nand I teach machines to understand it.",
-    degrees: "Mathematics–Computer Science & Cognitive Science",
+    education: "Undergraduate at UC San Diego",
+    degrees: "Math–CS & Cognitive Science",
+    specialization: "Machine Learning & Neural Computation",
     school: "University of California San Diego",
-    primaryAction: "Publications",
-    secondaryAction: "Travel",
     scrollHint: "Scroll to explore",
     portraitAlt: "Portrait of Qifeng (Eli) Liang.",
     visualCenterLabel: "Intelligence",
@@ -150,13 +151,13 @@ export const siteContent = {
 } as const;
 
 export const socialLinks: SocialLink[] = [
+  { label: "Resume", href: "/resume.pdf", icon: "resume" },
   {
     label: "LinkedIn",
     href: "https://www.linkedin.com/in/qifeng-liang/",
     icon: "linkedin",
   },
   { label: "Email", href: "mailto:eliliang6033@gmail.com", icon: "email" },
-  { label: "Resume", href: "/resume.pdf", icon: "resume" },
   {
     label: "Google Scholar",
     href: "https://scholar.google.com/citations?user=OsXf7tUAAAAJ&hl=en",
