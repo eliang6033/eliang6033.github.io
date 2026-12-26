@@ -18,7 +18,6 @@ export const siteContent = {
     openMenuLabel: "Open navigation menu",
     closeMenuLabel: "Close navigation menu",
     items: [
-      { label: "Home", href: "#home" },
       { label: "Publications", href: "#research" },
       { label: "Internship", href: "#experience" },
       { label: "Travel", href: "#interests" },
@@ -72,7 +71,6 @@ export const siteContent = {
   },
   projects: {
     publications: "Publications",
-    authors: "Authors",
     experienceHeading: "Internships",
     cv: "Full CV",
     ongoing: { status: "In progress", title: "Robot Failure Recovery" },

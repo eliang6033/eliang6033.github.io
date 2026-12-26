@@ -111,9 +111,26 @@ function Story({ story, onChange }: { story: typeof stories[number]; onChange: (
   const { photos } = story;
   const photo = photos[index];
   const multiple = photos.length > 1;
+  const film = useRef<HTMLVideoElement>(null);
+  const [playback, setPlayback] = useState<"still" | "playing" | "paused" | "ended" | "error">("still");
+  const showingClip = playback !== "still" && playback !== "error";
+
+  useEffect(() => {
+    const video = film.current;
+    if (!video || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Let the projector's photograph land before starting the silent shot.
+    // The gallery and the other sports never mount a video.
+    let cancelled = false;
+    const entrance = video.closest("dialog")?.getAnimations() ?? [];
+    Promise.all(entrance.map(a => a.finished)).then(() => {
+      if (!cancelled && video.paused) return video.play();
+    }).catch(() => { /* Cut cancelled or autoplay blocked: keep the still. */ });
+    return () => { cancelled = true; video.pause(); };
+  }, [photo.clip]);
 
   const move = useCallback((by: number) => {
     if (!multiple || !onChange()) return;
+    setPlayback("still");
     setReady(false);
     setFailed(false);
     setIndex(i => (i + by + photos.length) % photos.length);
@@ -135,7 +152,9 @@ function Story({ story, onChange }: { story: typeof stories[number]; onChange: (
   return <article className="hobby-spread" data-story={story.id} aria-labelledby="hobby-title">
     <div className="hobby-copy" aria-live="polite">
       <p className="hobby-context">{story.context}</p>
-      <h2 id="hobby-title">{story.title[0]} <i>{story.title[1]}</i></h2>
+      <h2 id="hobby-title">
+        {story.title[1] && <>{story.title[0]}{" "}</>}<i>{story.title[1] ?? story.title[0]}</i>
+      </h2>
       <p className="hobby-note">{story.text}</p>
       {story.results && <div className="race-print">
         <img src={story.results.src} alt={story.results.alt} width="583" height="244" />
@@ -161,11 +180,30 @@ function Story({ story, onChange }: { story: typeof stories[number]; onChange: (
         </button> : <>
           {!ready && <span role="status">Loading photograph…</span>}
           <img key={photo.src + attempt} src={photo.src} alt={photo.alt} draggable={false}
+            aria-hidden={showingClip}
             data-loaded={ready} onLoad={() => setReady(true)} onError={() => setFailed(true)} />
+          {photo.clip && <video ref={film} muted playsInline preload="none"
+            src={photo.clip.src} aria-label={photo.clip.description} aria-hidden={!showingClip}
+            onPlaying={() => setPlayback("playing")}
+            onPause={e => { if (!e.currentTarget.ended) setPlayback(p => p === "playing" ? "paused" : p); }}
+            onEnded={() => setPlayback("ended")} onError={() => setPlayback("error")} />}
         </>}
       </div>
       <figcaption>
-        <span aria-live="polite">{photo.caption}</span>
+        {photo.clip && !failed && playback !== "error" ? <div className="clip-controls">
+          <button type="button" onClick={() => {
+            const video = film.current!;
+            if (!video.paused) video.pause();
+            else video.play().catch(error => {
+              if (error.name !== "AbortError") setPlayback("error");
+            });
+          }}>{({ still: "Play clip", playing: "Pause", paused: "Resume", ended: "Replay" })[playback]}</button>
+          {showingClip && <button type="button" onClick={() => {
+            film.current!.pause();
+            film.current!.currentTime = 0;
+            setPlayback("still");
+          }}>Photo</button>}
+        </div> : <span aria-live="polite">{photo.caption}</span>}
         {multiple && <div className="hobby-controls">
           <button type="button" aria-label="Previous photo" onClick={() => move(-1)}><ArrowLeft size={19} /></button>
           <span>0{index + 1} / 0{photos.length}</span>

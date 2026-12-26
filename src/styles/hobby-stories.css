@@ -73,6 +73,16 @@ dialog.hobby-viewer {
   width: min(100cqw, 80cqh); aspect-ratio: 4/5; object-position: 50% 53%;
 }
 .hobby-print[data-crop=wide] img { width: min(100cqw, 400cqh / 3); aspect-ratio: 4/3; object-position: 50% 16%; }
+.hobby-print video {
+  position: absolute; width: 100%; height: 100%; object-fit: contain; background: var(--paper);
+  opacity: 0; transition: opacity .32s ease; pointer-events: none;
+}
+.hobby-viewer:not([data-matching]) video[aria-hidden=false] { opacity:1; }
+.hobby-viewer:not([data-matching]) .hobby-print img[aria-hidden=true] {
+  visibility: hidden; transition: visibility 0s .32s;
+}
+.clip-controls { display:flex; gap:18px; color:var(--accent); }
+.clip-controls button { min-height:44px; text-decoration:underline; text-underline-offset:.25em; text-decoration-color:var(--rule); }
 .hobby-print[data-crop=trophy] {
   background: radial-gradient(ellipse 35% 5% at 53% 93%, #151d1738, transparent),
     linear-gradient(132deg,#e5ece3,#fbfaf1 40%,#d6dfd4 80%,#edf1e9);
@@ -84,6 +94,7 @@ dialog.hobby-viewer {
   .hobby-spread:is([data-story=skeet], [data-story=football]) .hobby-print {
     height: min(64dvh, 36.4vw, 610px);
   }
+  .hobby-spread[data-story=skeet] .hobby-print:has(video) { height: min(69dvh, 710px); }
 }
 .hobby-print [role=status] {
   color: var(--low); font-size: 14px; animation: hobby-appear .2s .3s both;
@@ -111,6 +122,7 @@ dialog.hobby-viewer {
   .hobby-spread:is([data-story=skeet], [data-story=football]) .hobby-print {
     height: min(40dvh, 67.5vw, 382px);
   }
+  .hobby-spread[data-story=skeet] .hobby-print:has(video) { height: min(48dvh, 100vw, 510px); }
   .hobby-figure figcaption { margin-top: 8px; min-height: 44px; font-size: 13px; }
   .hobby-copy { width: 100%; max-width: none; }
   .hobby-copy h2 { font-size: clamp(32px, 9vw, 50px); line-height: 1.06; text-wrap: balance; }

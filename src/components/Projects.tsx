@@ -1,9 +1,41 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { siteContent, socialLinks } from "../config/siteContent";
 import { internshipEntries, researchEntries } from "../data/projects";
-import type { EntryLink } from "../types/content";
+import type { EntryLink, ResearchAuthor } from "../types/content";
 import { initialI, matchWords } from "./Chapter";
 import "../styles/paper-word.css";
+
+const authorNotes = [...new Set(researchEntries.flatMap(entry => entry.authorNote ? [entry.authorNote] : []))];
+
+function Byline({ authors }: { authors: ResearchAuthor[] }) {
+  const [expanded, setExpanded] = useState(false);
+  // Fold just one continuous run. The first author, equal contributors,
+  // highlighted author and final three names always retain their positions.
+  const protectedName = (a: ResearchAuthor) => a.marker || a.highlight;
+  const limit = authors.length - 3;
+  let start = 1;
+  while (start < limit && protectedName(authors[start])) start++;
+  let end = start;
+  while (end < limit && !protectedName(authors[end])) end++;
+  const count = end - start;
+  const names = authors.map((author, i) =>
+    <span className="author-name" key={author.name}>
+      {author.highlight ? <strong>{author.name}</strong> : author.name}
+      {author.marker && <b className="author-marker" aria-describedby="author-key">{author.marker}</b>}
+      {i < authors.length - 1 && ","}
+    </span>);
+  if (count > 1) {
+    const toggle = <span className="byline-toggle" key="toggle">
+      <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? "Show fewer" : `${count} more authors`}
+      </button>{!expanded && ","}
+    </span>;
+    if (expanded) names.push(toggle);
+    else names.splice(start, count, toggle);
+  }
+  return <p className="byline">{names.map((name, i) =>
+    <Fragment key={name.key}>{i > 0 && " "}{name}</Fragment>)}</p>;
+}
 
 function EntryLinks({ links = [] }: { links?: EntryLink[] }) {
   return <div className="links">{links.map(link =>
@@ -44,23 +76,16 @@ export function Projects() {
       <section className="reel-plane wrap writing" aria-labelledby="publications-label publications">
         <AcademicHeading name="publications">
           {scholar && <a className="line-link" href={scholar.href} target="_blank" rel="noreferrer">{scholar.label} ↗</a>}
+          {authorNotes.length > 0 && <p className="author-note" id="author-key">{authorNotes.join(" · ")}</p>}
         </AcademicHeading>
         {researchEntries.map(entry => <article className="pub" id={entry.id} key={entry.id}>
-          <div className="pubMeta"><span>{entry.credit}</span><small>{entry.status}</small></div>
-          <div className="pubTitle"><h3>{entry.title}</h3>
-            {entry.authors?.length ? <details>
-              <summary>{copy.authors}</summary>
-              <p>{entry.authors.map((author, i, authors) => <Fragment key={author.name}>
-                {i > 0 && " "}
-                <span className="author-name">
-                  {author.highlight
-                    ? <strong>{author.name}{author.marker}</strong> : <>{author.name}{author.marker}</>}
-                  {i < authors.length - 1 && ","}
-                </span>
-              </Fragment>)}</p>
-              {entry.authorNote && <p>{entry.authorNote}</p>}
-            </details> : null}
-          </div>
+          <h3>{entry.title.split(/(\S+-\S+|World Models|Human Experience)/).map((part, i) =>
+            i % 2 ? <span key={i}>{part}</span> : part)}</h3>
+          <p className="pubMeta">
+            <span>{entry.credit}</span>
+            <span>{entry.status}</span>
+          </p>
+          {entry.authors?.length ? <Byline authors={entry.authors} /> : null}
           <EntryLinks links={entry.links} />
         </article>)}
         <div className="current"><span>{copy.ongoing.status}</span><span>{copy.ongoing.title}</span></div>

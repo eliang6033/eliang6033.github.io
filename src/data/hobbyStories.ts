@@ -1,5 +1,6 @@
 export interface HobbyPhoto {
   src: string;
+  clip?: { src: string; description: string };
   alt: string;
   caption: string;
   crop?: "square" | "wide" | "trophy" | "interview" | "shore";
@@ -9,7 +10,7 @@ interface HobbyStory {
   id: string;
   label: string;
   context: string;
-  title: [string, string];
+  title: [string, string?];
   text: string;
   photos: HobbyPhoto[];
   results?: { src: string; alt: string };
@@ -18,13 +19,14 @@ interface HobbyStory {
 export const hobbyStories: HobbyStory[] = [
   {
     id: "skeet", label: "Skeet shooting",
-    context: "Varsity skeet · Spring 2023",
-    title: ["Best Shot", "in School"],
+    context: "At the range",
+    title: ["Skeet", "Shooting"],
     text: "For two years, I competed every week during the season on my high school’s varsity skeet team. Each score counted toward the statewide standings in California. I was honored to finish first on my team in spring 2023.",
     photos: [
       { src: "/hobbies/range-portrait.webp", caption: "At the range", crop: "wide",
+        clip: { src: "/hobbies/skeet-clip.mp4", description: "I take two shots as the clays fly above the trees." },
         alt: "Two orange clay fragments against a cloudy sky at the shooting range." },
-      { src: "/hobbies/trophy-studio.webp", caption: "My school’s award", crop: "trophy",
+      { src: "/hobbies/trophy-studio.webp", caption: "Best Shot in School", crop: "trophy",
         alt: "My trophy for Best Shot in School, spring 2023 skeet team." },
     ],
   },
@@ -46,11 +48,11 @@ export const hobbyStories: HobbyStory[] = [
   },
   {
     id: "riding", label: "Show jumping",
-    context: "Equestrian",
+    context: "In the arena",
     title: ["Show", "Jumping"],
     text: "In elementary school, I trained in show jumping, learning to ride a horse over a course of fences.",
     photos: [
-      { src: "/hobbies/riding.webp", caption: "In the saddle",
+      { src: "/hobbies/riding.webp", caption: "At the training grounds",
         alt: "Looking back with a smile from the saddle." },
       { src: "/hobbies/beach.webp", crop: "shore", caption: "Along the shoreline",
         alt: "Riding toward the camera along the beach, with the sea beside us." },
@@ -58,8 +60,8 @@ export const hobbyStories: HobbyStory[] = [
   },
   {
     id: "football", label: "Soccer",
-    context: "School soccer · World Cup",
-    title: ["From the field", "to the stands"],
+    context: "From the field to the stands",
+    title: ["Soccer"],
     text: "I played on my elementary school’s soccer team in Haikou.",
     photos: [
       { src: "/hobbies/football-team-full.webp", caption: "My team in Haikou",

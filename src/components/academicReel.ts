@@ -47,12 +47,11 @@ export function academicReel(root: HTMLElement) {
     stacked = matchMedia("(max-width: 720px)").matches;
     const pages = [home, writing, research];
     for (const page of pages) page.style.transform = "";
-    // A tall page (including expanded authors) must scroll normally up to
-    // its last line. Pin only when the bottom meets the viewport.
+    // A tall page must scroll normally up to its last line.
     const heights = pages.map(page => page.getBoundingClientRect().height);
     // A full screen of text is one stop even if the decorative space
     // below it extends past the fold. Keep the original scroll range as
-    // soon as a line no longer fits, including after opening the bylines.
+    // soon as a line no longer fits.
     for (const i of [1, 2]) {
       const page = pages[i];
       const viewport = i === 1 ? h : innerHeight - top;
@@ -63,12 +62,10 @@ export function academicReel(root: HTMLElement) {
         - parseFloat(getComputedStyle(tail).paddingBottom);
       if (bottom <= viewport) heights[i] = viewport;
     }
-    // When opening the bylines would pin half a heading behind the mast,
-    // spend a little of the existing reading margin scrolling it fully past.
-    if (writing.querySelector("details[open]")) {
-      const pinnedTop = h - heights[1] + paperHeading.offsetTop;
-      if (pinnedTop < 0) heights[1] += Math.max(0, pinnedTop + paperHeading.offsetHeight + 1);
-    }
+    // If wrapped bylines would pin half a heading behind the mast, let
+    // the heading scroll fully past before the next transition starts.
+    const pinnedTop = h - heights[1] + paperHeading.offsetTop;
+    if (pinnedTop < 0) heights[1] += Math.max(0, pinnedTop + paperHeading.offsetHeight + 1);
     // On a nearly full desktop the last few pixels can be just padding.
     // Don't nudge the name up and back on every change of direction.
     if (!stacked && heights[0] - h < 24) heights[0] = h;

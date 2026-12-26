@@ -27,7 +27,7 @@ export function Navbar() {
 
   return <header ref={header}>
     <div className="wrap mast">
-      <a href="#home" className="identity" onClick={() => setOpen(false)}>
+      <a href="#home" className="identity" aria-label={`${nav.brand} — Home`} onClick={() => setOpen(false)}>
         <i aria-hidden="true">{nav.brandMark}</i><span>{nav.brand}</span>
       </a>
       <button ref={toggle} id="menu" type="button" aria-controls="menu-links"

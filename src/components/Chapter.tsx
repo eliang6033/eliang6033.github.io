@@ -18,6 +18,14 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
   useLayoutEffect(() => {
     const root = site.current!;
     const nav = root.querySelector("header")!;
+    const links = nav.querySelectorAll<HTMLAnchorElement>(".identity, nav a");
+    let currentLink: HTMLAnchorElement | undefined;
+    const markSection = (index: number) => {
+      if (currentLink === links[index]) return;
+      currentLink?.removeAttribute("aria-current");
+      currentLink = links[index];
+      currentLink?.setAttribute("aria-current", "location");
+    };
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const frames = Array.from(root.querySelectorAll<HTMLElement>(".reel-step"), step => ({
       step, plane: step.querySelector<HTMLElement>(".reel-plane")!,
@@ -37,6 +45,8 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       raf = 0;
       const top = nav.offsetHeight;
       if (reduced.matches) {
+        markSection(frames.reduce((active, { step }, i) =>
+          step.getBoundingClientRect().top <= top + innerHeight * .35 ? i : active, 0));
         const { top: start } = frames[3].step.getBoundingClientRect();
         const { bottom } = frames[4].step.getBoundingClientRect();
         nav.toggleAttribute("data-over-film", start <= top * 1.5 && bottom > top / 2);
@@ -73,6 +83,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         if (name === "travel" && p < .4) p = Math.min(.4, p + travelHold / span);
         return Math.max(0, p);
       });
+      markSection(progress.reduce((active, p, i) => p >= (i === 3 ? .4 : .55) ? i : active, 0));
       const shot = ending.draw(progress[4], progress[5], top, h + frames[4].extra, h + frames[5].extra);
       initial.draw(progress[3], h);
       frames.forEach(({ name, title, plane, last, extra }, i) => {
@@ -167,7 +178,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       else resize();
     });
     for (const { step } of frames) observer.observe(step);
-    // Opening Authors can move the bottom rule without resizing the full page.
+    // A wrapping byline can move the rule without resizing the full page.
     root.querySelectorAll(".writing .pub").forEach(paper => observer.observe(paper));
     root.querySelectorAll(".sectionhead").forEach(heading => observer.observe(heading));
     window.addEventListener("scroll", schedule, { passive: true });
@@ -190,7 +201,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     };
     // Map the existing reversible shots onto their fully readable frames.
     // Skip only the still margins; the paint functions remain the source of
-    // every intermediate picture. Measure on intent, including expanded papers.
+    // every intermediate picture. Measure on intent, including tall papers.
     function sequence() {
       if (measure) paint();
       const head = nav.offsetHeight;
@@ -225,6 +236,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     }
     const disposePlayback = stepPlayback(root, paint, reduced, sequence);
     return () => {
+      currentLink?.removeAttribute("aria-current");
       disposePlayback();
       cancelAnimationFrame(raf);
       observer.disconnect();
