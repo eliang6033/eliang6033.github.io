@@ -179,6 +179,7 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) .social [data-icon=resume] span {text-decoration:none}
 @media(min-width:721px){
  :where(.portfolio-root) .kicker {text-box:trim-start cap alphabetic}
+ #site:not([data-phone]) .intro h1 > span:first-child {translate:0 -6px}
 }
 @container (max-width:495px) {
  :where(.portfolio-root) .spec {display:block}
