@@ -1,0 +1,140 @@
+/* The globe and the projection booth share their adapted black level. */
+.sport-stage {
+  position:relative; isolation:isolate; min-height:var(--frame); overflow-x:clip;
+  display:flex; flex-direction:column; justify-content:space-evenly; align-items:center;
+  gap:clamp(16px,3.3svh,44px);
+  padding:clamp(20px,4svh,66px) 0 clamp(12px,2svh,38px);
+  --sports-heading-gap:clamp(10px,1.6svh,24px);
+  --brass:#e3c695; --porcelain:#f6f1e1;
+}
+.sport-stage::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  opacity:var(--details,1);
+  background:radial-gradient(ellipse 66% 56% at 50% 52%,#2b4036 10%,#182a23 60%,#0c1814 100%);
+  mask-image:linear-gradient(transparent,#000 13%);
+}
+.sport-stage .chapter--sports {
+  width:100%; --ink:var(--porcelain); --accent:#acccb9;
+}
+.sport-stage .chapter--sports .chapter-marker { color:var(--brass); }
+.sport-stage .chapter--sports .chapter-line {
+  font-size:clamp(36px,min(5.25vw,8svh),96px); line-height:1.04;
+}
+.sport-gallery {
+  --width:min(80vw,68svh,1024px);
+  display:flex; flex-direction:column; align-items:center;
+  position:relative; isolation:isolate; width:100%; color:var(--porcelain);
+}
+.screen-stage {
+  position:relative; width:var(--width); aspect-ratio:4/3;
+  opacity:var(--details,1); isolation:isolate;
+  transform:scale(calc(0.93 + var(--details,1) * .07));
+}
+.screen-stage::before {
+  content:""; position:absolute; inset:-14% -22%; pointer-events:none;
+  background:radial-gradient(ellipse closest-side,#eed9ac69 15%,#b9cfa840 58%,#b9d3b019 78%,transparent);
+  z-index:-1;
+}
+.screen-stage::after {
+  content:""; position:absolute; bottom:-14%; left:-18%; right:-18%; height:27%;
+  background:radial-gradient(ellipse closest-side,#ffefb045,#dfe8bd12 64%,transparent);
+  z-index:-1; pointer-events:none;
+}
+.projection {
+  position:absolute; inset:0; display:block; overflow:hidden; isolation:isolate;
+  background:#1b2b25; border-radius:2px;
+  box-shadow:0 0 1px 1px #f6ecc745,0 0 22px #f8e6af24,0 0 65px #f7f2bf19,0 6px 28px #020a0977;
+}
+.film-strip,.projector-halo,.projection-loading {
+  display:block; position:absolute; inset:0; pointer-events:none;
+}
+.film-strip { --framing:35%; opacity:0; transition:opacity .15s ease-in; }
+.film-strip[data-showing=true] { opacity:1; z-index:1; transition:opacity .34s .15s ease-out; }
+.film-strip[data-subject=skeet] { --framing:22%; }
+.film-strip[data-subject=cycling] { --framing:56%; }
+.film-strip[data-subject=riding] { --framing:58%; }
+.film-strip[data-subject=football] { --framing:50%; }
+.film-strip img {
+  display:block; position:absolute; left:0; top:var(--framing); width:100%; user-select:none;
+  transform:translateY(calc(-1 * var(--framing)));
+}
+.projection-loading { display:grid; place-items:center; font:italic 24px var(--display); }
+.projector-halo {
+  z-index:2;
+  background:radial-gradient(ellipse at 50% 43%, #fff4cf0c 12%,transparent 52%,#08140f45 94%),
+    linear-gradient(108deg, #ffeabe14, transparent 49%);
+  box-shadow:inset 0 0 16px #0b1c1926;
+}
+.projector {
+  position:absolute; z-index:-1; left:50%; top:-32%; width:100vw; height:134%;
+  transform:translateX(-50%); overflow:hidden; pointer-events:none;
+}
+.projector::before,.projector::after {
+  content:"";position:absolute;top:18%;bottom:2%;
+  width:calc((100vw - var(--width)) / 2);
+  background:linear-gradient(90deg,#0a130fcc,transparent),
+    repeating-linear-gradient(90deg,transparent 0,#a9af8140 2px,#1e2925aa 3px,transparent 9px,transparent 18px);
+  mask-image:radial-gradient(ellipse 110% 63% at 100% 56%,black,transparent);
+  opacity:.65;
+}
+.projector::before { left:0; }
+.projector::after { right:0; transform:scaleX(-1); }
+.projector-shaft {
+  position:absolute; inset:0;
+  background:conic-gradient(from 90deg at -3% 2%, transparent 1deg,#fbf4cd20 12deg,#faf4de26 13deg,
+    #faf4de13 15deg, #f8efd326 22deg,#fcf4cd14 31deg,#ffe8be0c 43deg,
+    #fce9b823 49deg,#fce9b810 56deg,#fff7de1c 60deg,transparent 64deg);
+  mask-image:linear-gradient(90deg,transparent,#000 15%,#0009 41%,transparent 83%);
+}
+.sport-choices {
+  position:relative; margin-top:clamp(20px,4.2svh,60px);
+  width:max-content; max-width:96%; display:flex; justify-content:center; align-items:center;
+  gap:clamp(24px,3.9vw,90px);
+}
+.sport-item {
+  position:relative; display:flex; align-items:center; gap:.3em; min-height:46px;
+  font:400 clamp(18px,min(1.9vw,3.2svh),36px)/1.15 var(--display);
+  letter-spacing:-.026em; color:#d3dace; transition:color .32s;
+}
+.sport-item svg { width:.62em; height:.62em; color:var(--brass); opacity:.46; transition:opacity .35s; }
+.sport-item::before {
+  content:""; position:absolute; bottom:-4px; left:0; right:0; height:1px;
+  transform:scaleX(0); background:var(--brass); transition:transform .45s var(--ease);
+}
+.sport-item:is([data-selected=true],:hover,:focus-visible) { color:var(--brass); }
+.sport-item[data-selected=true]::before { transform:scaleX(1); }
+.sport-item[data-selected=true] svg { opacity:1; }
+.sport-gallery a:focus-visible,.sport-invite a:focus-visible { outline:1px solid var(--brass); outline-offset:6px; }
+.sport-invite {
+  color:#b8c7bb; font-size:clamp(14px,1.1vw,19px); width:92%; margin:0 auto;
+  text-align:center; text-wrap:balance;
+}
+.sport-invite .line-link { color:var(--porcelain); display:inline-block; line-height:42px; margin-left:.3em; }
+.sport-invite svg { display:inline; vertical-align:-.14em; }
+.projection:hover .projector-halo { box-shadow:inset 0 0 4px #ffe8c950; }
+@media (max-aspect-ratio:10/9), (max-width:760px) {
+  .sport-stage { --sports-heading-gap:1.6svh; padding-block:3svh 2svh; gap:2svh; }
+  .sport-stage .chapter--sports .chapter-line { font-size:min(10.1vw,6.5svh,80px); }
+  .sport-stage .chapter-line > i { display:block; }
+  .sport-gallery { --width:min(92vw,66svh); }
+  .sport-choices { display:grid; grid-template-columns:auto auto; column-gap:min(8.5vw,64px); row-gap:1.1svh; margin-top:3.4svh; }
+  .sport-item { font-size:clamp(16px,4.7vw,25px); justify-content:center; width:fit-content; margin:auto; }
+  .sport-item::before { bottom:2px; }
+  .sport-invite { max-width:36ch; font-size:clamp(13px,3.6vw,17px); }
+  .sport-invite .line-link { line-height:inherit; padding:.55em .15em; margin:-.55em 0; }
+}
+@media (orientation:landscape) and (max-height:590px) {
+  .sport-gallery { --width:min(76vw,61svh); }
+  .sport-stage { --sports-heading-gap:5px; min-height:var(--frame); gap:4px; padding-block:10px; }
+  .sport-stage .chapter--sports .chapter-line {font-size:min(5.2vw,7.8svh);}
+  .sport-stage .chapter-line > i {display:inline-block;}
+  .sport-choices { display:flex; gap:4vw; margin-top:1svh; }
+  .sport-item { font-size:2.5vw; min-height:36px; }
+  .sport-item::before {bottom:1px;}
+  .sport-invite {font-size:13px;max-width:none;}
+  .sport-invite .line-link {line-height:29px;}
+}
+@media (prefers-reduced-motion:reduce) {
+  #sports { background:var(--atlas-globe-rim); }
+  .film-strip, .sport-item, .sport-item::before { transition:none; }
+}

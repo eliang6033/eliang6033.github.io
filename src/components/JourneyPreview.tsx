@@ -39,10 +39,10 @@ export function JourneyPreview() {
     }, { threshold: .72 });
     preload.observe(stage);
     start.observe(stage);
-    // A direct jump to Contact can bypass the entire dock. Prepare the same
-    // globe for the reverse shot without starting it on the home page.
-    const footer = document.getElementById("contact");
-    if (footer && !matchMedia("(prefers-reduced-motion: reduce)").matches) start.observe(footer);
+    // A direct jump past the coast still needs the globe on the way back.
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.querySelectorAll("#sports, #contact").forEach(section => start.observe(section));
+    }
     return () => { preload.disconnect(); start.disconnect(); };
   }, []);
 

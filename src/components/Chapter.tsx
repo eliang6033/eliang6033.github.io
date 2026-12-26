@@ -27,7 +27,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
     const academic = academicReel(root);
     const initial = initialReel(root, smooth);
     const coast = coastReel(frames[3].title!, frames[3].plane, smooth);
-    const ending = globeEnding(frames[3].plane, frames[4].plane, smooth);
+    const ending = globeEnding(frames[3].plane, frames[4].plane, frames[5].plane, smooth);
     const heightFor = (name: string, h: number) =>
       name === "publications" || name === "experience" ? academic.height : h;
     let travelHold = 0;
@@ -37,7 +37,8 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       raf = 0;
       const top = nav.offsetHeight;
       if (reduced.matches) {
-        const { top: start, bottom } = frames[3].step.getBoundingClientRect();
+        const { top: start } = frames[3].step.getBoundingClientRect();
+        const { bottom } = frames[4].step.getBoundingClientRect();
         nav.toggleAttribute("data-over-film", start <= top * 1.5 && bottom > top / 2);
         return;
       }
@@ -46,8 +47,8 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         frames.forEach((frame, i) => {
           const previous = frames[i - 1];
           // The reading margin sits outside the animation. Only the spacer
-          // itself (or the final globe-to-contact gap) advances the title.
-          frame.extra = previous && previous.name !== "travel"
+          // itself (or the closing gaps between scenes) advances the title.
+          frame.extra = previous && previous.name !== "travel" && previous.name !== "sports"
             ? parseFloat(getComputedStyle(previous.step, "::after").height) || 0
             : parseFloat(getComputedStyle(frame.step).marginTop) || 0;
         });
@@ -61,22 +62,28 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       const progress = frames.map(({ step, name, extra }) => {
         const span = heightFor(name, h) + extra;
         const remaining = step.getBoundingClientRect().top - top;
-        // A browser may round a direct anchor jump to the nearest pixel.
-        if (remaining <= .5) return 1;
+        // Match the playback boundary tolerance. A subpixel discrepancy in
+        // either margin must never leave the gallery in its inert flight pose.
+        const closing = name === "sports" || name === "contact";
+        if (remaining <= (closing ? 1 : .5)) return 1;
+        if (closing && remaining >= span - 1) return 0;
         let p = 1 - remaining / span;
         // The I has landed at .4. Spend the extra margin on the finished
         // Chapter III, without retiming the coast opening or the globe.
         if (name === "travel" && p < .4) p = Math.min(.4, p + travelHold / span);
         return Math.max(0, p);
       });
-      const folding = ending.draw(progress[4], top, h + frames[4].extra);
+      const shot = ending.draw(progress[4], progress[5], top, h + frames[4].extra, h + frames[5].extra);
       initial.draw(progress[3], h);
       frames.forEach(({ name, title, plane, last, extra }, i) => {
+        if (shot && (name === shot || name === "sports")) {
+          frames[i].last = NaN;
+          return;
+        }
         const enter = progress[i], exit = progress[i + 1] ?? 0;
         const pos = enter + exit;
         if (last === pos) return;
         frames[i].last = pos;
-        if (folding && (name === "travel" || name === "contact")) return;
         if (name === "publications") academic.match(enter);
         if (name === "experience") academic.bridge(enter);
         const offset = (enter - 1) * extra;
@@ -109,12 +116,13 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       });
       root.style.setProperty("--page-light", String(smooth(.16,.58,progress[1])));
       root.style.setProperty("--page-mist", String(smooth(.12,.67,progress[2])));
-      const dawn = folding ? smooth(.17,.61,progress[4]) : smooth(.11,.47,progress[4]);
+      // The atlas and the screening room share the same dark adaptation.
+      const dawn = smooth(.16,.56,progress[5]);
       const night = smooth(.812,.966,progress[3]) * (1 - dawn);
       root.style.setProperty("--page-night", String(night));
       // Dissolve the glass during the title, then bring back just the blur
       // as the directory passes beneath the links on the way to Contact.
-      const glass = 1 - smooth(.32,.83,progress[3]) * (1 - (folding ? dawn : smooth(.01,.19,progress[4])));
+      const glass = 1 - smooth(.32,.83,progress[3]) * (1 - dawn);
       nav.style.setProperty("--glass", String(glass));
       nav.toggleAttribute("data-over-film", night >= .36);
       root.style.setProperty("--page-end", String(smooth(.1,.62,progress[4])));
@@ -155,7 +163,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       // The address bar can resize the distant travel dock mid-sentence.
       // Only changes to the actual typography require rebuilding its geometry.
       if (root.hasAttribute("data-mobile-reel") &&
-          entries.every(({ target }) => target === frames[3].step || target === frames[4].step)) schedule();
+          entries.every(({ target }) => frames.some((frame, i) => i >= 3 && frame.step === target))) schedule();
       else resize();
     });
     for (const { step } of frames) observer.observe(step);
@@ -187,7 +195,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       if (measure) paint();
       const head = nav.offsetHeight;
       const h = innerHeight - head;
-      const [, papers, work, shore, end] = frames.map(({ step }) =>
+      const [, papers, work, shore, sports, end] = frames.map(({ step }) =>
         scrollY + step.getBoundingClientRect().top - head);
       const [, writing, experience, travel] = frames;
       const bottom = (i: number, base: number, view: number) =>
@@ -209,7 +217,9 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         { from: shore - third - travelHold, to: chapterThree - travelHold, ms: 920 },
         { from: chapterThree, to: shore, ms: 1460 },
         { from: shore, to: shore + flight, ms: 3420 },
-        { from: end - h - frames[4].extra, to: end, ms: 1190 },
+        { from: sports - h - frames[4].extra, to: sports, ms: 1520 },
+        { from: sports, to: bottom(4, sports, h), ms: 0 },
+        { from: end - h - frames[5].extra, to: end, ms: 1060 },
         { from: end, to: limit, ms: 0 },
       ].filter(range => range.to - range.from > (range.ms ? 1 : 8));
     }
@@ -240,15 +250,14 @@ export function initialI(text: string, anchor: "internships" | "explore") {
   return <>{text.slice(0, index)}<span data-initial={anchor}>{text[index]}</span>{text.slice(index + 1)}</>;
 }
 
-export function Chapter({ name }: { name: "travel" | "contact" }) {
+export function Chapter({ name }: { name: "travel" | "sports" | "contact" }) {
   const chapter = siteContent.chapters[name];
   const { lead, emphasis } = chapter;
   const marker = (
     <span className="chapter-marker">{"numeral" in chapter
-      ? <>{siteContent.chapterLabel} <b>{chapter.numeral}</b></>
+      ? <>{siteContent.chapterLabel} <b>{chapter.numeral}</b>{"label" in chapter && <> · {chapter.label}</>}</>
       : chapter.marker}</span>
   );
-  const ending = name === "contact" && emphasis.endsWith(".");
   if (name === "travel") {
     const split = lead.lastIndexOf(" ") + 1;
     const world = lead.slice(split);
@@ -265,9 +274,12 @@ export function Chapter({ name }: { name: "travel" | "contact" }) {
         className="coast-word">{world}<span /></span></span>{" "}<i>{initialI(emphasis, "explore")}</i></p>
     </div>;
   }
+  const split = name === "sports" ? emphasis.indexOf(" ") + 1 : 0;
+  const Line = name === "sports" ? "h2" : "p";
   return <div className={`chapter chapter--${name}`}>
-    <p className="chapter-line">{marker}<span>{lead}</span>{" "}<i>{ending
-      ? <><span>{emphasis.slice(0, -1)}</span><span className="chapter-stop">{emphasis.slice(-1)}<span /></span></>
-      : emphasis}</i></p>
+    <Line className="chapter-line">{marker}
+      <span>{lead}{split > 0 && <> <i>{emphasis.slice(0, split - 1)}</i></>}</span>{" "}
+      <i><span>{emphasis.slice(split, -1)}</span><span className="chapter-stop">.<span /></span></i>
+    </Line>
   </div>;
 }

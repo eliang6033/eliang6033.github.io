@@ -6,12 +6,12 @@ import { JourneyPreview } from "./components/JourneyPreview";
 import { Navbar } from "./components/Navbar";
 import Opening from "./components/Opening";
 import { Projects } from "./components/Projects";
-import { travelPreviewContent } from "./data/travelPreviewContent";
+import { HobbyStories } from "./components/HobbyStories";
 
 const introKey = "portrait-intro-seen-v1";
 const legacyAnchors: Record<string, string> = {
   "#top": "home", "#about": "home", "#projects": "research",
-  "#hobbies": "interests", "#travel": "interests", "#journey": "interests",
+  "#hobbies": "sports", "#travel": "interests", "#journey": "interests",
 };
 
 function shouldShowIntro() {
@@ -33,7 +33,8 @@ export default function App() {
     function syncHash() {
       if (!location.hash) return;
       setIntro(false);
-      const target = legacyAnchors[location.hash] ?? location.hash.slice(1);
+      const target = /^#(sports|hobbies)\//.test(location.hash) ? "sports"
+        : legacyAnchors[location.hash] ?? location.hash.slice(1);
       document.getElementById(target)?.scrollIntoView({ behavior: "instant" });
     }
     syncHash();
@@ -53,10 +54,18 @@ export default function App() {
         <Projects />
         <Chapter name="travel" />
         <JourneyPreview />
+        <section className="reel-step portfolio-root" id="sports" data-scene="sports" aria-label="Sports">
+          <div className="reel-plane">
+            <div className="sport-stage">
+              <Chapter name="sports" />
+              <HobbyStories />
+            </div>
+          </div>
+        </section>
       </main>
       <div className="reel-step portfolio-root" data-scene="contact">
         <div className="reel-plane">
-          <p className="wrap travel-feature__other">{travelPreviewContent.other}</p>
+          <p className="wrap travel-feature__other">I also enjoy photography, gaming and sci-fi movies.</p>
           <Chapter name="contact" />
           <Footer onReplay={() => {
             window.scrollTo({ top: 0, behavior: "instant" });

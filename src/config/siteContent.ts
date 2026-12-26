@@ -22,6 +22,7 @@ export const siteContent = {
       { label: "Publications", href: "#research" },
       { label: "Internship", href: "#experience" },
       { label: "Travel", href: "#interests" },
+      { label: "Sports", href: "#sports" },
       { label: "Contact", href: "#contact" },
     ],
   },
@@ -66,6 +67,7 @@ export const siteContent = {
     publications: { numeral: "I", lead: "How machines", emphasis: "see the world.", match: ["machines", "world"] },
     experience: { numeral: "II", lead: "Where I learned", emphasis: "to build." },
     travel: { numeral: "III", lead: "The world", emphasis: "I explore." },
+    sports: { numeral: "IV", label: "Sports", lead: "How I", emphasis: "interact with the world." },
     contact: { marker: "Epilogue", lead: "The next", emphasis: "chapter." },
   },
   projects: {
@@ -107,6 +109,7 @@ export const siteContent = {
         { label: "NASA Blue Marble", href: "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/" },
         { label: "Blue Marble: Next Generation", href: "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" },
       ] },
+      { title: "Sports", text: "Personal photographs and race results. AI-assisted retouching on selected photographs and the trophy cutout." },
       { title: "Software", text: "Three.js is distributed under the MIT License.", links: [{ label: "Three.js license", href: "/licenses/three.txt" }] },
     ],
     copyrightOwner: "Qifeng(Eli) Liang",

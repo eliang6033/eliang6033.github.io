@@ -61,6 +61,17 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
 }
 .chapter-line > * { display: inline-block; }
 .chapter-line i { color: var(--accent); letter-spacing: -.055em; }
+.chapter--sports { position: static; opacity: 1; }
+.chapter--sports .chapter-line { filter: none; }
+.chapter--sports .chapter-marker {
+  display: block;
+  position: static;
+  translate: none;
+  margin: 0 auto var(--sports-heading-gap, clamp(12px,2.4svh,25px));
+}
+.chapter--sports .chapter-line > span:not(.chapter-marker), .chapter--sports .chapter-line > i {
+  white-space: nowrap;
+}
 .initial-reel { display: none; }
 /* Carry the title's two inks from the portrait through the moving words. */
 :is(.statement, .signature-echo) [data-match="world"] { color: var(--accent); }
@@ -78,7 +89,7 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
   text-align: center;
   color: var(--low);
 }
-/* The opening, three chapters and epilogue share a caption without
+/* The opening, chapters and epilogue share a caption without
    shifting the measured baselines of the words or the final period. */
 .chapter-line { position: relative; }
 .chapter-marker {
@@ -167,7 +178,7 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
 
   /* The period stays in the line; only its ink travels. Keep the painted
      circle at actual pixel size rather than magnifying a tiny font glyph. */
-  #site [data-scene="contact"] { margin-top: clamp(220px, 42svh, 600px); }
+  #site :is([data-scene="sports"], [data-scene="contact"]) { margin-top: clamp(220px, 42svh, 600px); }
   .chapter--contact i { white-space: nowrap; }
   .chapter-stop { position: relative; display: inline-block; color: transparent; }
   .chapter-stop > span {
@@ -188,7 +199,14 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
     opacity: var(--pigment, 1);
     pointer-events: none;
   }
-  .chapter--contact .chapter-line i > span:first-child { display: inline-block; }
+  :is(.chapter--sports,.chapter--contact) .chapter-line i > span:first-child { display: inline-block; }
+  [data-fold] .sport-item {
+    opacity: var(--entrance);
+    translate: 0 calc((1 - var(--entrance)) * min(4.2svh, 44px));
+    scale: calc(.935 + .065 * var(--entrance));
+    transform-origin: 50% 76%;
+  }
+  [data-fold] .sport-invite { opacity: var(--details); }
   [data-fold] .chapter-marker { opacity: calc(var(--words) * var(--words)); }
   [data-fold] .chapter-line > span:not(.chapter-marker), [data-fold] .chapter-line i > span:first-child {
     opacity: var(--words);
@@ -308,7 +326,7 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
     [data-scene="home"]::after { height: clamp(730px, 125svh, 1180px); }
     [data-scene="publications"]::after { height: clamp(300px, 52svh, 540px); }
     #site { --experience-tail: clamp(480px, 84svh, 900px); }
-    #site [data-scene="contact"] { margin-top: clamp(180px, 32svh, 320px); }
+    #site :is([data-scene="sports"], [data-scene="contact"]) { margin-top: clamp(180px, 32svh, 320px); }
     #site .reel-step .intro { padding-bottom: clamp(16px, var(--frame) - 300px, .34 * var(--frame)); }
     #site .reel-step :is(.experience,.writing) { padding-top: clamp(24px, 4.5svh, 42px); }
     #site .reel-step .writing { padding-bottom: max(28px, .2 * var(--frame)); }
@@ -316,10 +334,10 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
 }
 @media(max-width:720px) {
   .chapter-line { font-size: min(13.8vw,10svh); }
-  .chapter:not(.chapter--contact) .chapter-line > * { display: block; }
+  .chapter:not(.chapter--contact,.chapter--sports) .chapter-line > * { display: block; }
   .chapter--contact .chapter-line { font-size: min(11.5vw,10svh); }
 }
 @media print, (prefers-reduced-motion: reduce) {
-  .chapter, #site::before, #site > main::before, #site > main::after { display: none; }
+  .chapter:not(.chapter--sports), #site::before, #site > main::before, #site > main::after { display: none; }
   #site main { background: var(--paper); }
 }
