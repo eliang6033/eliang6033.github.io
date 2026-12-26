@@ -112,7 +112,7 @@ function Story({ story, onChange }: { story: typeof stories[number]; onChange: (
   const photo = photos[index];
   const multiple = photos.length > 1;
   const film = useRef<HTMLVideoElement>(null);
-  const [playback, setPlayback] = useState<"still" | "playing" | "paused" | "ended" | "error">("still");
+  const [playback, setPlayback] = useState<"still" | "playing" | "paused" | "rewound" | "error">("still");
   const showingClip = playback !== "still" && playback !== "error";
 
   useEffect(() => {
@@ -149,6 +149,10 @@ function Story({ story, onChange }: { story: typeof stories[number]; onChange: (
     return () => window.removeEventListener("keydown", key);
   }, [multiple, move]);
 
+  const image = <img key={photo.src + attempt} src={photo.src} alt={photo.alt} draggable={false}
+    aria-hidden={showingClip}
+    data-loaded={ready} onLoad={() => setReady(true)} onError={() => setFailed(true)} />;
+
   return <article className="hobby-spread" data-story={story.id} aria-labelledby="hobby-title">
     <div className="hobby-copy" aria-live="polite">
       <p className="hobby-context">{story.context}</p>
@@ -179,14 +183,16 @@ function Story({ story, onChange }: { story: typeof stories[number]; onChange: (
           Photo unavailable · Retry
         </button> : <>
           {!ready && <span role="status">Loading photograph…</span>}
-          <img key={photo.src + attempt} src={photo.src} alt={photo.alt} draggable={false}
-            aria-hidden={showingClip}
-            data-loaded={ready} onLoad={() => setReady(true)} onError={() => setFailed(true)} />
+          {photo.crop === "interview" ? <div className="interview-frame">{image}</div> : image}
           {photo.clip && <video ref={film} muted playsInline preload="none"
             src={photo.clip.src} aria-label={photo.clip.description} aria-hidden={!showingClip}
             onPlaying={() => setPlayback("playing")}
             onPause={e => { if (!e.currentTarget.ended) setPlayback(p => p === "playing" ? "paused" : p); }}
-            onEnded={() => setPlayback("ended")} onError={() => setPlayback("error")} />}
+            onEnded={e => {
+              // Keep the film visible at frame zero, not the projector photograph.
+              e.currentTarget.currentTime = 0;
+              setPlayback("rewound");
+            }} onError={() => setPlayback("error")} />}
         </>}
       </div>
       <figcaption>
@@ -197,12 +203,7 @@ function Story({ story, onChange }: { story: typeof stories[number]; onChange: (
             else video.play().catch(error => {
               if (error.name !== "AbortError") setPlayback("error");
             });
-          }}>{({ still: "Play clip", playing: "Pause", paused: "Resume", ended: "Replay" })[playback]}</button>
-          {showingClip && <button type="button" onClick={() => {
-            film.current!.pause();
-            film.current!.currentTime = 0;
-            setPlayback("still");
-          }}>Photo</button>}
+          }}>{({ still: "Play", playing: "Pause", paused: "Resume", rewound: "Play" })[playback]}</button>
         </div> : <span aria-live="polite">{photo.caption}</span>}
         {multiple && <div className="hobby-controls">
           <button type="button" aria-label="Previous photo" onClick={() => move(-1)}><ArrowLeft size={19} /></button>

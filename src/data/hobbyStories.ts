@@ -42,7 +42,7 @@ export const hobbyStories: HobbyStory[] = [
     photos: [
       { src: "/hobbies/cycling.webp", caption: "At the start", crop: "square",
         alt: "On my mountain bike in a red helmet, with the Cycle of Hope banner behind me." },
-      { src: "/hobbies/interview.webp", caption: "On camera", crop: "interview",
+      { src: "/hobbies/interview.webp", caption: "An interview after finishing second", crop: "interview",
         alt: "Being interviewed beside the course, still wearing my helmet." },
     ],
   },

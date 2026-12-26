@@ -66,8 +66,15 @@ dialog.hobby-viewer {
 }
 .hobby-print { container-type: size; }
 .hobby-print[data-crop=square] img { width: min(100cqw,100cqh); aspect-ratio: 1; object-position: 50% 52%; }
+.interview-frame {
+  position: relative; overflow: hidden;
+  width: min(100cqw, 114cqh); aspect-ratio: 1.14;
+}
+/* The 704 × 570 window keeps the reporter, camera and rider in the same shot. */
 .hobby-print[data-crop=interview] img {
-  width: min(100cqw, 100cqh); aspect-ratio: 1; object-position: 20% 50%;
+  max-width: none; max-height: none; object-fit: fill;
+  width: calc(100% * 1280 / 704); height: calc(100% * 960 / 570);
+  left: calc(-100% * 62 / 704); top: calc(-100% * 154 / 570);
 }
 .hobby-print[data-crop=shore] img {
   width: min(100cqw, 80cqh); aspect-ratio: 4/5; object-position: 50% 53%;
@@ -81,7 +88,7 @@ dialog.hobby-viewer {
 .hobby-viewer:not([data-matching]) .hobby-print img[aria-hidden=true] {
   visibility: hidden; transition: visibility 0s .32s;
 }
-.clip-controls { display:flex; gap:18px; color:var(--accent); }
+.clip-controls { color:var(--accent); }
 .clip-controls button { min-height:44px; text-decoration:underline; text-underline-offset:.25em; text-decoration-color:var(--rule); }
 .hobby-print[data-crop=trophy] {
   background: radial-gradient(ellipse 35% 5% at 53% 93%, #151d1738, transparent),
