@@ -34,7 +34,7 @@ export const hobbyStories: HobbyStory[] = [
     id: "cycling", label: "Mountain biking",
     context: "On the trails",
     title: ["Mountain", "Biking"],
-    text: "I ride trails and sometimes race. One of those races was the 2022 Cycle of Hope, which drew 50 riders. At 15, I placed second in the adult division.",
+    text: "I ride trails and sometimes race. At 15, I finished second among 50 riders in the 10-mile adult division at the 2022 Cycle of Hope.",
     results: {
       src: "/hobbies/results-top-three.webp",
       alt: "Cycle of Hope results. First, age 27, 48:19. Second, Qifeng Liang, age 15, 51:39. Third, age 55, 53:24.",

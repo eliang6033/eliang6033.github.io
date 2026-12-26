@@ -200,12 +200,6 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
     pointer-events: none;
   }
   :is(.chapter--sports,.chapter--contact) .chapter-line i > span:first-child { display: inline-block; }
-  [data-fold] .sport-item {
-    opacity: var(--entrance);
-    translate: 0 calc((1 - var(--entrance)) * min(4.2svh, 44px));
-    scale: calc(.935 + .065 * var(--entrance));
-    transform-origin: 50% 76%;
-  }
   [data-fold] .sport-invite { opacity: var(--details); }
   [data-fold] .chapter-marker { opacity: calc(var(--words) * var(--words)); }
   [data-fold] .chapter-line > span:not(.chapter-marker), [data-fold] .chapter-line i > span:first-child {

@@ -9,10 +9,11 @@ const link = (id: string) => "#sports/" + id;
 
 export function HobbyStories() {
   const [active, setActive] = useState(-1);
-  const [preview, setPreview] = useState(stories[0].id);
+  // A deep link selects its print on arrival. Otherwise wait for the viewer.
+  const [preview, setPreview] = useState<string | null>(null);
   const panel = useRef<HTMLDialogElement>(null);
   const source = useRef<HTMLElement>();
-  const cut = useRef<() => void>();
+  const cut = useRef<{ cancel: () => void; reverse?: (close: () => void) => void }>();
   const returning = useRef(false);
 
   useEffect(() => {
@@ -38,7 +39,7 @@ export function HobbyStories() {
       cut.current = matchCut(dialog, trigger, false, () => { cut.current = undefined; });
     }
     return () => {
-      cut.current?.();
+      cut.current?.cancel();
       cut.current = undefined;
       returning.current = false;
       dialog.close();
@@ -54,9 +55,11 @@ export function HobbyStories() {
       history.replaceState(history.state, "", "#sports");
       setActive(-1);
     };
-    if (i < 0 && !cut.current && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (i < 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       returning.current = true;
-      if (item && !dialog.scrollTop &&
+      if (cut.current?.reverse) {
+        cut.current.reverse(close);
+      } else if (item && !dialog.scrollTop &&
           dialog.querySelector(".hobby-print img")?.getAttribute("src") === stories[active].photos[0].src) {
         cut.current = matchCut(dialog, item, true, close);
       } else {
@@ -64,11 +67,11 @@ export function HobbyStories() {
           duration: 260, easing: "ease-in-out", fill: "forwards",
         });
         fade.onfinish = close;
-        cut.current = () => fade.cancel();
+        cut.current = { cancel: () => fade.cancel() };
       }
       return;
     }
-    cut.current?.();
+    cut.current?.cancel();
     cut.current = undefined;
     if (i < 0) { close(); return; }
     if (i !== active) delete dialog.dataset.opened;
@@ -92,7 +95,7 @@ export function HobbyStories() {
         </div>
         <Story key={active} story={stories[active]} onChange={() => {
           if (returning.current) return false;
-          cut.current?.();
+          cut.current?.cancel();
           cut.current = undefined;
           return true;
         }} />
@@ -117,15 +120,7 @@ function Story({ story, onChange }: { story: typeof stories[number]; onChange: (
 
   useEffect(() => {
     const video = film.current;
-    if (!video || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Let the projector's photograph land before starting the silent shot.
-    // The gallery and the other sports never mount a video.
-    let cancelled = false;
-    const entrance = video.closest("dialog")?.getAnimations() ?? [];
-    Promise.all(entrance.map(a => a.finished)).then(() => {
-      if (!cancelled && video.paused) return video.play();
-    }).catch(() => { /* Cut cancelled or autoplay blocked: keep the still. */ });
-    return () => { cancelled = true; video.pause(); };
+    return () => { video?.pause(); };
   }, [photo.clip]);
 
   const move = useCallback((by: number) => {
@@ -183,7 +178,8 @@ function Story({ story, onChange }: { story: typeof stories[number]; onChange: (
           Photo unavailable · Retry
         </button> : <>
           {!ready && <span role="status">Loading photograph…</span>}
-          {photo.crop === "interview" ? <div className="interview-frame">{image}</div> : image}
+          {photo.clip ? <div className="clip-frame">{image}</div> :
+            photo.crop === "interview" ? <div className="interview-frame">{image}</div> : image}
           {photo.clip && <video ref={film} muted playsInline preload="none"
             src={photo.clip.src} aria-label={photo.clip.description} aria-hidden={!showingClip}
             onPlaying={() => setPlayback("playing")}

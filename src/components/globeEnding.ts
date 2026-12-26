@@ -6,35 +6,35 @@ type Ease = (from: number, to: number, progress: number) => number;
 // rewind Hainan, and moving the canvas to a second scene would lose its pose.
 export function globeEnding(travel: HTMLElement, sports: HTMLElement, contact: HTMLElement, ease: Ease) {
   const stop = sports.querySelector<HTMLElement>(".chapter-stop > span")!;
-  const finalStop = contact.querySelector<HTMLElement>(".chapter-stop > span")!;
-  const exhibits = Array.from(sports.querySelectorAll<HTMLElement>(".sport-item"));
+  const gate = sports.querySelector<HTMLElement>(".booth-frame")!;
+  const epilogue = contact.querySelector<HTMLElement>(".chapter--contact")!;
+  const line = epilogue.querySelector<HTMLElement>(".chapter-line")!;
   let active: "travel" | "contact" | undefined;
 
   function reset() {
     if (!active) return;
     for (const plane of [sports, active === "travel" ? travel : contact]) {
       plane.removeAttribute("data-fold");
+      plane.removeAttribute("data-projecting");
       plane.removeAttribute("style");
     }
-    for (const item of exhibits) item.style.removeProperty("--entrance");
     active = undefined;
   }
 
   function pin(plane: HTMLElement, offset: number) {
-    plane.toggleAttribute("data-fold", true);
+    plane.toggleAttribute(active === "travel" ? "data-fold" : "data-projecting", true);
     plane.toggleAttribute("data-passing", true);
     plane.style.transform = `translate3d(0,${offset}px,0)`;
     plane.style.opacity = "1";
     plane.style.filter = "";
   }
 
-  // The position of each exhibit is driven by the same scroll clock as the
-  // globe. A direction change midway through the reveal has no trailing tween.
+  // Wind the reels into place first, then open the gate. Reversing the
+  // chapter clock closes the iris before the projector itself disappears.
   function reveal(t: number) {
-    exhibits.forEach((item, i) => {
-      const start = i * .16 / Math.max(1, exhibits.length - 1);
-      item.style.setProperty("--entrance", String(ease(start, start + .84, t)));
-    });
+    sports.style.setProperty("--details", String(ease(0, .72, t)));
+    sports.style.setProperty("--aperture", String(ease(.36, 1, t)));
+    sports.style.setProperty("--wind", String(ease(.1, 1, t) - 1));
   }
 
   function fold(t: number, header: number, distance: number) {
@@ -81,47 +81,66 @@ export function globeEnding(travel: HTMLElement, sports: HTMLElement, contact: H
     sports.style.setProperty("--ink-size", `${size}px`);
     sports.style.setProperty("--pigment", String(ink));
     sports.style.setProperty("--words", String(ease(.58, .8, t)));
-    sports.style.setProperty("--details", String(ease(.67, .99, t)));
-    reveal((t - .61) / .38);
+    reveal((t - .62) / .38);
     return true;
   }
 
-  function carry(t: number, distance: number, viewport: number) {
-    // Compensate for native reading scroll on a short display. Keep the two
-    // baselines measurable and move only the painted dot between them.
-    const from = stop.getBoundingClientRect();
-    const to = finalStop.getBoundingClientRect();
+  // The actual epilogue is the last frame in the projector. Only its type
+  // rides in front of the silver screen; the links wait until we reach it.
+  function project(t: number, distance: number, header: number) {
     const source = sports.getBoundingClientRect();
-    const target = contact.getBoundingClientRect();
-    const dx = from.left - source.left - (to.left - target.left) + (from.width - to.width) / 2;
-    const dy = from.top - source.top - (to.top - target.top) + (from.height - to.height) / 2
-      - Math.max(0, source.height - viewport);
-    const flight = ease(.16, .81, t);
-    const size = from.width + flight * (to.width - from.width) + 4 * flight * (1 - flight) * from.width * .65;
+    const screen = gate.getBoundingClientRect();
+    const destination = contact.getBoundingClientRect();
+    const title = epilogue.getBoundingClientRect();
+    if (!screen.width || !screen.height) return false;
+
+    // Measure the stationary mount, never the magnified screen inside it.
+    // A short viewport may have scrolled to the bottom of the sports page.
+    const x = screen.left - source.left + screen.width / 2;
+    const y = screen.top - source.top + screen.height / 2 + innerHeight - source.height;
+    const dx = x - source.width / 2;
+    const dy = y - innerHeight / 2;
+    const titleY = header + title.top - destination.top + title.height / 2;
+    const cover = 1.025 * Math.max(source.width / screen.width, innerHeight / screen.height);
+    const push = ease(.235, .885, t);
+    const scale = 1 + (cover - 1) * push;
+    const light = ease(.105, .285, t);
+    const initial = Math.min(.78, screen.width / (12 * parseFloat(getComputedStyle(line).fontSize)));
+
     active = "contact";
     pin(sports, t * distance);
     pin(contact, (t - 1) * distance);
-    sports.style.setProperty("--words", String(1 - ease(.08, .37, t)));
-    sports.style.setProperty("--pigment", "0");
-    sports.style.setProperty("--details", String(1 - ease(0, .26, t)));
-    reveal(1 - t / .39);
+    sports.style.setProperty("--house", String(1 - ease(.06, .33, t)));
+    sports.style.setProperty("--shutter", String(ease(0, .105, t)));
+    sports.style.setProperty("--lamp", String(light));
+    sports.style.setProperty("--wind", String(.35 * ease(.015, .58, t)));
+    sports.style.setProperty("--approach", String(push));
+    // Track the near edge of the screen rather than guessing how far the
+    // projector should move on an ultrawide or a stacked phone layout.
+    sports.style.setProperty("--edge-x", `${-dx * push - screen.width * (scale - 1) / 2}px`);
+    sports.style.setProperty("--edge-y", `${-dy * push + screen.height * (scale - 1) / 2}px`);
+    sports.style.setProperty("--screen-move", `translate3d(${-dx * push}px,${-dy * push}px,0) scale(${scale})`);
+    sports.style.opacity = String(1 - ease(.825, .97, t));
 
-    // Leave the end of "world" before moving left across the old line.
-    const x = dx * (1 - ease(.25, .81, t));
-    const y = dy * (1 - flight);
-    contact.style.setProperty("--ink-offset", `${x}px ${y}px`);
-    contact.style.setProperty("--ink-size", `${size}px`);
-    contact.style.setProperty("--words", String(ease(.54, .81, t)));
-    contact.style.setProperty("--line-offset", `${x * .35}px ${y * .35}px`);
-    contact.style.setProperty("--details", String(ease(.59, .97, t)));
+    // Settle the text slightly above centre to make room for the credits.
+    // Uniform scaling keeps the type sharp even on a portrait display.
+    const size = initial + (1 - initial) * push;
+    const lift = (innerHeight / 2 - titleY) * (1 - ease(.32, .92, t));
+    const left = dx * (1 - push);
+    const top = dy * (1 - push) + lift + screen.height * .032 * (1 - push);
+    contact.style.setProperty("--intertitle", `translate3d(${left}px,${top}px,0) scale(${size})`);
+    contact.style.setProperty("--caption-scale", String(.7 + .3 / size));
+    contact.style.setProperty("--title-opacity", String(ease(.16, .315, t)));
+    contact.style.setProperty("--details", String(ease(.755, .99, t)));
+    return true;
   }
 
   function draw(arrival: number, departure: number, header: number, distance: number, nextDistance: number) {
     const folding = arrival > 0 && arrival < 1;
-    const carrying = departure > 0 && departure < 1;
-    if ((active === "travel" && !folding) || (active === "contact" && !carrying)) reset();
+    const projecting = departure > 0 && departure < 1;
+    if ((active === "travel" && !folding) || (active === "contact" && !projecting)) reset();
     if (folding && !fold(arrival, header, distance)) reset();
-    if (carrying) carry(departure, nextDistance, innerHeight - header);
+    if (projecting && !project(departure, nextDistance, header)) reset();
     return active;
   }
 

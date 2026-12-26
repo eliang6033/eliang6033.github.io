@@ -13,6 +13,11 @@ dialog.hobby-viewer {
 }
 .hobby-viewer::backdrop { background: transparent; }
 .hobby-viewer[data-matching] { overflow: hidden; }
+.hobby-viewer[data-matching] video { transition: none; }
+.projection-light {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 67% 90% at var(--source), #fffaec 16%, #ffedc697 48%, transparent);
+}
 .projection-mask { position:fixed; inset:0; pointer-events:none; overflow:hidden; }
 .projection-mask img { position:absolute; top:0; left:0; max-width:none; height:auto; transform-origin:0 0; }
 .hobby-viewer[data-opened] .hobby-spread { animation: none; }
@@ -79,7 +84,15 @@ dialog.hobby-viewer {
 .hobby-print[data-crop=shore] img {
   width: min(100cqw, 80cqh); aspect-ratio: 4/5; object-position: 50% 53%;
 }
-.hobby-print[data-crop=wide] img { width: min(100cqw, 400cqh / 3); aspect-ratio: 4/3; object-position: 50% 16%; }
+/* Land inside the silent film's 720 × 900 gate, retaining the left side
+   of the projected shot instead of crossfading two different silhouettes. */
+.clip-frame {
+  position: relative; overflow: hidden; width: min(100cqw, 80cqh); aspect-ratio: 4/5;
+}
+.hobby-print .clip-frame img {
+  inset: 0 auto auto 0; width: min(100cqw, 400cqh / 3); height: 100%;
+  max-width: none; object-position: left top;
+}
 .hobby-print video {
   position: absolute; width: 100%; height: 100%; object-fit: contain; background: var(--paper);
   opacity: 0; transition: opacity .32s ease; pointer-events: none;
@@ -104,7 +117,7 @@ dialog.hobby-viewer {
   .hobby-spread[data-story=skeet] .hobby-print:has(video) { height: min(69dvh, 710px); }
 }
 .hobby-print [role=status] {
-  color: var(--low); font-size: 14px; animation: hobby-appear .2s .3s both;
+  position: absolute; color: var(--low); font-size: 14px; animation: hobby-appear .2s .3s both;
 }
 .hobby-figure figcaption {
   justify-content: space-between; border-top: 1px solid var(--rule);

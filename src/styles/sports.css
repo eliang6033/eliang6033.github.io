@@ -1,55 +1,261 @@
-/* The globe and the projection booth share their adapted black level. */
+/* One optical path. The globe controls the room's entrance via --details. */
 .sport-stage {
   position:relative; isolation:isolate; min-height:var(--frame); overflow-x:clip;
   display:flex; flex-direction:column; justify-content:space-evenly; align-items:center;
-  gap:clamp(16px,3.3svh,44px);
-  padding:clamp(20px,4svh,66px) 0 clamp(12px,2svh,38px);
-  --sports-heading-gap:clamp(10px,1.6svh,24px);
+  gap:1svh; padding:2svh 0 1svh;
+  --sports-heading-gap:clamp(8px,1.4svh,22px);
   --brass:#e3c695; --porcelain:#f6f1e1;
 }
 .sport-stage::before {
   content:""; position:absolute; inset:0; z-index:-1;
   opacity:var(--details,1);
-  background:radial-gradient(ellipse 66% 56% at 50% 52%,#2b4036 10%,#182a23 60%,#0c1814 100%);
-  mask-image:linear-gradient(transparent,#000 13%);
+  background:
+    linear-gradient(180deg,#050d09b8,transparent 34% 74%,#050b09b3),
+    radial-gradient(ellipse at 50% 55%,#112018b8 10%,#09160ea1 75%,#09170f77),
+    repeating-linear-gradient(92deg,#061009,#183123 2%,#041008 3.8%,#112217 6%,#030906 9%);
+  mask-image:linear-gradient(transparent,#000 11%);
 }
 .sport-stage .chapter--sports {
-  width:100%; --ink:var(--porcelain); --accent:#acccb9;
+  width:100%; --ink:var(--porcelain); --accent:#ebe6cf;
 }
-.sport-stage .chapter--sports .chapter-marker { color:var(--brass); }
+.sport-stage .chapter--sports .chapter-marker { color:#e4d9b6; }
 .sport-stage .chapter--sports .chapter-line {
-  font-size:clamp(36px,min(5.25vw,8svh),96px); line-height:1.04;
+  font-size:clamp(36px,min(5vw,7.6svh),96px); line-height:1.04;
 }
+.sport-stage .chapter-line > span > i { font-style:normal; color:inherit; letter-spacing:inherit; }
+
 .sport-gallery {
-  --width:min(80vw,68svh,1024px);
-  display:flex; flex-direction:column; align-items:center;
-  position:relative; isolation:isolate; width:100%; color:var(--porcelain);
+  position:relative; width:min(98vw,155svh,2020px); isolation:isolate;
+  color:var(--porcelain); opacity:var(--details,1);
+  transform:scale(calc(.955 + var(--details,1) * .045));
+  --spill:#abc4b9; --gate:.53s cubic-bezier(.16,.64,.23,1);
 }
+.sport-gallery[data-closed=true] { --gate:.235s cubic-bezier(.42,0,.77,.48); }
+.sport-gallery[data-print=cycling] { --spill:#a5c5e0; }
+.sport-gallery[data-print=riding] { --spill:#efc381; }
+.sport-gallery[data-print=football] { --spill:#b6cc95; }
 .screen-stage {
-  position:relative; width:var(--width); aspect-ratio:4/3;
-  opacity:var(--details,1); isolation:isolate;
-  transform:scale(calc(0.93 + var(--details,1) * .07));
+  position:relative; display:flex; justify-content:space-between;
+  align-items:center; padding-right:2.2%;
 }
-.screen-stage::before {
-  content:""; position:absolute; inset:-14% -22%; pointer-events:none;
-  background:radial-gradient(ellipse closest-side,#eed9ac69 15%,#b9cfa840 58%,#b9d3b019 78%,transparent);
-  z-index:-1;
+.booth-device {
+  position:relative; width:42%; aspect-ratio:1; container-type:inline-size;
 }
-.screen-stage::after {
-  content:""; position:absolute; bottom:-14%; left:-18%; right:-18%; height:27%;
-  background:radial-gradient(ellipse closest-side,#ffefb045,#dfe8bd12 64%,transparent);
-  z-index:-1; pointer-events:none;
+.booth-device::before {
+  content:""; position:absolute; top:93.8%; height:15%; left:-70vw; right:-4%;
+  border-radius:0 1em 0 0;
+  background:linear-gradient(178deg,transparent 50%,#ffffff14 70%,transparent 74%),
+    linear-gradient(180deg,#171713,#292822 22%,#383128 27%,#070906 31%,#131511);
+  box-shadow:0 -1px #b59b6f38;
+  mask-image:linear-gradient(black 15%,transparent);
+  transform:skewY(-1deg); transform-origin:right top;
 }
-.projection {
-  position:absolute; inset:0; display:block; overflow:hidden; isolation:isolate;
-  background:#1b2b25; border-radius:2px;
-  box-shadow:0 0 1px 1px #f6ecc745,0 0 22px #f8e6af24,0 0 65px #f7f2bf19,0 6px 28px #020a0977;
+.booth-device::after {
+  content:""; position:absolute; pointer-events:none; inset:94% 13% -1% 0;
+  background:radial-gradient(ellipse closest-side,#000d,transparent);
 }
-.film-strip,.projector-halo,.projection-loading {
-  display:block; position:absolute; inset:0; pointer-events:none;
+.booth-machine {
+  --metal:url("/hobbies/projector.webp");
+  position:absolute; inset:0; background:var(--metal) center / 100% 100%;
+  mask:url("/hobbies/projector-profile.svg") center / 100% 100% no-repeat;
+  pointer-events:none;
 }
-.film-strip { --framing:35%; opacity:0; transition:opacity .15s ease-in; }
-.film-strip[data-showing=true] { opacity:1; z-index:1; transition:opacity .34s .15s ease-out; }
+/* Map each photographed flange back to a circle before turning it, then
+   foreshorten it again. The axle, film guides and bright outer lip stay still.
+   Source geometry in the original 1254 × 1254 plate. */
+.booth-reel {
+  position:absolute; left:calc(var(--x) / 1254 * 100%); top:calc(var(--y) / 1254 * 100%);
+  width:calc(var(--h) / 1254 * 100%); aspect-ratio:1;
+  transform:translate(-50%,-50%) scaleX(calc(var(--w) / var(--h)));
+  mask-image:radial-gradient(closest-side,transparent 30%,black 33% 98%,transparent);
+}
+.booth-reel.supply { --x:934; --y:244; --w:378; --h:422; --speed:29s; --feed:127deg; }
+.booth-reel.takeup { --x:1014; --y:894; --w:300; --h:386; --speed:23s; --feed:160deg; }
+.booth-reel span,.booth-reel i { position:absolute; inset:0; }
+.booth-reel span {
+  rotate:calc(var(--wind,0) * var(--feed));
+  transform:rotate(calc(var(--advance) * var(--feed)));
+  transition:transform .92s cubic-bezier(.34,0,.15,1);
+}
+.booth-reel i {
+  background-image:var(--metal);
+  background-size:calc(1254 / var(--w) * 100%) calc(1254 / var(--h) * 100%);
+  background-position:calc((var(--x) - var(--w) / 2) / (1254 - var(--w)) * 100%)
+    calc((var(--y) - var(--h) / 2) / (1254 - var(--h)) * 100%);
+  animation:booth-turn var(--speed) linear infinite;
+}
+@keyframes booth-turn { to { transform:rotate(1turn); } }
+.booth-feed {
+  position:absolute; left:51.6%; top:23.8%; width:11.6%; height:.8%;
+  transform-origin:0 50%; transform:rotate(-51deg); overflow:hidden;
+}
+.booth-feed::before {
+  content:""; position:absolute; inset:0 -100%;
+  background:repeating-linear-gradient(90deg,#75502a 0 1cqw,#211509 1cqw 1.65cqw);
+  border-block:1px solid #a87945;
+  animation:booth-feed 1.2s linear infinite;
+}
+@keyframes booth-feed { to { transform:translateX(-3.3cqw); } }
+
+/* Recessed button bank. The narrow sidewall disappears behind the faceplate
+   when the mechanical key latches. */
+.sport-choices {
+  position:absolute; left:19.8%; width:38.25%; top:36.72%; height:40.15%;
+  display:grid; grid-template-rows:repeat(4,1fr); gap:3.6%;
+}
+.sport-choices .sport-item {
+  position:relative; text-align:left; white-space:nowrap; border-radius:1.28cqw;
+  background:#0d0b08; box-shadow:0 .2cqw .12cqw #c2a07850, 0 -.2cqw .32cqw #090802;
+  font:400 3.32cqw/1 var(--sans); letter-spacing:-.025em;
+}
+.booth-key {
+  position:absolute; inset:2% 1% 6% 3.5%; border-radius:1.07cqw;
+  display:flex; align-items:center; justify-content:flex-start;
+  padding:0 3.7%; gap:7.8%; text-transform:capitalize;
+  letter-spacing:inherit; color:#fff0d5;
+  text-shadow:0 1px 1px #1c100c;
+  transform:translate(.2cqw,-.26cqw);
+  background:linear-gradient(108deg,#fff1cf0e,transparent 25% 78%,#fff3d407),
+    linear-gradient(#77634b 0,#564839 6%,#3e3328 34%,#3b3126 87%,#30261a 96%,#1e1710 100%);
+  box-shadow:inset .14cqw .24cqw .24cqw #ffefce91,inset -.13cqw -.16cqw .19cqw #20160d,
+    -.2cqw .15cqw .1cqw #795c39, -.8cqw .31cqw .15cqw #2f2316,
+    -1.03cqw .46cqw .16cqw #120c08, -.76cqw .76cqw 1.18cqw #000b;
+  transition:transform .18s cubic-bezier(.21,.92,.3,1.24),box-shadow .15s, color .14s;
+}
+.booth-key > span { font-variant-numeric:tabular-nums; letter-spacing:0; }
+.booth-key::before {
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  background:linear-gradient(110deg,#fffce1aa,transparent 15% 85%,#ffebc133),
+    radial-gradient(ellipse,#ffedbd 4%,#ffdc9e 72%,#bd864e);
+  box-shadow:inset 0 0 .7cqw #7c461eab, inset .15cqw .2cqw .28cqw #fffde1,
+    0 0 1.3cqw #ffb74b55;
+  z-index:-1; opacity:0; transition:opacity .18s;
+}
+.sport-item[aria-pressed=true] .booth-key, .sport-item:active .booth-key {
+  transform:translate(-.55cqw,.29cqw);
+  box-shadow:0 .13cqw .1cqw #050301,-.3cqw .08cqw .08cqw #4b341c;
+}
+.sport-item[aria-pressed=true] .booth-key { color:#271909; text-shadow:0 .1cqw .1cqw #fffde3; }
+.sport-item[aria-pressed=true] .booth-key::before { opacity:1; }
+.sport-gallery :is(.sport-item,.projection):focus-visible,.sport-invite a:focus-visible {
+  outline:2px solid var(--brass); outline-offset:5px;
+}
+
+/* A narrow pool of light at the barrel fans out into the dark room. */
+.booth-beam {
+  position:absolute; left:96.15%; top:9.5%; width:40%; height:80%;
+  pointer-events:none; transition:opacity var(--gate);
+  scale:1 var(--aperture,1); transform-origin:left center;
+}
+.booth-beam::before,.booth-beam::after,.booth-air { content:""; position:absolute; }
+.booth-beam::before {
+  inset:0; background:linear-gradient(90deg,#ffe3b5bc,#f8dfad36 56%,#ffefcf0d);
+  mask-image:conic-gradient(from 0deg at -16% 50%,transparent 48deg,#0003 54deg,
+    #000a 63deg,#000 78deg,#000 102deg,#000a 117deg,#0003 126deg,transparent 132deg),
+    linear-gradient(90deg,transparent,#000 3% 65%,transparent 98%);
+  mask-composite:intersect;
+}
+.booth-beam::after {
+  left:-10%; top:37%; height:26%; width:26%;
+  background:radial-gradient(ellipse closest-side,#fff4cecf 1%,#ffc16c36 41%,transparent);
+}
+.booth-air {
+  inset:0; overflow:hidden;
+  mask-image:radial-gradient(ellipse 57% 29% at 50% 50%,#000,transparent);
+}
+.booth-air::before,.booth-air::after {
+  content:""; position:absolute; inset:-30%; opacity:.72;
+  background-image:radial-gradient(circle at 7% 17%,#fff7cdcc .6px, transparent 1.3px),
+    radial-gradient(circle at 76% 62%,#fffee199 .5px, transparent 1px),
+    radial-gradient(circle at 55% 28%,#fff9dba1 .45px,transparent .95px);
+  background-size:13cqw 14cqw, 9cqw 10cqw, 6cqw 11cqw;
+  animation:booth-dust 12s linear infinite alternate;
+}
+.booth-air::after { opacity:.52; animation:booth-dust 18s linear infinite alternate-reverse; }
+@keyframes booth-dust {
+  from { transform:translate(-4%,13%) rotate(-7deg); }
+  to { transform:translate(13%,-12%) rotate(13deg); }
+}
+.sport-gallery[data-running=false], .sport-gallery[data-powered=false],
+.sport-stage:has(dialog[open]) { --motor:paused; }
+.booth-reel i,.booth-feed::before,.booth-air::before,.booth-air::after { animation-play-state:var(--motor,running); }
+
+/* Keep an unsheared photo plane for the shared-element move into each story. */
+.booth-frame {
+  position:relative; width:46.2%; aspect-ratio:4/3; transform:translateY(-1.6%);
+}
+.booth-frame::before,.booth-frame::after {
+  content:""; position:absolute; pointer-events:none;
+}
+.booth-frame::before {
+  inset:-29%; color:var(--spill); transition:color .82s, opacity var(--gate); opacity:.21;
+  background:radial-gradient(ellipse closest-side,currentColor 32%,transparent);
+}
+.booth-frame::after {
+  inset:-2.6% -1.95%; z-index:-1; border-radius:2.6% / 3.4%;
+  background:linear-gradient(155deg,#31312b,#0c100e 50%,#11120f);
+  box-shadow:0 1.3em 2.6em #000a, inset 0 2px 2px #beb79948, inset 0 -3px 3px #000;
+}
+.booth-frame .projection {
+  position:absolute; inset:0; display:block; isolation:isolate; overflow:hidden;
+  border-radius:1.24% / 1.65%; background:#131711;
+  box-shadow:0 0 6px 3px #040907,0 0 2px 1px #e6d6b445;
+}
+/* An unlit silver screen doubles as the starter, with no preview beneath it. */
+.booth-frame .booth-start {
+  display:grid; place-items:center; width:100%; height:100%;
+  background:
+    radial-gradient(ellipse at 45% 46%,#4a4a3e55,transparent 76%),
+    repeating-linear-gradient(90deg,#fff9e506 0 1px,transparent 1px 3px),
+    linear-gradient(140deg,#24261f,#141914);
+}
+.booth-switch {
+  display:grid; justify-items:center; gap:.85em; color:#efe6ce;
+  font:400 clamp(19px,1.68vw,32px)/1.2 var(--display); letter-spacing:-.025em;
+  text-shadow:0 2px 6px #0007;
+  opacity:var(--aperture,1);
+}
+.booth-switch svg {
+  width:2.85em; height:2.85em; padding:.71em; color:#efd6a0;
+  border-radius:50%; border:1px solid #eed4a052;
+  box-shadow:inset 0 0 1em #ffdc9510, 0 0 1.5em #ffcf8111;
+  transition:box-shadow .36s, border-color .36s, transform .2s;
+}
+.booth-start:is(:hover,:focus-visible) .booth-switch svg {
+  border-color:#efdaabb3;
+  box-shadow:inset 0 0 1.1em #ffdc9521, 0 0 1.5em #ffcf812b;
+}
+.booth-start:active .booth-switch svg { transform:scale(.94); }
+.sport-gallery[data-powered=false] .booth-beam,
+.sport-gallery[data-powered=false] .booth-frame::before { opacity:0; }
+.sport-gallery[data-powered=true] .booth-beam { animation:booth-ignition .86s ease-out; }
+@keyframes booth-ignition {
+  0%, 12% { transform:scaleY(0); }
+  42% { transform:scaleY(.8); }
+  74% { transform:scaleY(1.04); }
+  to { transform:scaleY(1); }
+}
+.sport-gallery[data-exposed=true] .booth-emulsion { animation:first-print 1.06s; }
+@keyframes first-print {
+  0%, 18% { clip-path:circle(0%); filter:brightness(.45); }
+  50% { filter:brightness(.92); }
+  91%, 100% { clip-path:circle(72%); filter:brightness(1); }
+}
+.sport-gallery[data-exposed=false] .booth-emulsion { opacity:0; }
+.projection > .projection-loading { animation:slow-print .3s .95s both; }
+@keyframes slow-print { from { opacity:0; } to { opacity:1; } }
+.booth-emulsion,.film-strip,.projector-halo,.projection-loading {
+  position:absolute; inset:0; pointer-events:none;
+}
+.booth-emulsion { transition:opacity var(--gate); }
+[data-fold] .film-strip {
+  /* Let the lens fall off softly at the rim of the closing iris. */
+  mask-image:radial-gradient(circle closest-side,#000 calc(180% * var(--aperture,1) - 13%),
+    transparent calc(180% * var(--aperture,1)));
+}
+[data-fold] .booth-frame::before { opacity:calc(.21 * var(--aperture,1)); transition:none; }
+.sport-gallery[data-closed=true] :is(.booth-beam,.booth-emulsion) { opacity:0; }
+.sport-gallery[data-closed=true] .booth-frame::before { opacity:0; }
 .film-strip[data-subject=skeet] { --framing:22%; }
 .film-strip[data-subject=cycling] { --framing:56%; }
 .film-strip[data-subject=riding] { --framing:58%; }
@@ -58,83 +264,126 @@
   display:block; position:absolute; left:0; top:var(--framing); width:100%; user-select:none;
   transform:translateY(calc(-1 * var(--framing)));
 }
+.film-strip[data-showing=true] { animation:gate-focus .55s ease-out; }
+@keyframes gate-focus {
+  from { filter:blur(2.2px); translate:0 3px; }
+  62% { filter:blur(0); translate:0 -.25px; }
+}
 .projection-loading { display:grid; place-items:center; font:italic 24px var(--display); }
 .projector-halo {
-  z-index:2;
-  background:radial-gradient(ellipse at 50% 43%, #fff4cf0c 12%,transparent 52%,#08140f45 94%),
-    linear-gradient(108deg, #ffeabe14, transparent 49%);
-  box-shadow:inset 0 0 16px #0b1c1926;
+  background:radial-gradient(ellipse at 49% 45%,#fffad209 25%,#28220d24 80%,#0c100b60 98%);
+  box-shadow:inset 0 0 1em #0b1c1957,inset 0 0 0 1px #fcf4d746;
 }
-.projector {
-  position:absolute; z-index:-1; left:50%; top:-32%; width:100vw; height:134%;
-  transform:translateX(-50%); overflow:hidden; pointer-events:none;
+.booth-open {
+  position:absolute; display:flex; align-items:center; gap:.4em; bottom:0; left:0;
+  isolation:isolate;
+  font:400 clamp(14px,1.08vw,20px)/1.2 var(--sans); color:white; padding:1.1em 1.32em;
+  text-shadow:0 1px 4px #000; opacity:clamp(0,calc(4 * var(--aperture,1) - 3),1);
 }
-.projector::before,.projector::after {
-  content:"";position:absolute;top:18%;bottom:2%;
-  width:calc((100vw - var(--width)) / 2);
-  background:linear-gradient(90deg,#0a130fcc,transparent),
-    repeating-linear-gradient(90deg,transparent 0,#a9af8140 2px,#1e2925aa 3px,transparent 9px,transparent 18px);
-  mask-image:radial-gradient(ellipse 110% 63% at 100% 56%,black,transparent);
-  opacity:.65;
+.booth-open::before {
+  content:""; position:absolute; z-index:-1; inset:-95% -90% 0 0;
+  background:radial-gradient(ellipse at bottom left,#020804e6 8%,#040c08b8 38%,transparent 79%);
 }
-.projector::before { left:0; }
-.projector::after { right:0; transform:scaleX(-1); }
-.projector-shaft {
-  position:absolute; inset:0;
-  background:conic-gradient(from 90deg at -3% 2%, transparent 1deg,#fbf4cd20 12deg,#faf4de26 13deg,
-    #faf4de13 15deg, #f8efd326 22deg,#fcf4cd14 31deg,#ffe8be0c 43deg,
-    #fce9b823 49deg,#fce9b810 56deg,#fff7de1c 60deg,transparent 64deg);
-  mask-image:linear-gradient(90deg,transparent,#000 15%,#0009 41%,transparent 83%);
-}
-.sport-choices {
-  position:relative; margin-top:clamp(20px,4.2svh,60px);
-  width:max-content; max-width:96%; display:flex; justify-content:center; align-items:center;
-  gap:clamp(24px,3.9vw,90px);
-}
-.sport-item {
-  position:relative; display:flex; align-items:center; gap:.3em; min-height:46px;
-  font:400 clamp(18px,min(1.9vw,3.2svh),36px)/1.15 var(--display);
-  letter-spacing:-.026em; color:#d3dace; transition:color .32s;
-}
-.sport-item svg { width:.62em; height:.62em; color:var(--brass); opacity:.46; transition:opacity .35s; }
-.sport-item::before {
-  content:""; position:absolute; bottom:-4px; left:0; right:0; height:1px;
-  transform:scaleX(0); background:var(--brass); transition:transform .45s var(--ease);
-}
-.sport-item:is([data-selected=true],:hover,:focus-visible) { color:var(--brass); }
-.sport-item[data-selected=true]::before { transform:scaleX(1); }
-.sport-item[data-selected=true] svg { opacity:1; }
-.sport-gallery a:focus-visible,.sport-invite a:focus-visible { outline:1px solid var(--brass); outline-offset:6px; }
+.booth-open svg { transition:transform .28s var(--ease); }
+.reel-plane:not([data-fold]) .booth-open { transition:opacity var(--gate); }
+.sport-gallery[data-exposed=false] .booth-open { opacity:0; }
+.sport-gallery[data-exposed=true] .booth-open { animation:slow-print .35s .68s backwards; }
+.sport-gallery[data-closed=true] .booth-open { opacity:0; }
 .sport-invite {
-  color:#b8c7bb; font-size:clamp(14px,1.1vw,19px); width:92%; margin:0 auto;
+  position:relative; color:#cbd2c3; font-size:clamp(14px,1.1vw,19px); width:92%; margin:0 auto;
   text-align:center; text-wrap:balance;
 }
 .sport-invite .line-link { color:var(--porcelain); display:inline-block; line-height:42px; margin-left:.3em; }
 .sport-invite svg { display:inline; vertical-align:-.14em; }
-.projection:hover .projector-halo { box-shadow:inset 0 0 4px #ffe8c950; }
-@media (max-aspect-ratio:10/9), (max-width:760px) {
-  .sport-stage { --sports-heading-gap:1.6svh; padding-block:3svh 2svh; gap:2svh; }
-  .sport-stage .chapter--sports .chapter-line { font-size:min(10.1vw,6.5svh,80px); }
+
+/* The last slide. Drive both directions from the chapter playhead, not
+   independent CSS clocks. The mount stays put so it can still be measured. */
+/* Clip the overscan at the document edges, not the plane's top edge:
+   the screen needs to pass behind the mast without extending the page. */
+#site:has(#sports > [data-projecting]) { overflow:clip; }
+[data-projecting] :is(.chapter--sports, .sport-invite) { opacity:var(--house); }
+[data-projecting] .booth-device {
+  transform-origin:right center;
+  transform:translateX(var(--edge-x)) scale(calc(1 + .72 * var(--approach)));
+  opacity:calc(1 - var(--approach) * var(--approach));
+}
+[data-projecting] .booth-frame::before,
+[data-projecting] .booth-frame::after,
+[data-projecting] .booth-frame .projection { transform:var(--screen-move); }
+[data-projecting] .booth-frame::before { transition:none; }
+[data-projecting] .sport-gallery[data-powered=false] .booth-frame::before {
+  color:#f8dfad; opacity:calc(.36 * var(--lamp));
+}
+[data-projecting] .sport-gallery[data-powered=false] .booth-beam {
+  transition:none; opacity:var(--lamp); scale:1 var(--lamp);
+}
+[data-projecting] .sport-gallery[data-powered=true] .booth-beam {
+  transition:none; opacity:calc(1 - .8 * var(--shutter) + .8 * var(--lamp));
+}
+[data-projecting] .projection::before,
+[data-projecting] .projection::after {
+  content:""; position:absolute; inset:0; z-index:2; pointer-events:none;
+}
+[data-projecting] .projection::before { background:#101511; opacity:var(--shutter); }
+[data-projecting] .projection::after {
+  background:
+    radial-gradient(ellipse at 50% 48%,#fffef4 8%,#f5f1dc 63%,#d6d1b6 100%);
+  box-shadow:inset 0 0 1.25em #392a165c, inset 0 0 0 1px #fff9df;
+  opacity:var(--lamp);
+}
+[data-projecting] .chapter--contact .chapter-line {
+  transform:var(--intertitle); opacity:var(--title-opacity); filter:none;
+}
+[data-projecting] .chapter--contact .chapter-marker { scale:var(--caption-scale); }
+@media (hover:hover) and (pointer:fine) {
+  .sport-item:not([aria-pressed=true]):hover .booth-key { color:#fff4d4; filter:brightness(1.23); }
+  .projection:is(:hover,:focus-visible) .booth-open svg { transform:translate(2px,-2px); }
+}
+@media (max-width:900px), (max-aspect-ratio:10/9) {
+  .sport-stage { --sports-heading-gap:1svh; padding-block:1.3svh; gap:1svh; }
+  .sport-stage .chapter--sports .chapter-line { font-size:min(9.5vw,4.7svh,60px); }
   .sport-stage .chapter-line > i { display:block; }
-  .sport-gallery { --width:min(92vw,66svh); }
-  .sport-choices { display:grid; grid-template-columns:auto auto; column-gap:min(8.5vw,64px); row-gap:1.1svh; margin-top:3.4svh; }
-  .sport-item { font-size:clamp(16px,4.7vw,25px); justify-content:center; width:fit-content; margin:auto; }
-  .sport-item::before { bottom:2px; }
+  .screen-stage { flex-direction:column-reverse; gap:1.1svh; padding-right:0; }
+  .booth-frame { width:min(89vw,39svh); transform:none; }
+  .booth-device { width:min(96vw,40svh); }
+  [data-projecting] .booth-device {
+    transform-origin:center top;
+    transform:translateY(var(--edge-y)) scale(calc(1 + .42 * var(--approach)));
+  }
+  .sport-choices { left:19%; width:39.7%; gap:2.6%; }
+  .sport-choices .sport-item { font-size:3.78cqw; }
+  .booth-key { gap:5%; padding-inline:2.7%; }
+  /* Cover the inter-key seams with the hit areas, not the printed caps. */
+  .sport-item::after { content:""; position:absolute; inset:-5% -3%; }
+  .booth-beam { width:26%; }
+  .booth-device::before { left:-3%; right:-3%; height:9%; }
   .sport-invite { max-width:36ch; font-size:clamp(13px,3.6vw,17px); }
   .sport-invite .line-link { line-height:inherit; padding:.55em .15em; margin:-.55em 0; }
 }
 @media (orientation:landscape) and (max-height:590px) {
-  .sport-gallery { --width:min(76vw,61svh); }
-  .sport-stage { --sports-heading-gap:5px; min-height:var(--frame); gap:4px; padding-block:10px; }
-  .sport-stage .chapter--sports .chapter-line {font-size:min(5.2vw,7.8svh);}
-  .sport-stage .chapter-line > i {display:inline-block;}
-  .sport-choices { display:flex; gap:4vw; margin-top:1svh; }
-  .sport-item { font-size:2.5vw; min-height:36px; }
-  .sport-item::before {bottom:1px;}
-  .sport-invite {font-size:13px;max-width:none;}
-  .sport-invite .line-link {line-height:29px;}
+  .sport-gallery { width:min(98vw,150svh); }
+  .sport-stage { --sports-heading-gap:5px; gap:4px; padding-block:8px; }
+  .sport-stage .chapter--sports .chapter-line { font-size:min(5.2vw,7.4svh); }
+  .sport-stage .chapter-line > i { display:inline-block; }
+  .screen-stage { flex-direction:row; padding-right:1%; gap:0; }
+  .booth-frame { width:46%; }
+  .booth-device { width:44%; }
+  [data-projecting] .booth-device {
+    transform-origin:right center;
+    transform:translateX(var(--edge-x)) scale(calc(1 + .72 * var(--approach)));
+  }
+  .sport-invite { font-size:13px; max-width:none; }
+  .sport-invite .line-link { line-height:29px; }
+}
+@container (max-width:320px) {
+  .sport-choices .sport-item { font-size:4.45cqw; }
+  .booth-key { justify-content:center; padding-inline:0; }
+  .booth-key > span { display:none; }
 }
 @media (prefers-reduced-motion:reduce) {
-  #sports { background:var(--atlas-globe-rim); }
-  .film-strip, .sport-item, .sport-item::before { transition:none; }
+  #site #sports { background:var(--atlas-globe-rim, #0c1814); }
+  .sport-stage::before { mask-image:none; }
+  .sport-gallery *, .sport-gallery ::before, .sport-gallery ::after {
+    animation:none !important; transition:none !important;
+  }
 }

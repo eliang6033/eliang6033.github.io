@@ -128,9 +128,15 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       root.style.setProperty("--page-light", String(smooth(.16,.58,progress[1])));
       root.style.setProperty("--page-mist", String(smooth(.12,.67,progress[2])));
       // The atlas and the screening room share the same dark adaptation.
-      const dawn = smooth(.16,.56,progress[5]);
+      // Keep the auditorium dark until the silver screen reaches the mast.
+      const dawn = smooth(.66,.825,progress[5]);
       const night = smooth(.812,.966,progress[3]) * (1 - dawn);
       root.style.setProperty("--page-night", String(night));
+      // The moving rim passes under the mast at different times across
+      // the viewport. Change inks only while the mast is out of shot.
+      const mast = 1 - smooth(.29, .535, progress[5]) + smooth(.815, .98, progress[5]);
+      nav.style.opacity = mast < 1 ? String(mast) : "";
+      nav.style.visibility = mast === 0 ? "hidden" : "";
       // Dissolve the glass during the title, then bring back just the blur
       // as the directory passes beneath the links on the way to Contact.
       const glass = 1 - smooth(.32,.83,progress[3]) * (1 - dawn);
@@ -146,6 +152,8 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
       ending.reset();
       measure = true;
       nav.style.removeProperty("--glass");
+      nav.style.removeProperty("opacity");
+      nav.style.removeProperty("visibility");
       nav.removeAttribute("data-over-film");
       frames.forEach(frame => {
         frame.last = NaN;
@@ -230,7 +238,7 @@ export function useChapterReel(site: RefObject<HTMLElement>) {
         { from: shore, to: shore + flight, ms: 3420 },
         { from: sports - h - frames[4].extra, to: sports, ms: 1520 },
         { from: sports, to: bottom(4, sports, h), ms: 0 },
-        { from: end - h - frames[5].extra, to: end, ms: 1060 },
+        { from: end - h - frames[5].extra, to: end, ms: 1520 },
         { from: end, to: limit, ms: 0 },
       ].filter(range => range.to - range.from > (range.ms ? 1 : 8));
     }
