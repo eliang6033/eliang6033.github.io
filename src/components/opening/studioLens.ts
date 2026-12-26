@@ -124,7 +124,8 @@ const lens = `
 
 export function studioLens(renderer:T.WebGLRenderer, scene:T.Scene, valley:T.Texture, framing:T.Vector4, captions:T.Texture, nextPrint:T.Texture, rollPlate:T.Texture) {
   const image = new T.WebGLRenderTarget(1,1,{ samples:4, count:2 });
-  image.textures[1].format = T.RedFormat;
+  // Red = focus, green = distance inside the moving photo lens.
+  image.textures[1].format = T.RGFormat;
   const quad = new T.PlaneGeometry(2,2);
   const film = new T.Scene();
   const finalPlate = new T.Texture(pullbackAvailable() ? burstAtlas : null);

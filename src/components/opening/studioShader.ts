@@ -5,7 +5,7 @@ import { earthShader } from "./earthShader";
 // same response curve for the glass, anodised rings and satin ceramic.
 export const studioShader = `
 varying vec3 n,v,p,world;
-varying float materialIndex;
+varying float materialIndex, lensExtent;
 layout(location=1) out highp vec4 lensData;
 uniform float focalDistance, planetIn;
 uniform vec3 headCentre, headAxis;
@@ -55,40 +55,42 @@ vec3 daylightTransfer(vec3 c, vec2 xy) {
   return mix(mix(c,shade,softness),mix(c,air,daylight),outside);
 }
 
-// Curved front element, moving diaphragm and a second smaller reflection
-// from the rear element. The Earth lives behind both reflections.
-vec3 objective(vec3 R,vec3 V,float rim,bool primary){
-  vec2 uv = p.xy/.389;
-  float r = length(uv);
-  float theta = atan(uv.y,uv.x);
-  float wake = alive*(.78+.22*focus);
+// One continuous piece of optical glass. Only the reflected Earth is round.
+// The peripheral reflections follow the asymmetric lens, not the planet.
+vec3 objective(vec3 R,vec3 V,bool primary){
+  // The solid is mirrored at the bridge, but the map and the light are not.
+  vec2 uv = vec2(primary ? -p.x : p.x, p.y)/.389;
   float visible = primary?planetIn:0.;
   float through = primary?passage:0.;
-  vec3 jade = vec3(.205,.755,.587);
-  vec2 centre = V.xy*.116*(1.-visible);
-  vec2 aperture = uv-centre;
-  float a = atan(aperture.y,aperture.x);
-  float radius = length(aperture);
-  float stepAngle = 6.283185/11.;
-  float twist = a+.63*wake-1.23*visible+.42*radius;
-  float blade = fract(twist/stepAngle);
-  float pupil = radius*cos((blade-.5)*stepAngle);
-  float stop = .20+.185*wake+.415*visible;
-  float iris = smoothstep(stop-.009,stop+.005,pupil)*(1.-smoothstep(.715,.85,r));
-  float feather = smoothstep(.0,.045,blade)*(1.-smoothstep(.965,1.,blade));
-  float facing = .52-.4*sin(a+.38);
-  float ridges = .5+.5*cos(310.*radius+5.*blade);
-  vec3 c = vec3(.009,.022,.027) + jade*.018*wake;
-  c += iris*(vec3(.014,.023,.024)+vec3(.24,.43,.395)*(.29+.36*wake)*facing*
-    (feather*(.57+.36*blade+.08*ridges)+.22*band(blade,.067,.005,.016)));
-  c += jade*(.13+.23*wake)*facing*band(pupil,stop+.014,.002,.017);
-  float diffusion = 1.-smoothstep(.5,.97,r);
-  c += jade*(.04+.09*wake)*diffusion*facing;
-  float optic = band(r,.864,.003,.008)+.5*band(r,.915,.006,.012)+band(r,.953,.002,.005);
-  c += jade*(.122*optic+.135*band(r,.713,.008,.035))*(.73-.47*uv.y);
-  c += vec3(.88,.69,.38)*.38*band(r,.794,.001,.006)*smoothstep(-.2,.9,uv.y-uv.x);
-  c += vec3(.27,.56,.54)*(.8+.2*sin(182.*theta))*.069*band(r,.9,.055,.01);
-  c *= 1.-.90*smoothstep(.93,1.,r);
+  float e = lensExtent;
+  vec2 q = uv + .13*V.xy;
+  float y = q.y;
+  float top = smoothstep(.02,.96,y);
+  float bottom = smoothstep(.17,1.,-y);
+  float wash = .4+.6*smoothstep(-.8,.94,y-.52*q.x);
+  float shoulder = smoothstep(.66,.92,e)*(1.-smoothstep(.92,1.,e));
+  float fade = 1.-smoothstep(.86,1.,e);
+  vec3 jade = vec3(.018,.381,.25);
+  vec3 c = vec3(.001,.037,.025) + jade*(.057+.128*wash+.022*bottom);
+  c += jade*(.11+.19*bottom)*shoulder;
+  c *= .29+.71*fade;
+  // A trace of the same sky in the left pane before the Earth resolves.
+  if (primary) {
+    float skyY = y-.122 + .052*q.x*q.x;
+    float far = smoothstep(.09,.92,-q.x);
+    float dusk = .14+.86*falloff((q.x-.31)*2.3);
+    float mist=weatherNoise(q*vec2(3.,17.))+.43*weatherNoise(q*vec2(8.,33.));
+    float land= .083*weatherNoise(vec2(8.*q.x,0.))+.014*weatherNoise(vec2(32.*q.x,0.));
+    float coast=smoothstep(-.139,-.093,skyY-land-.065*far);
+    vec3 sky = vec3(.008,.266,.56)*far*falloff((skyY-.124)*4.6);
+    sky += vec3(.0,.113,.112)*falloff(skyY*3.5);
+    sky += lampGold*dusk*(.23*falloff(skyY*7.)+.48*falloff(skyY*24.));
+    sky += lampCore*.57*falloff((q.x-.31)*12.)*falloff(skyY*44.);
+    sky *= .89+.36*mist;
+    vec3 ground=jade*(.06+.14*mist);
+    ground+=lampGold*.059*dusk*falloff((skyY+.15)*13.);
+    c+=mix(ground,sky,coast)*fade*(1.-smoothstep(0.,.78,visible));
+  }
   c *= 1.-through;
   if (visible>.001) {
     vec2 xy = uv/discRadius;
@@ -116,24 +118,37 @@ vec3 objective(vec3 R,vec3 V,float rim,bool primary){
     c+=(1.-c)*(1.-exp(-glimmer*radiance));
   }
 
-  float gloss = (1.-.79*visible)*(1.-through);
-  // The same ridgeline in both eyes. As the iris opens, refract the
-  // reflected cloud band into the limb, then let the day map take over.
-  float bend = smoothstep(.0,.78,visible);
-  vec2 sight = mix(R.xy,uv,.52+.48*bend);
-  vec2 valleyUV = vec2(.5,.51)+sight*vec2(.545,.351);
-  valleyUV.y += (.048+.26*bend)*dot(sight,sight);
-  vec3 env = textureLod(studio,reflectionUV(clamp(valleyUV,.001,.999)),5.).rgb*roomLight;
-  float coat = smoothstep(.065,.93,r);
-  vec3 reflected = env*env*mix(vec3(.83,.92,.86),vec3(.52,.97,1.),coat)*(.56+.11*coat);
-  reflected += skylight(R,0.)*vec3(.05,.08,.08);
-  vec3 pin = normalize(vec3(-.43,.33,.925));
-  float specular=primary ? .095+.56*smoothstep(7.52,8.19,runningTime) : .26;
-  reflected += specular*lampCore*(2.*bell(R,pin,1540.)+.44*bell(R,pin,175.)+.16*bell(R,pin,28.));
-  reflected += jade*.57*bell(R,vec3(.3,-.255,.92),380.);
-  reflected += .29*landscape(normalize(vec3(-R.xy*1.6,R.z)),.5)*jade*(1.-diffusion*.7);
-  c += gloss*(reflected*(1.-.85*smoothstep(.78,1.,r))+rim*fill);
+  // Broad grazing highlights above the eye, with a much softer return
+  // below. These fade before we pass the glass, leaving the dawn intact.
+  float gloss = (1.-.91*visible)*(1.-through);
+  float arc = falloff((q.x+.62)*3.46)*top;
+  float strip = e-.862-.026*q.x;
+  vec3 sheen = vec3(.41,1.,.843) * (arc*(.94*falloff(strip*48.)+
+    .195*falloff((e-.86)*16.)) + .045*top*shoulder);
+  sheen += vec3(.15,.84,.58)*(.175*bottom+.08*top)*falloff((e-.935)*65.);
+  sheen += .072*landscape(R,5.85)*vec3(.26,1.,.89);
+  sheen += vec3(.055,.105,.084)*falloff((e-.799)*41.)*top;
+  c += gloss*sheen;
   return primary && daylight>0. ? daylightTransfer(c,uv/discRadius) : c;
+}
+
+// Polished acetate: embedded warm flecks stay locked to each moulding.
+// A narrow reflection along the rolled edge separates it from the mask.
+vec3 tortoise(vec3 N,vec3 R,float key,float footprint){
+  vec2 at = p.xy+vec2(.18*p.z,.04*p.z) + vec2(.52,.23)*sign(world.x);
+  vec2 flow = vec2(weatherNoise(at*6.5),weatherNoise(at.yx*5.8));
+  float speck = weatherNoise(26.*at+flow*2.3);
+  float amber = weatherNoise(11.*at+flow*1.65)+.36*speck;
+  vec3 base = vec3(.028,.013,.006) + .018*key;
+  base += vec3(.212,.068,.013)*smoothstep(.112,.53,amber);
+  base += vec3(.057,.023,.006)*smoothstep(.23,.485,speck)*smoothstep(-.02,.24,amber);
+  vec3 env = landscape(R,6.7);
+  float polish = .045+.20*abs(N.x)+.37*abs(N.y);
+  vec3 edge = vec3(1.,.914,.811)*(.65*bell(R,vec3(-.15,.91,-.27),9.)
+    + .46*bell(R,vec3(.76,.57,-.2),15.) + .36*bell(R,vec3(-.66,.60,.55),20.));
+  edge += vec3(.93,.61,.31)*.36*bell(R,vec3(.18,-1.,-.36),16.);
+  vec3 c = base+env*polish+edge;
+  return c + vec3(.008)*weatherNoise(at*170.)*(1.-smoothstep(.002,.007,footprint));
 }
 
 // The head is a moving capsule. Find the nearest point on its axis to
@@ -237,17 +252,24 @@ void main(){
       c+=.047*band(p.z,.318,.001,.008)*key;
     }
   } else if(m<1.5){
-    float d=length(vec2(abs(p.x)-.647,p.y));
+    vec2 loc=vec2(abs(p.x)-.647,p.y);
     float border=.68-length(vec2(max(abs(p.x)-.724,0.),p.y));
-    // The focusing barrels project short soft shadows onto the recessed mask.
-    vec2 shade=p.xy+.163*vec2(dot(light,headAxis),dot(light,cross(N,headAxis)));
-    float occlusion=1.-smoothstep(.475,.582,length(vec2(abs(shade.x)-.647,shade.y)));
-    c=vec3(.061,.075,.071)*(.43+sky*.52+key*.49);
-    c+=valleyFinish(R,4.6)*.092+skylight(R,.12)*.033+grainValue*.048;
-    c*=1.-.38*occlusion;
-    c*=.29+.71*smoothstep(.49,.584,d);
+    vec2 q=abs(loc+vec2(.0,.028))*vec2(1.+.14*loc.y,1.);
+    float shade=length(max(q-vec2(.218,.205),0.));
+    c=vec3(.055,.058,.057)+.022*sky+.011*key;
+    c+=valleyFinish(R,5.6)*.036+grainValue*.049;
+    c*=.26+.74*smoothstep(.25,.356,shade);
     c*=.52+.48*smoothstep(.0,.103,border);
-    c+=vec3(.22,.136,.077)*band(d,.526,.001,.014);
+  } else if(m>11.5){
+    c=vec3(.012,.022,.017)+.056*valleyFinish(R,5.6)+.036*key;
+    c+=vec3(.53,.74,.67)*(.51*bell(R,vec3(-.43,.89,-.1),11.)+.26*bell(R,vec3(.1,-1.,.1),13.));
+  } else if(m>10.5){
+    c=vec3(1.,.735,.396)*(.24+.47*sky+.46*key+.35*skylight(R,.1));
+    c+=lampCore*(.56*bell(R,vec3(.1,.5,.8),11.)+.31*bell(R,vec3(0.,-.8,.6),9.));
+  } else if(m>9.5){
+    c=vec3(.92,.88,.81)*(.34+.38*sky+.48*key+.36*skylight(R,.08));
+  } else if(m>8.5){
+    c=tortoise(N,R,key,footprint);
   } else if(m<2.5 || m>6.5) {
     // Fine concentric machining catches a moving streak across the bevel.
     float brush=weatherNoise(vec2(length(p.xy)+.64*p.z,.032*p.z)*178.)*
@@ -269,7 +291,7 @@ void main(){
   } else if(m<3.5){
     c=vec3(.019,.024,.022)+.046*key+.037*sky+.095*rim+.039*skylight(R,.07)+.016*grainValue;
   } else if(m<4.5) {
-    c=objective(R,V,rim,m>4.1);
+    c=objective(R,V,m>4.1);
   } else if(m<5.5){
     c=mix(vec3(.35,.181,.085),vec3(1.6,1.16,.51),alive);
   } else {
@@ -290,7 +312,7 @@ void main(){
     float soft=falloff((delta.x+.54*delta.y)*3.74)*falloff(delta.y*3.);
     float highlight=falloff(length(delta)*8.2);
     float rimCatch=falloff((delta.x+.57*delta.y)*19.)*falloff(delta.y*4.5);
-    float brass=(m>1.5 && m<2.5) || m>6.5 ? 1. : 0.;
+    float brass=(m>1.5 && m<2.5) || (m>6.5 && m<8.5) ? 1. : 0.;
     float lens=m>3.5 && m<4.5 ? 1. : 0.;
     vec3 glint=lampCore*brass*(rimCatch*(.84+1.1*rim)+highlight*.42);
     glint+=lampGold*(soft*(.095+.51*brass)+highlight*(.105+.16*lens));
@@ -308,6 +330,6 @@ void main(){
   float blur = (m>4.1 && m<4.5) ? outer : 1.;
   coc = mix(coc,blur,passage)*(1.-daylight);
   gl_FragColor = vec4(c,1.);
-  lensData = vec4(coc,0.,0.,1.);
+  lensData = vec4(coc, (m>3.5 && m<4.1) ? 1.-lensExtent : 0., 0.,1.);
 }
 `;

@@ -2,6 +2,7 @@
 import * as T from "three";
 import { printSheet, rollingSheet } from "./filmPosition";
 import { studioLens } from "./studioLens";
+import { mountSpectacles } from "./spectacles";
 import { addHardware } from "./hardware";
 import { studioShader } from "./studioShader";
 
@@ -37,9 +38,11 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  };
  const shader=new T.ShaderMaterial({
    side:T.DoubleSide, uniforms, vertexShader:`
+   varying float lensExtent;
    varying vec3 n,v,p,world; attribute float finish; varying float materialIndex;
    void main(){
     vec4 pos=modelViewMatrix*vec4(position,1.);v=-pos.xyz;
+    lensExtent=uv.x;
     n=normalize(normalMatrix*normal);p=position;materialIndex=finish;
     world=(modelMatrix*vec4(position,1.)).xyz;
     gl_Position=projectionMatrix*pos;
@@ -76,13 +79,6 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
  const eyes: T.Group[]=[];
  for(const sign of [-1,1]){
   const o=group(head,.647*sign,0,0);eyes.push(o);
-  spindle(o,.52,.070,0,0,.65,3,'z');
-  part(o,rings([[.657,.49],[.665,.505],[.679,.512],[.699,.513],[.754,.51],[.774,.506],[.781,.498],[.785,.493],[.785,.469],[.782,.45],[.762,.429],[.752,.425],[.710,.422]],0,192),2);
-  part(o,rings([[.642,.427],[.74,.426],[.754,.424],[.761,.418],[.761,.405],[.742,.390],[.715,.388],[.713,0]],0,160),3);
-  for(let k=0;k<3;k++)part(o,new T.TorusGeometry(.392+.009*k,.003,6,96),8,0,0,.745+.004*k);
-  const glass=[];
-  for(let k=0;k<=26;k++){const r=.389*(1-k/26);glass.push([.734+.113*(1-(r/.39)**2),r])}
-  part(o,rings(glass,0,192),sign<0?4.25:4);
   spindle(head,.346,.10,1.648*sign,-.06,-.07,8,'x');
   spindle(head,.32,.105,1.705*sign,-.06,-.07,2,'x',.022);
   spindle(head,.272,.032,1.76*sign,-.06,-.07,0,'x');
@@ -118,7 +114,8 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   const shoulder=part(ax,new T.SphereGeometry(1,96,64),0,sign*.35,-.02,0);
   shoulder.scale.set(.585,.744,.696);
  }
- addHardware({head,pivot,shell,eyes,part,rings,spindle});
+ mountSpectacles(head,eyes,part);
+ addHardware({head,pivot,shell,part,rings,spindle});
  function resize(width: number,height: number){
   // Only the geometry pass needs MSAA; the last pass is a full-screen quad.
   // Prioritize native density on phones while bounding render-target memory.
@@ -164,9 +161,7 @@ export function buildObserver(canvas: HTMLCanvasElement, room: HTMLImageElement)
   const follow=1-E(1.73,4.99);
   pivot.rotation.set(.012*follow,.052*follow,-.009*follow,"YXZ");
   shell.rotation.set(0,0,0);
-  // The front barrel moves forward a fraction as focus comes in.
-  eyes[0].position.z=.046*focus;
-  eyes[1].position.z=.023*wake;
+  // The bridge binds both frames rigidly. Only the reflected scene focuses.
   uniforms.alive.value=wake;
   uniforms.roomLight.value=studio.image?1:0;
   uniforms.focus.value=surface.image?focus:0;
