@@ -37,6 +37,10 @@ const outside = path([
   [-120,52,-124,60,-121,65],
 ]);
 
+export function spectacleContours() {
+  return { rim: outside.getPoints(36), glass: opening.getPoints(36) };
+}
+
 function acetate() {
   const rim = new T.Shape(outside.getPoints(24));
   rim.holes.push(opening);
@@ -107,8 +111,8 @@ function element() {
 
 type Attach = (parent:T.Object3D, geometry:T.BufferGeometry, finish:number, x?:number, y?:number, z?:number) => T.Mesh;
 
-export function mountSpectacles(head:T.Group, eyes:T.Group[], part:Attach) {
-  const frame = acetate(), lens = element(), lip = eyewire();
+export function mountSpectacles(head:T.Group, eyes:T.Group[], part:Attach, frame=acetate()) {
+  const lens = element(), lip = eyewire();
   eyes.forEach((eye,i)=>{
     const side = i ? 1 : -1;
     part(eye, frame, 9, 0,0,.663).scale.x = side;

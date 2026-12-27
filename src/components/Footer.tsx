@@ -1,8 +1,16 @@
-import { RotateCcw } from "lucide-react";
-import { useRef } from "react";
+import { Glasses, RotateCcw } from "lucide-react";
+import { lazy, Suspense, useRef, useSyncExternalStore } from "react";
 import { siteContent, socialLinks } from "../config/siteContent";
 
+const ExperimentDialog = lazy(() => import("./cutting-room/ExperimentDialog"));
+const isExperimentOpen = () => location.hash === "#two-worlds";
+function subscribe(sync: () => void) {
+  window.addEventListener("hashchange", sync);
+  return () => window.removeEventListener("hashchange", sync);
+}
+
 export function Footer({ onReplay }: { onReplay: () => void }) {
+  const showExperiment = useSyncExternalStore(subscribe, isExperimentOpen);
   const guide = useRef<HTMLDialogElement>(null);
   const { hero, footer } = siteContent;
   const [first, preferred, last] = hero.nameParts;
@@ -18,9 +26,13 @@ export function Footer({ onReplay }: { onReplay: () => void }) {
       </div>
     </footer>
     <div className="credits wrap">
-      <button id="replay" type="button" onClick={onReplay}><RotateCcw size={15} />{footer.replay}</button>
+      <div className="film-extras">
+        <button id="replay" type="button" onClick={onReplay}><RotateCcw size={15} />{footer.replay}</button>
+        <a href="#two-worlds" aria-haspopup="dialog"><Glasses size={18} />{footer.experimentTitle}</a>
+      </div>
       <button className="line-link" type="button" onClick={() => guide.current?.showModal()}>{footer.credits}</button>
     </div>
+    {showExperiment && <Suspense fallback={null}><ExperimentDialog /></Suspense>}
     <dialog id="guide" ref={guide} aria-labelledby="guide-title" onClick={e => {
       if (e.target !== e.currentTarget) return;
       const b = e.currentTarget.getBoundingClientRect();

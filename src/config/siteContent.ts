@@ -100,6 +100,7 @@ export const siteContent = {
   },
   footer: {
     replay: "Replay intro",
+    experimentTitle: "What is embodied intelligence?",
     credits: "Image credits & sources",
     dismiss: "Close",
     sourceSections: [

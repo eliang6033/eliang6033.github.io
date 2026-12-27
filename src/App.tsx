@@ -19,6 +19,7 @@ const isPhone = () => compact.matches && navigator.maxTouchPoints > 0;
 const legacyAnchors: Record<string, string> = {
   "#top": "home", "#about": "home", "#projects": "research",
   "#hobbies": "sports", "#travel": "interests", "#journey": "interests",
+  "#two-worlds": "contact",
 };
 
 function shouldShowIntro() {
