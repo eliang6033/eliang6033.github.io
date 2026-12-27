@@ -96,16 +96,6 @@
   font-size: clamp(15px, 4vw, 17px);
   line-height: 1.55;
 }
-#site[data-phone] .sport-invite .line-link {
-  color: var(--brass);
-  text-decoration-color: #e3c69577;
-  min-height: 44px;
-  line-height: 44px;
-  margin: 4px auto 0;
-  display: block;
-  width: fit-content;
-  padding: 0 8px;
-}
 #site[data-phone] .hobby-viewer {
   height: 100dvh;
   border: 0;
@@ -126,7 +116,6 @@
   #site[data-phone] .sport-gallery { width: min(90%, 880px); }
   #site[data-phone] .screen-stage { grid-template-columns: 1fr 1fr; gap: 4vw; }
   #site[data-phone] .sport-invite { max-width: none; font-size: 15px; }
-  #site[data-phone] .sport-invite .line-link { display: inline-block; margin: 0; }
 }
 @container (max-width: 280px) {
   #site[data-phone] .booth-key { justify-content: center; padding: 0; }

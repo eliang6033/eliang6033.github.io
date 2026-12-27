@@ -1,6 +1,5 @@
 import { ArrowUpRight, Power } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
-import { socialLinks } from "../../config/siteContent";
 import { hobbyStories as stories } from "../../data/hobbyStories";
 import "../../styles/sports.css";
 
@@ -22,7 +21,6 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
   const [closed, setClosed] = useState(false);
   const [failed, setFailed] = useState(false);
   const [advance, setAdvance] = useState(0);
-  const mail = socialLinks.find(item => item.icon === "email")!;
   const chosen = stories.find(item => item.id === preview);
 
   function project(id: string) {
@@ -144,8 +142,8 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
         {phone && choices}
       </div>
     </div>
-    <p className="sport-invite">I’m learning badminton, and tennis is next on my list.{" "}
-      <a href={mail.href + "?subject=Let%E2%80%99s%20play"} className="line-link">Let’s play <ArrowUpRight size={15} aria-hidden="true" /></a>
+    <p className="sport-invite">
+      I’m learning badminton, and tennis is next on my list. If you ever want to play, just let me know.
       <span className="sport-other">I also enjoy photography, gaming and sci-fi movies.</span>
     </p>
   </>;

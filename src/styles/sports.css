@@ -137,7 +137,7 @@
 }
 .sport-item[aria-pressed=true] .booth-key { color:#271909; text-shadow:0 .1cqw .1cqw #fffde3; }
 .sport-item[aria-pressed=true] .booth-key::before { opacity:1; }
-.sport-gallery :is(.sport-item,.projection):focus-visible,.sport-invite a:focus-visible {
+.sport-gallery :is(.sport-item,.projection):focus-visible {
   outline:2px solid var(--brass); outline-offset:5px;
 }
 
@@ -294,10 +294,8 @@
 .sport-gallery[data-closed=true] .booth-open { opacity:0; }
 .sport-invite {
   position:relative; color:#cbd2c3; font-size:clamp(14px,1.1vw,19px); width:92%; margin:0 auto;
-  text-align:center; text-wrap:balance;
+  text-align:center; text-wrap:balance; line-height:42px;
 }
-.sport-invite .line-link { color:var(--porcelain); display:inline-block; line-height:42px; margin-left:.3em; }
-.sport-invite svg { display:inline; vertical-align:-.14em; }
 .sport-other { display:block; font-size:clamp(14px,.94em,16px); line-height:1.4; opacity:.84; }
 
 /* The last slide. Drive both directions from the chapter playhead, not
@@ -354,8 +352,7 @@
   .sport-item::after { content:""; position:absolute; inset:-5% -3%; }
   .booth-beam { width:26%; }
   .booth-device::before { left:-3%; right:-3%; height:9%; }
-  .sport-invite { max-width:62ch; font-size:clamp(13px,3.6vw,17px); }
-  .sport-invite .line-link { line-height:inherit; padding:.55em .15em; margin:-.55em 0; }
+  .sport-invite { font-size:clamp(14px,2.1vw,17px); line-height:inherit; }
 }
 @media (orientation:landscape) and (max-height:700px) {
   .sport-gallery { width:min(98vw,142svh); }
@@ -369,8 +366,7 @@
     transform-origin:right center;
     transform:translateX(var(--edge-x)) scale(calc(1 + .72 * var(--approach)));
   }
-  .sport-invite { font-size:13px; max-width:none; }
-  .sport-invite .line-link { line-height:29px; }
+  .sport-invite { font-size:13px; max-width:none; line-height:29px; }
 }
 @container (max-width:320px) {
   .sport-choices .sport-item { font-size:4.45cqw; }
