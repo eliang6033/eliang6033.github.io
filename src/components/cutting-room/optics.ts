@@ -105,6 +105,8 @@ const studio = `
   }
 `;
 
+export const sideView = { yaw: 1.01, pitch: .18 };
+
 export function createOptics(canvas: HTMLCanvasElement) {
   const renderer = new T.WebGLRenderer({canvas, antialias:true, powerPreference:"low-power"});
   const scene = new T.Scene();
@@ -132,7 +134,7 @@ export function createOptics(canvas: HTMLCanvasElement) {
     camera.fov=T.MathUtils.radToDeg(2*Math.atan(extent));
     camera.updateProjectionMatrix();
   }
-  function draw(shot:number) {
+  function draw(shot:number, orbit: typeof sideView) {
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if (!w || !h) return;
     if (w!==width || h!==height) {
@@ -140,12 +142,22 @@ export function createOptics(canvas: HTMLCanvasElement) {
       renderer.setPixelRatio(Math.min(2, devicePixelRatio, Math.sqrt(3000000/(w*h))));
       renderer.setSize(w,h,false);
     }
-    const side=smoothstep(shot,0,1);
-    const angle=1.01*side;
-    uniforms.side.value=side;
-    camera.position.set(5.6*Math.sin(angle),1.88*side,5.6*Math.cos(angle)-.6);
-    camera.lookAt(0,0,-.6-.24*side);
-    lens(w/h,Math.max(.132+.051*side,(.309+.128*side)*h/w));
+    const reveal = smoothstep(shot,0,1);
+    const yaw = orbit.yaw * reveal, pitch = orbit.pitch * reveal;
+    uniforms.side.value = Math.min(1, Math.hypot(yaw,pitch));
+
+    // Orbit the scattered pieces, not the front rim. At zero this puts the
+    // lens exactly at (0,0,5), the projection point used by the vertex shader.
+    const centerZ = -1.72, radius = 5 - centerZ;
+    const flat = radius * Math.cos(pitch);
+    camera.position.set(flat*Math.sin(yaw),radius*Math.sin(pitch),centerZ+flat*Math.cos(yaw));
+    camera.lookAt(0,0,centerZ);
+
+    // Keep the framing steady through a full turn. Allow more vertical
+    // room when tilting above or below the long temples.
+    const horizontal = .309 + .171*smoothstep(Math.max(reveal,Math.abs(yaw)),0,.5);
+    const vertical = Math.min(.48, .132 + .60*(Math.hypot(.06,Math.sin(pitch))-.06));
+    lens(w/h, Math.max(vertical, horizontal*h/w));
     renderer.render(scene,camera);
   }
   return {draw,dispose(){
