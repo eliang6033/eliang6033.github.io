@@ -75,7 +75,6 @@ export default function App() {
       </main>
       <div className="reel-step portfolio-root" data-scene="contact">
         <div className="reel-plane">
-          <p className="wrap travel-feature__other">I also enjoy photography, gaming and sci-fi movies.</p>
           <Chapter name="contact" />
           <Footer onReplay={() => {
             window.scrollTo({ top: 0, behavior: "instant" });

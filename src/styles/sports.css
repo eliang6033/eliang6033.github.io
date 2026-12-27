@@ -298,6 +298,7 @@
 }
 .sport-invite .line-link { color:var(--porcelain); display:inline-block; line-height:42px; margin-left:.3em; }
 .sport-invite svg { display:inline; vertical-align:-.14em; }
+.sport-other { display:block; font-size:clamp(14px,.94em,16px); line-height:1.4; opacity:.84; }
 
 /* The last slide. Drive both directions from the chapter playhead, not
    independent CSS clocks. The mount stays put so it can still be measured. */
@@ -353,11 +354,11 @@
   .sport-item::after { content:""; position:absolute; inset:-5% -3%; }
   .booth-beam { width:26%; }
   .booth-device::before { left:-3%; right:-3%; height:9%; }
-  .sport-invite { max-width:36ch; font-size:clamp(13px,3.6vw,17px); }
+  .sport-invite { max-width:62ch; font-size:clamp(13px,3.6vw,17px); }
   .sport-invite .line-link { line-height:inherit; padding:.55em .15em; margin:-.55em 0; }
 }
-@media (orientation:landscape) and (max-height:590px) {
-  .sport-gallery { width:min(98vw,150svh); }
+@media (orientation:landscape) and (max-height:700px) {
+  .sport-gallery { width:min(98vw,142svh); }
   .sport-stage { --sports-heading-gap:5px; gap:4px; padding-block:8px; }
   .sport-stage .chapter--sports .chapter-line { font-size:min(5.2vw,7.4svh); }
   .sport-stage .chapter-line > i { display:inline-block; }

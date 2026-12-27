@@ -60,7 +60,6 @@
 #site[data-phone] .chapter-stop > span { display: none; }
 #site[data-phone] [data-scene=contact] { background: linear-gradient(var(--sage-light), var(--sage)); }
 #site[data-phone] .chapter--contact .chapter-line { font-size: clamp(36px, 10.4vw, 52px); }
-#site[data-phone] .travel-feature__other { max-width: 32ch; padding-top: 42px; text-wrap: balance; }
 #site[data-phone] footer { margin-top: 0; }
 #site[data-phone] .credits { padding-bottom: max(28px, env(safe-area-inset-bottom)); }
 @media (max-width: 720px) {

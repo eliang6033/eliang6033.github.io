@@ -146,6 +146,7 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
     </div>
     <p className="sport-invite">I’m learning badminton, and tennis is next on my list.{" "}
       <a href={mail.href + "?subject=Let%E2%80%99s%20play"} className="line-link">Let’s play <ArrowUpRight size={15} aria-hidden="true" /></a>
+      <span className="sport-other">I also enjoy photography, gaming and sci-fi movies.</span>
     </p>
   </>;
 }
