@@ -14,6 +14,7 @@ export function JourneySession({ onClose, phone = false }: { onClose: () => void
   const [ready, setReady] = useState(false);
   const reduced = useReducedMotionPreference();
   const [stage, setStage] = useState<PassageStage>("shore");
+  const [settled, setSettled] = useState(false);
   const [failed, setFailed] = useState(false);
   const skip = useCallback(() => setFailed(true), []);
   const passage = !phone && !reduced && !failed;
@@ -39,7 +40,7 @@ export function JourneySession({ onClose, phone = false }: { onClose: () => void
       data-no-passage={passage ? undefined : ""}>
       <StarBackground />
       <JourneyLoadBoundary onClose={onClose} onRetry={() => setJourney(lazy(loadJourneyMode))}>
-        {passage && <HainanPassage ready={ready} onStage={setStage} onFailure={skip} />}
+        {passage && <HainanPassage ready={ready} onStage={setStage} onSettled={setSettled} onFailure={skip} />}
         {view !== "globe" && (
           <button type="button" className="ascent-forward" onClick={event => {
             requestedDirectory.current = true;
@@ -49,7 +50,7 @@ export function JourneySession({ onClose, phone = false }: { onClose: () => void
           </button>
         )}
         <Suspense fallback={<JourneyLoadingShell onClose={onClose} />}>
-          <Journey onClose={onClose} phone={phone}
+          <Journey onClose={onClose} phone={phone} settled={ready && (!passage || settled)}
             passageStage={view} initialView={landingView} onReady={onReady} />
         </Suspense>
       </JourneyLoadBoundary>

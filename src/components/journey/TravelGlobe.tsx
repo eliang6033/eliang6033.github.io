@@ -30,9 +30,11 @@ import type {
 import { GlobeLoadingState } from "./GlobeLoadingState";
 import type { MapPhase } from "./useRegionalFlight";
 import { observePlayback } from "./observePlayback";
+import { idleOrbit } from "./idleOrbit";
 import type { PhotoTarget } from "./TravelAlbum";
 
 interface TravelGlobeProps {
+  idle: boolean;
   photoTarget: PhotoTarget | null;
   behindPassage: boolean;
   globeRef: MutableRefObject<GlobeMethods | undefined>;
@@ -99,6 +101,7 @@ function escapeHtml(value: string) {
 }
 
 export function TravelGlobe({
+  idle,
   photoTarget,
   behindPassage,
   globeRef,
@@ -220,9 +223,13 @@ export function TravelGlobe({
     let oldFit = fit();
     // The library normally scales gesture speed by absolute camera distance.
     // Scale by on-screen magnification instead for the long lens.
+    let lastZoom = 0;
     const tuneGestures = () => {
       const scale = camera.position.length() / (radius * (1 + oldFit));
-      el.style.setProperty("--globe-scale", String(1 / scale));
+      if (Math.abs(1 / scale - lastZoom) > .00001) {
+        lastZoom = 1 / scale;
+        el.style.setProperty("--globe-scale", String(lastZoom));
+      }
       controls.rotateSpeed = Math.min(1.25, scale * .75);
     };
     controls.addEventListener("change", tuneGestures);
@@ -274,14 +281,24 @@ export function TravelGlobe({
   const hitAreas = useMemo(() => countries.slice(0, visibleCount), [countries, visibleCount]);
 
   const paused = behindPassage || phase === "map";
+  const canDrift = idle && phase === "globe" && !photoTarget && !selectedLocation && !reduceMotion;
   useEffect(() => {
     const globe = globeRef.current;
-    if (!ready || !globe || !containerRef.current) return;
-    return observePlayback(containerRef.current, visible => {
-      if (!visible || paused) globe.pauseAnimation();
-      else globe.resumeAnimation();
+    const el = containerRef.current;
+    if (!ready || !globe || !el) return;
+    let stop: (() => void) | undefined;
+    const disconnect = observePlayback(el, visible => {
+      if (!visible || paused) {
+        stop?.();
+        stop = undefined;
+        globe.pauseAnimation();
+      } else {
+        globe.resumeAnimation();
+        if (canDrift && !stop) stop = idleOrbit(el, globe.controls());
+      }
     });
-  }, [globeRef, paused, ready]);
+    return () => { stop?.(); disconnect(); };
+  }, [globeRef, paused, ready, canDrift]);
 
   useEffect(() => {
     const globe = globeRef.current;

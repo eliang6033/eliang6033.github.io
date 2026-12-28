@@ -14,9 +14,18 @@ const openingStock = (page: number) => printUrl("roll-" + (page + 1));
 export interface AtlasView {
   sheets: Print[][];
   imageUrl: (index: number) => string;
+  thumbnailUrl: (roll: number) => string | undefined;
   enter: (el: HTMLDialogElement) => () => void;
   leave: (index?: number, title?: string) => void;
   locateLabel: (index: number) => string | null;
+}
+
+function cellPosition(index: number, rows: number) {
+  return {
+    backgroundSize: columns * 100 + "% " + rows * 100 + "%",
+    backgroundPosition: (index % columns) * 100 / (columns - 1) + "% " +
+      Math.floor(index / columns) * 100 / Math.max(rows - 1, 1) + "%",
+  };
 }
 
 function Negative({ shot, index, rows, roll, open }: { shot: Print; index: number; rows: number; roll?: number; open: () => void }) {
@@ -24,9 +33,7 @@ function Negative({ shot, index, rows, roll, open }: { shot: Print; index: numbe
   const crop = {
     ...(roll !== undefined && { "--stock": `var(--roll-${roll}, none)` }),
     "--aspect": aspect, "--focus": focus + "%",
-    backgroundSize: columns * 100 + "% " + rows * 100 + "%",
-    backgroundPosition: (index % columns) * 100 / (columns - 1) + "% " +
-      Math.floor(index / columns) * 100 / Math.max(rows - 1, 1) + "%",
+    ...cellPosition(index, rows),
   } as CSSProperties;
   return <button type="button" className="print-cell" data-size={size} data-roll={roll}
     data-slot={roll !== undefined ? index : undefined} data-rows={roll !== undefined ? rows : undefined} onClick={open}
@@ -37,14 +44,23 @@ function Negative({ shot, index, rows, roll, open }: { shot: Print; index: numbe
   </button>;
 }
 
-function Enlargement({ number, shot, atlas }: { number: number; shot: Print; atlas?: AtlasView }) {
-  const [title, location] = shot;
+function Enlargement({ number, shot, atlas, page, index }: {
+  number: number; shot: Print; atlas?: AtlasView; page: number; index: number;
+}) {
+  const [title, location, aspect] = shot;
+  const preview = atlas?.thumbnailUrl(page);
   const locate = atlas?.locateLabel(number);
   const caption = <>{title}{location && <small>{location}</small>}</>;
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   return <figure className="print-enlargement">
     <div>
-      {phase !== "ready" && <span role="status">{phase === "error" ? "Couldn’t load this photo." : "Loading…"}</span>}
+      {atlas && preview && phase !== "error" && <span className="print-preview" aria-hidden="true" style={{
+        ...cellPosition(index, Math.ceil(atlas.sheets[page].length / columns)),
+        aspectRatio: aspect, width: `min(100cqw, ${100 * aspect}cqh)`, backgroundImage: `url("${preview}")`,
+      }}/>}
+      {phase !== "ready" && <span role="status" className={phase === "loading" && preview ? "sr-only" : undefined}>
+        {phase === "error" ? "Couldn’t load this photo." : "Loading…"}
+      </span>}
       <img src={atlas ? atlas.imageUrl(number) : archivePhoto(number + 1)} alt={title} decoding="async"
         onLoad={() => setPhase("ready")} onError={() => setPhase("error")} hidden={phase !== "ready"}/>
     </div>

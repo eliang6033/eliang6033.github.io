@@ -18,10 +18,11 @@ const interactiveOpacity = .25;
 interface PassageProps {
   ready: boolean;
   onStage: (stage: PassageStage) => void;
+  onSettled: (settled: boolean) => void;
   onFailure: () => void;
 }
 
-export function HainanPassage({ ready, onStage, onFailure }: PassageProps) {
+export function HainanPassage({ ready, onStage, onSettled, onFailure }: PassageProps) {
   const layer = useRef<HTMLDivElement>(null);
   const canLand = useRef(ready);
   const refresh = useRef<() => void>();
@@ -47,6 +48,7 @@ export function HainanPassage({ ready, onStage, onFailure }: PassageProps) {
     let engagedAt = 0;
     let flightDistance = 0;
     let stage: PassageStage | undefined;
+    let settled = false;
 
     // Sticky offset is zero throughout the preceding title and stops growing
     // as soon as the globe starts scrolling away. No elapsed-time playback.
@@ -78,6 +80,13 @@ export function HainanPassage({ ready, onStage, onFailure }: PassageProps) {
       // Scrubbing back gently restores the trails, even after an early click.
       if (!landing) engagedAt = 0;
       const engaged = engagedAt ? ease(shot.alignAt, engagedAt, t) : 0;
+      // The silver trails are in screen space. Keep the globe aligned with
+      // them even if the visitor stops scrolling during the crossfade.
+      const clear = progress === 1 || engaged === 1;
+      if (settled !== clear) {
+        settled = clear;
+        onSettled(clear);
+      }
       const blend = Math.max(landing, engaged);
       mode.style.setProperty("--landing", String(blend));
       root.style.setProperty("--caption", String(1 - ease(2.69, 3.06, t)));
@@ -155,7 +164,7 @@ export function HainanPassage({ ready, onStage, onFailure }: PassageProps) {
       shot?.dispose();
       mode.style.removeProperty("--landing");
     };
-  }, [onStage, onFailure]);
+  }, [onStage, onSettled, onFailure]);
 
   return (
     <div className="ascent" aria-hidden="true" ref={layer} data-waiting="">

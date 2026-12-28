@@ -161,7 +161,6 @@ export type PhotoPlace = typeof photoPlaces[number];
 
 export const favoriteFrames = {
   sheets: rolls.map(roll => roll.map(([print]) => print)),
-  sheetUrl: (page: number) => `/favorite-frames/roll-${page + 1}.webp`,
   imageUrl(index: number) {
     const source = frames[index][1];
     return typeof source === "number" ? archivePhoto(source) : `/favorite-frames/${source}.webp`;

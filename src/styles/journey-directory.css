@@ -203,7 +203,7 @@
   color: var(--atlas-deep);
 }
 .favorite-frames:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
-.favorite-frames[aria-busy=true] { cursor: progress }
+.favorite-frames[aria-busy=true] svg { background: var(--atlas-paper) }
 /* Reserve the label width while the first sheet loads. */
 .frame-label { display:grid; text-align:center }
 .frame-label > span { grid-area:1/1 }
@@ -232,16 +232,31 @@
 @media (prefers-reduced-motion:no-preference) {
   .favorite-frames svg { transition: transform .32s, background .25s }
   .favorite-frames:is(:hover,:focus-visible) svg { transform: translate(2px,-2px) }
+  .favorite-frames:is(:active,[aria-busy=true]) svg {
+    transform: translate(1px,-1px) scale(.9); transition-duration:.1s;
+  }
+  .frame-stack { transition: scale .24s ease-out }
+  .favorite-frames:is(:active,[aria-busy=true]) .frame-stack { scale:.94; transition-duration:.1s }
   .frame-stack img { transition: transform .52s cubic-bezier(.18,.8,.2,1) }
-  /* Fan out once at the end of the ascent. The hover transform is independent. */
+  /* Let the two rear prints breathe together after the initial fan.
+     The front print stays pinned. Hover still has its own transform. */
   .journey-mode[data-ready=true]:not([data-leading]) .journey-frames .frame-stack img:not(:last-child) {
-    animation: fan-prints .84s .18s cubic-bezier(.18,.72,.25,1) backwards;
+    animation: fan-prints .84s .18s cubic-bezier(.18,.72,.25,1) backwards,
+      idle-prints 10s 1.5s ease-in-out infinite;
+  }
+  .journey-mode[data-ready=true]:not([data-leading]) .journey-frames .favorite-frames:is(:hover,:focus-visible,[aria-busy=true]) .frame-stack img:not(:last-child),
+  .atlas-scene:has(.atlas-album[open]) .journey-frames .frame-stack img:not(:last-child) {
+    animation-play-state: running, paused;
   }
   .frame-stack img:first-child { --fold-in: 45%; --unturn: 15deg }
   .frame-stack img:nth-child(2) { --fold-in: -45%; --unturn: -14deg }
   @keyframes fan-prints {
     from { translate: var(--fold-in) -6%; rotate: var(--unturn) }
     to { translate: 0; rotate: 0deg }
+  }
+  @keyframes idle-prints {
+    0%, 84%, 100% { translate: 0 0; rotate: 0deg }
+    42% { translate: calc(var(--fold-in) * -.055) -.035em; rotate: calc(var(--unturn) * -.16) }
   }
   .favorite-frames:is(:hover,:focus-visible) img:first-child { transform: translate(-117%,0) rotate(-21deg) }
   .favorite-frames:is(:hover,:focus-visible) img:nth-child(2) { transform: translate(17%,0) rotate(20deg) }

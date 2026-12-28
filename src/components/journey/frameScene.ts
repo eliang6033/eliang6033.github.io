@@ -25,9 +25,7 @@ function layer(width: number, height: number, scale: number) {
 
 // Flatten the exact CSS crops once, including partially visible rows.
 // The final frame can now dissolve into the real grid at 1:1 registration.
-function printWall(sheet: HTMLElement, density: number, rolls: Map<number, HTMLImageElement>) {
-  const paper = sheet.getBoundingClientRect();
-  const c = layer(paper.width, paper.height, density);
+function printWall(sheet: HTMLElement, paper: DOMRect, c: CanvasRenderingContext2D, rolls: Map<number, HTMLImageElement>) {
   c.fillStyle = "#08110e";
   c.fillRect(0, 0, paper.width, paper.height);
   let visible = false;
@@ -37,7 +35,7 @@ function printWall(sheet: HTMLElement, density: number, rolls: Map<number, HTMLI
     const w = Math.min(paper.right, r.right) - x, h = Math.min(paper.bottom, r.bottom) - y;
     if (w <= 0 || h <= 0) continue;
     const source = rolls.get(Number(tile.dataset.roll));
-    if (!source?.naturalWidth) return;
+    if (!source?.naturalWidth) return false;
     const slot = Number(tile.dataset.slot);
     const sw = source.naturalWidth / 7;
     const sh = source.naturalHeight / Number(tile.dataset.rows);
@@ -47,7 +45,7 @@ function printWall(sheet: HTMLElement, density: number, rolls: Map<number, HTMLI
       (Math.floor(slot / 7) + (y - art.y) / art.height) * sh,
       w / art.width * sw, h / art.height * sh, x - paper.x, y - paper.y, w, h);
   }
-  return visible ? { wall: c.canvas, paper } : undefined;
+  return visible;
 }
 
 export function shoot(sheet: HTMLElement, globe: GlobeMethods, lens: typeof shutterLens, rolls: Map<number, HTMLImageElement>) {
@@ -71,10 +69,13 @@ export function shoot(sheet: HTMLElement, globe: GlobeMethods, lens: typeof shut
   const canvas = ctx.canvas;
   canvas.setAttribute("aria-hidden", "true");
   canvas.className = "print-surface";
-  const page = printWall(sheet, density, rolls);
-  if (!page) return;
-  const { wall } = page;
-  const draw = lens({ ctx, width, height, cx, cy, radius, earth: copy.canvas, ...page });
+  // The wall isn't exposed until the shutter opens. Frame the lens now,
+  // then fill this same canvas once the visible negatives are decoded.
+  const paper = sheet.getBoundingClientRect();
+  const prints = layer(paper.width, paper.height, density);
+  const wall = prints.canvas;
+  const develop = () => printWall(sheet, paper, prints, rolls);
+  const draw = lens({ ctx, width, height, cx, cy, radius, earth: copy.canvas, paper, wall });
   function paint(t: number) {
     ctx.clearRect(0, 0, width, height);
     ctx.save();
@@ -87,5 +88,5 @@ export function shoot(sheet: HTMLElement, globe: GlobeMethods, lens: typeof shut
   }
   paint(0);
   dialog.querySelector(".print-shade")!.after(canvas);
-  return { canvas, paint, dispose };
+  return { canvas, paint, develop, dispose };
 }

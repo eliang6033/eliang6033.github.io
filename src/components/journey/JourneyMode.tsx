@@ -37,7 +37,8 @@ import { useRegionalFlight, type MapPhase } from "./useRegionalFlight";
 import { GlobeLoadingState } from "./GlobeLoadingState";
 import type { PassageStage } from "./HainanPassage";
 import type TravelAlbum from "./TravelAlbum";
-import type { PhotoTarget, Stock } from "./TravelAlbum";
+import type { PhotoTarget } from "./TravelAlbum";
+import { prepareStock, type Stock } from "./frameStock";
 
 const TravelGlobe = lazy(loadTravelGlobe);
 const loadChinaRegionalMode = () => import("./china/ChinaRegionalMode");
@@ -72,11 +73,12 @@ interface JourneyModeProps {
   onClose: () => void;
   phone?: boolean;
   passageStage: PassageStage;
+  settled: boolean;
   onReady: () => void;
   initialView?: { lat: number; lng: number };
 }
 
-export default memo(function JourneyMode({ onClose, onReady, initialView, passageStage, phone = false }: JourneyModeProps) {
+export default memo(function JourneyMode({ onClose, onReady, initialView, passageStage, settled, phone = false }: JourneyModeProps) {
   const content = siteContent.journeyMode;
   const reduceMotion = useReducedMotionPreference();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -110,6 +112,11 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
   const [covered, setCovered] = useState(false);
   const [target, setTarget] = useState<PhotoTarget | null>(null);
   const loadTicket = useRef(0);
+  const albumError = useCallback(() => {
+    setAlbum(undefined);
+    setCovered(false);
+    setLoading("error");
+  }, []);
   useEffect(() => {
     setLoading(null);
     return () => { loadTicket.current += 1; };
@@ -121,9 +128,8 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
     setLoading("loading");
     try {
       // The three tiny cover prints are independent of the on-demand album.
-      const album = await import("./TravelAlbum");
-      if (ticket !== loadTicket.current) return;
-      const stock = await album.prepareSheet();
+      const useLens = !reduceMotion && phase === "globe" && !globeFailed && !!globeRef.current;
+      const [album, stock] = await Promise.all([import("./TravelAlbum"), prepareStock(useLens)]);
       if (ticket !== loadTicket.current) return;
       setLoading(null);
       const bounds = currentTarget.getBoundingClientRect();
@@ -297,7 +303,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
       </span>
       <span className="frame-label">
         <span><i>Favorite</i> Frames</span>
-        {loading && <span>{loading === "loading" ? "Loading…" : "Retry photos"}</span>}
+        {loading === "error" && <span>Retry photos</span>}
       </span>
       <ArrowUpRight aria-hidden="true" strokeWidth={1.5}/>
     </button>
@@ -406,6 +412,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
               <TravelGlobe
                 globeRef={globeRef}
                 behindPassage={passageStage === "shore" || covered}
+                idle={settled && passageStage === "globe" && !directoryOpen && !albumView && !loading && !unavailableCountry}
                 photoTarget={target}
                 phase={phase}
                 initialView={initialView}
@@ -422,7 +429,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
       </div>
 
       {albumView && <albumView.Album stock={albumView.stock} onCovered={setCovered} onReturn={returnToAtlas} onClose={() => setAlbum(undefined)}
-        globe={globeFailed ? undefined : globeRef.current}/>}
+        onError={albumError} globe={globeFailed ? undefined : globeRef.current}/>}
 
       {country && (
         <div key={country} className={country === "USA" ? "china-regional-stage usa-regional-stage" : "china-regional-stage"}

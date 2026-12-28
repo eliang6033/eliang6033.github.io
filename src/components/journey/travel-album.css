@@ -33,6 +33,8 @@ dialog.atlas-album {
     grid-template-rows:none; grid-auto-rows:max(148px, min(12.5vw, 230px), 24dvh);
   }
 }
+.atlas-album .print-enlargement > div { container-type:size }
+.atlas-album .print-preview { position:absolute; background-repeat:no-repeat }
 .atlas-album .print-enlargement figcaption { padding:clamp(10px,2dvh,25px) 0 }
 .atlas-album .print-locate { display:flex; flex-direction:column; gap:12px }
 .atlas-album .print-locate span:last-child {

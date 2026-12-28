@@ -4,20 +4,11 @@ import { chinaRegionByCode } from "../../data/chinaRegions";
 import { usaStateByCode } from "../../data/usaStates";
 import PhotoSheets from "../cutting-room/PhotoSheets";
 import { favoriteFrames, photoPlaces, type PhotoPlace } from "./favoriteFrames";
+import { loadRoll, type Stock } from "./frameStock";
 import { unfold } from "./unfold";
 import "./travel-album.css";
 
 export type PhotoTarget = PhotoPlace & { title: string };
-
-export async function prepareSheet() {
-  // Decode behind the live globe. The grid reuses the same cached contact sheet.
-  const stock = new Image();
-  stock.src = favoriteFrames.sheetUrl(0);
-  const lens = matchMedia("(prefers-reduced-motion: reduce)").matches ? undefined :
-    import("./precisionLens").then(module => module.shutterLens).catch(() => undefined);
-  const [, shutter] = await Promise.all([stock.decode(), lens]);
-  return { shutter, rolls: new Map([[0, stock]]) };
-}
 
 // Keep one uninterrupted grid, but fetch the thumbnail strips only as
 // their first visible tiles approach the viewport. Full photos stay on demand.
@@ -31,15 +22,15 @@ function observeRolls(el: HTMLDialogElement, rolls: Map<number, HTMLImageElement
       const n = Number((entry.target as HTMLElement).dataset.roll);
       observer.unobserve(entry.target);
       if (rolls.has(n)) continue;
-      const image = new Image();
+      const image = loadRoll(n);
       rolls.set(n, image);
       image.onerror = () => {
         image.onerror = null;
         if (!el.open) return;
-        image.src = favoriteFrames.sheetUrl(n) + "?retry=1";
-        reveal(n, image);
+        const retry = loadRoll(n, true);
+        rolls.set(n, retry);
+        reveal(n, retry);
       };
-      image.src = favoriteFrames.sheetUrl(n);
       reveal(n, image);
     }
   }, { root: grid, rootMargin: "480px 0px" });
@@ -49,29 +40,29 @@ function observeRolls(el: HTMLDialogElement, rolls: Map<number, HTMLImageElement
   return observer;
 }
 
-export type Stock = Awaited<ReturnType<typeof prepareSheet>>;
 interface Props {
   stock: Stock;
   globe?: GlobeMethods;
   onCovered: (covered: boolean) => void;
   onReturn: (target?: PhotoTarget) => void;
   onClose: () => void;
+  onError: () => void;
 }
 
-export default function TravelAlbum({ stock, globe, onCovered, onReturn, onClose }: Props) {
+export default function TravelAlbum({ stock, globe, onCovered, onReturn, onClose, onError }: Props) {
   const dialog = useRef<HTMLDialogElement>();
   const flight = useRef<ReturnType<typeof unfold>>();
 
   const enter = useCallback((el: HTMLDialogElement) => {
     dialog.current = el;
     const observer = observeRolls(el, stock.rolls);
-    flight.current = unfold(el, "open", () => onCovered(true), stock, globe);
+    flight.current = unfold(el, "open", () => onCovered(true), stock, globe, onError);
     return () => {
       observer.disconnect();
       flight.current?.cancel();
       dialog.current = undefined;
     };
-  }, [onCovered, stock, globe]);
+  }, [onCovered, stock, globe, onError]);
 
   function leave(index?: number, title?: string) {
     const el = dialog.current;
@@ -93,5 +84,6 @@ export default function TravelAlbum({ stock, globe, onCovered, onReturn, onClose
     return globe ? "Show on globe" : null;
   }
 
-  return <PhotoSheets atlas={{ ...favoriteFrames, enter, leave, locateLabel }}/>;
+  return <PhotoSheets atlas={{ ...favoriteFrames, enter, leave, locateLabel,
+    thumbnailUrl: page => stock.rolls.get(page)?.src }}/>;
 }
