@@ -14,6 +14,11 @@ dialog.print-desk {
 .print-head,.print-foot,.print-pager,.print-foot span {display:flex;align-items:center}
 .print-head {flex:none;gap:clamp(14px,2vw,38px);min-height:clamp(72px,10.7dvh,110px)}
 .print-head h2 {font:400 clamp(30px,4.45dvh,52px)/1 var(--display);letter-spacing:-.046em}
+.print-heading {display:grid;gap:6px;padding-block:12px}
+.print-heading p {font:400 clamp(14px,1.02vw,17px)/1.4 var(--sans);color:var(--soft);text-wrap:pretty}
+@media(min-width:961px) {
+  .print-heading p span {display:block}
+}
 .print-head .print-back {min-height:44px;color:var(--amber)}
 .print-pager {margin-left:auto;gap:2px}
 .print-pager button {width:42px;height:44px}
@@ -62,6 +67,14 @@ dialog.print-desk {
   .print-scroll {overflow-y:auto;overscroll-behavior:contain;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:max(144px,19vw)}
   .print-caption {font-size:16px}
   .print-cell {scroll-margin-block:4px}
+}
+@media(max-width:960px) {
+  .print-head:has(.print-heading) {
+    display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+    padding-block:9px 15px;row-gap:4px
+  }
+  .print-heading {display:contents}
+  .print-heading p {order:1;grid-column:1 / -1}
 }
 @media(max-width:630px) {
   .print-head {gap:2px;min-height:68px}

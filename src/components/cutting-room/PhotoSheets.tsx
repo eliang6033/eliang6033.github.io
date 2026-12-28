@@ -94,7 +94,12 @@ export default function PhotoSheets() {
       <div className="print-head">
         {zoomed ? <button type="button" ref={back} className="print-back" onClick={dismiss}>
           <ArrowLeft size={18}/>All photos</button> :
-          <h2>The opening <i>photos.</i></h2>}
+          <div className="print-heading">
+            <h2>The opening <i>photos.</i></h2>
+            <p>I picked these from about 400 photos I collected on trips to 13 countries.{" "}
+              <span>The full set would take a while to load, and even longer to scroll through.</span>
+            </p>
+          </div>}
         <div className="print-pager">
           <button type="button" aria-label={"Previous " + unit} onClick={() => step(-1)}><ChevronLeft size={21}/></button>
           <span aria-live="polite">{selected === null ? <>Sheet {page+1} <b>/</b> {sheets.length}</>
