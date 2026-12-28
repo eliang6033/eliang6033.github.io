@@ -13,23 +13,23 @@ const openingStock = (page: number) => printUrl("roll-" + (page + 1));
 
 export interface AtlasView {
   sheets: Print[][];
-  sheetUrl: (page: number) => string;
   imageUrl: (index: number) => string;
-  initialPage: number;
   enter: (el: HTMLDialogElement) => () => void;
-  leave: (page: number, index?: number, title?: string) => void;
+  leave: (index?: number, title?: string) => void;
   locateLabel: (index: number) => string | null;
 }
 
-function Negative({ shot, index, rows, open }: { shot: Print; index: number; rows: number; open: () => void }) {
+function Negative({ shot, index, rows, roll, open }: { shot: Print; index: number; rows: number; roll?: number; open: () => void }) {
   const [title, location, aspect, focus = 50, size] = shot;
   const crop = {
+    ...(roll !== undefined && { "--stock": `var(--roll-${roll}, none)` }),
     "--aspect": aspect, "--focus": focus + "%",
     backgroundSize: columns * 100 + "% " + rows * 100 + "%",
     backgroundPosition: (index % columns) * 100 / (columns - 1) + "% " +
       Math.floor(index / columns) * 100 / Math.max(rows - 1, 1) + "%",
   } as CSSProperties;
-  return <button type="button" className="print-cell" data-size={size} onClick={open}
+  return <button type="button" className="print-cell" data-size={size} data-roll={roll}
+    data-slot={roll !== undefined ? index : undefined} data-rows={roll !== undefined ? rows : undefined} onClick={open}
     aria-label={location ? title + ", " + location : title}>
     <span className="print-art" style={crop}/>
     <span className="print-caption">{title}{location && <small>{location}</small>}</span>
@@ -37,7 +37,7 @@ function Negative({ shot, index, rows, open }: { shot: Print; index: number; row
   </button>;
 }
 
-function Enlargement({ number, shot, page, atlas }: { number: number; shot: Print; page: number; atlas?: AtlasView }) {
+function Enlargement({ number, shot, atlas }: { number: number; shot: Print; atlas?: AtlasView }) {
   const [title, location] = shot;
   const locate = atlas?.locateLabel(number);
   const caption = <>{title}{location && <small>{location}</small>}</>;
@@ -50,7 +50,7 @@ function Enlargement({ number, shot, page, atlas }: { number: number; shot: Prin
     </div>
     <figcaption aria-live="polite">
       {atlas && locate ? <button type="button" className="print-locate"
-        onClick={() => atlas.leave(page, number, title)}>
+        onClick={() => atlas.leave(number, title)}>
         <span>{caption}</span>
         <span><MapPin size={15}/>{locate}<ArrowUpRight size={16}/></span>
       </button> : caption}
@@ -60,15 +60,15 @@ function Enlargement({ number, shot, page, atlas }: { number: number; shot: Prin
 
 export default function PhotoSheets({ atlas }: { atlas?: AtlasView }) {
   const sheets = atlas?.sheets ?? openingSheets;
-  const sheetUrl = atlas?.sheetUrl ?? openingStock;
-  const prints = useMemo(() => sheets.flatMap((sheet, page) => sheet.map(shot => ({ shot, page }))), [sheets]);
+  const prints = useMemo(() => sheets.flatMap((sheet, page) => sheet.map((shot, index) => ({ shot, page, index }))), [sheets]);
+  const continuous = !!atlas;
   const dialog = useRef<HTMLDialogElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const lastPrint = useRef<number | null>(null);
-  const [page, setPage] = useState(atlas?.initialPage ?? 0);
+  const [page, setPage] = useState(0);
   const [selected, select] = useState<number | null>(null);
-  const offset = prints.findIndex(print => print.page === page);
+  const offset = continuous ? 0 : prints.findIndex(print => print.page === page);
   const rows = Math.ceil(sheets[page].length / columns);
   const zoomed = selected !== null;
   const enter = atlas?.enter;
@@ -102,14 +102,14 @@ export default function PhotoSheets({ atlas }: { atlas?: AtlasView }) {
   }
 
   function close() {
-    if (atlas) atlas.leave(selected === null ? page : prints[selected].page);
+    if (atlas) atlas.leave();
     else location.hash = "behind-the-scenes";
   }
 
   function dismiss() {
     if (selected === null) close();
     else {
-      setPage(prints[selected].page);
+      if (!continuous) setPage(prints[selected].page);
       select(null);
     }
   }
@@ -121,6 +121,7 @@ export default function PhotoSheets({ atlas }: { atlas?: AtlasView }) {
     onKeyDown={e => {
       if (e.currentTarget.hasAttribute("data-in-flight")) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (continuous && !zoomed) return;
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
         step(e.key === "ArrowRight" ? 1 : -1);
@@ -140,20 +141,24 @@ export default function PhotoSheets({ atlas }: { atlas?: AtlasView }) {
               <p>I asked an LLM to pick a visually diverse set of travel photos from my computer.</p>
             </>}
           </div>}
-        <div className="print-pager">
+        {(!continuous || zoomed) && <div className="print-pager">
           <button type="button" aria-label={"Previous " + unit} onClick={() => step(-1)}><ChevronLeft size={21}/></button>
           <span aria-live="polite">{selected === null ? <>Sheet {page+1} <b>/</b> {sheets.length}</>
             : <>{frameNo(selected)} <b>/</b> {prints.length}</>}</span>
           <button type="button" aria-label={"Next " + unit} onClick={() => step(1)}><ChevronRight size={21}/></button>
-        </div>
+        </div>}
         <button type="button" className="edit-x" aria-label={atlas ? "Close photographs" : "Return to Opening"} onClick={close}>
           {atlas && <span>Close</span>}<X size={20}/></button>
       </div>
       <div className="print-scroll" data-layout={rows === 2 ? "large" : undefined} ref={grid} hidden={zoomed}
-        style={{"--stock":`url("${sheetUrl(page)}")`} as CSSProperties}>
-        {sheets[page].map((shot, i) => <Negative key={i + offset} shot={shot} index={i} rows={rows} open={() => select(offset + i)}/>)}
+        tabIndex={continuous ? 0 : undefined} aria-label={continuous ? "Travel photos" : undefined}
+        style={continuous ? undefined : {"--stock":`url("${openingStock(page)}")`} as CSSProperties}>
+        {continuous ? prints.map(({ shot, page, index }, i) =>
+          <Negative key={i} shot={shot} index={index} rows={Math.ceil(sheets[page].length / columns)}
+            roll={page} open={() => select(i)}/>) :
+          sheets[page].map((shot, i) => <Negative key={i + offset} shot={shot} index={i} rows={rows} open={() => select(offset + i)}/>)}
       </div>
-      {selected === null ? <div className="print-foot">
+      {selected === null ? !continuous && <div className="print-foot">
         <span>{frameNo(offset)} – {frameNo(offset+sheets[page].length-1)} &nbsp; / &nbsp; {prints.length}</span>
         <span><ZoomIn size={15}/> Select a photo to enlarge</span>
       </div> : <Enlargement key={selected} number={selected} {...prints[selected]} atlas={atlas}/>}

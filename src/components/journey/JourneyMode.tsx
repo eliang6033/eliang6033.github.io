@@ -37,7 +37,7 @@ import { useRegionalFlight, type MapPhase } from "./useRegionalFlight";
 import { GlobeLoadingState } from "./GlobeLoadingState";
 import type { PassageStage } from "./HainanPassage";
 import type TravelAlbum from "./TravelAlbum";
-import type { PhotoTarget } from "./TravelAlbum";
+import type { PhotoTarget, Stock } from "./TravelAlbum";
 
 const TravelGlobe = lazy(loadTravelGlobe);
 const loadChinaRegionalMode = () => import("./china/ChinaRegionalMode");
@@ -105,8 +105,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
     setPhase(back ? "globe" : "map");
   }, []);
   const { root, globeRef } = useRegionalFlight(country, phase, phone || reduceMotion || globeFailed, finish);
-  const [Album, setAlbum] = useState<typeof TravelAlbum>();
-  const [albumPage, setAlbumPage] = useState(0);
+  const [albumView, setAlbum] = useState<{ Album: typeof TravelAlbum; stock: Stock }>();
   const [loading, setLoading] = useState<"loading" | "error" | null>(null);
   const [covered, setCovered] = useState(false);
   const [target, setTarget] = useState<PhotoTarget | null>(null);
@@ -124,19 +123,18 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
       // The three tiny cover prints are independent of the on-demand album.
       const album = await import("./TravelAlbum");
       if (ticket !== loadTicket.current) return;
-      await album.prepareSheet(albumPage);
+      const stock = await album.prepareSheet();
       if (ticket !== loadTicket.current) return;
       setLoading(null);
       const bounds = currentTarget.getBoundingClientRect();
       if (bounds.top >= innerHeight || bounds.bottom < 1 || document.querySelector("dialog[open]")) return;
-      setAlbum(() => album.default);
+      setAlbum({ Album: album.default, stock });
     } catch {
       if (ticket === loadTicket.current) setLoading("error");
     }
   }
 
-  function returnToAtlas(page: number, place?: PhotoTarget) {
-    setAlbumPage(page);
+  function returnToAtlas(place?: PhotoTarget) {
     if (!place) {
       setCovered(false);
       return;
@@ -297,7 +295,10 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
         <img src="/frame-nyhavn.jpg" alt="" decoding="async" loading="lazy" />
         <img src="/frame-kanas.jpg" alt="" decoding="async" loading="lazy" />
       </span>
-      <span>{loading === "loading" ? "Loading…" : loading === "error" ? "Retry photos" : <><i>Favorite</i> Frames</>}</span>
+      <span className="frame-label">
+        <span><i>Favorite</i> Frames</span>
+        {loading && <span>{loading === "loading" ? "Loading…" : "Retry photos"}</span>}
+      </span>
       <ArrowUpRight aria-hidden="true" strokeWidth={1.5}/>
     </button>
   );
@@ -420,8 +421,8 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
         )}
       </div>
 
-      {Album && <Album initialPage={albumPage} onCovered={setCovered} onReturn={returnToAtlas} onClose={() => setAlbum(undefined)}
-        canFly={!globeFailed && !!globeRef.current}/>}
+      {albumView && <albumView.Album stock={albumView.stock} onCovered={setCovered} onReturn={returnToAtlas} onClose={() => setAlbum(undefined)}
+        globe={globeFailed ? undefined : globeRef.current}/>}
 
       {country && (
         <div key={country} className={country === "USA" ? "china-regional-stage usa-regional-stage" : "china-regional-stage"}

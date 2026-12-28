@@ -8,6 +8,9 @@ dialog.atlas-album {
 }
 .atlas-album::backdrop { background:transparent }
 .atlas-album .print-shade { position:absolute; inset:0; z-index:-1; background:#08110e }
+.atlas-album .print-surface {
+  position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:-1;
+}
 .atlas-album button { display:inline-flex; align-items:center; justify-content:center; gap:.55em; letter-spacing:inherit }
 .atlas-album button:hover,.atlas-album i { color:var(--amber) }
 .atlas-album svg { stroke-width:1.5 }
@@ -18,6 +21,18 @@ dialog.atlas-album {
 }
 .atlas-album .edit-x::before { content:""; position:absolute; left:0; height:18px; width:1px; background:#f2efe540 }
 .atlas-album .print-back { font-size:15px }
+.atlas-album .print-heading + .edit-x { margin-left:auto; padding-left:0 }
+.atlas-album .print-heading + .edit-x::before { display:none }
+.atlas-album .print-head:has(.print-heading) { grid-template-columns:minmax(0,1fr) auto }
+.atlas-album .print-scroll {
+  overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#ddcba052 transparent;
+  padding-bottom:max(env(safe-area-inset-bottom), 3vw);
+}
+@media (min-width:1001px) and (min-height:581px) {
+  .atlas-album .print-scroll {
+    grid-template-rows:none; grid-auto-rows:max(148px, min(12.5vw, 230px), 24dvh);
+  }
+}
 .atlas-album .print-enlargement figcaption { padding:clamp(10px,2dvh,25px) 0 }
 .atlas-album .print-locate { display:flex; flex-direction:column; gap:12px }
 .atlas-album .print-locate span:last-child {

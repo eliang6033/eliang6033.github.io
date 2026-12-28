@@ -204,6 +204,10 @@
 }
 .favorite-frames:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
 .favorite-frames[aria-busy=true] { cursor: progress }
+/* Reserve the label width while the first sheet loads. */
+.frame-label { display:grid; text-align:center }
+.frame-label > span { grid-area:1/1 }
+.frame-label > span:first-child:not(:only-child) { visibility:hidden }
 .frame-stack {
   position: relative;
   width: 3.48em;
