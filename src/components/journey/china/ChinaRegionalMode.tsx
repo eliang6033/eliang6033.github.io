@@ -1,6 +1,7 @@
 import { Map } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { siteContent } from "../../../config/siteContent";
+import { chinaRegions } from "../../../data/chinaRegions";
 import type {
   ChinaMapData,
   ChinaRegionCode,
@@ -86,7 +87,7 @@ export default function ChinaRegionalMode({
 
         {albumAction}
         <aside className="china-regional-mode__places">
-          <p>{content.placesLabel}</p>
+          <p>{siteContent.journeyMode.provincesVisited(chinaRegions.length)}</p>
           <ChinaPlacesList
             selectedRegionCode={selectedRegionCode}
             hoveredRegionCode={hoveredRegionCode}

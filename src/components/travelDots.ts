@@ -9,11 +9,11 @@ export interface TravelView {
 
 export const defaultTravelView: TravelView = { lat: 25, lng: 54 };
 const rad = Math.PI / 180;
-const greens = ["#455d53", "#4d655c", "#5a7267", "#637f72", "#779487", "#85a194"];
-const golds  = ["#90754e", "#ac9061", "#be9d69", "#d3b47c", "#e5c995", "#f5d6a2"];
+const greens = ["#40574f", "#475f56", "#536b60", "#5b766b", "#6b887c", "#779487"];
+const golds  = ["#98774b", "#b5915b", "#cba267", "#ddb578", "#f0c98c", "#ffdb9d"];
 const ivory  = ["#adac99", "#c8c5ad", "#d9d6be", "#ece7d7", "#f2efe4", "#fffded"];
 export const palettes = [greens, golds, ivory] as const;
-export const seaColors = ["#385849", "#1c3831", "#10271f", "#2e5147"] as const;
+export const seaColors = ["#305143", "#17332c", "#0d231d", "#2b4c43"] as const;
 export const globeRadiusRatio = .43;
 
 // ISO table (count, then three ASCII bytes per country), followed by 5-byte

@@ -63,6 +63,7 @@ export function USARegionalMap({
         src={contiguousTerrain}
         paths={data.outline.contiguousPaths}
         frame={data.outline.terrainFrame}
+        visited={data.visitedStates.states}
       />
 
       <g

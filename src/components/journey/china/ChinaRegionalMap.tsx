@@ -59,7 +59,8 @@ export function ChinaRegionalMap({
           <path key={index} d={path} />
         ))}
       </g>
-      <RegionalTerrain src={terrainUrl} paths={data.outline.paths} frame={data.outline.terrainFrame} />
+      <RegionalTerrain src={terrainUrl} paths={data.outline.paths} frame={data.outline.terrainFrame}
+        visited={data.visitedRegions.regions} />
 
       {chinaRegions.map((region) => {
         const shape = shapeByCode.get(region.code);

@@ -1,6 +1,7 @@
 import { Map } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { siteContent } from "../../../config/siteContent";
+import { usaStates } from "../../../data/usaStates";
 import type { USAMapData, USAStateCode } from "../../../types/usaState";
 import { USAPlacesList } from "./USAPlacesList";
 import { USARegionalMap } from "./USARegionalMap";
@@ -83,7 +84,7 @@ export default function USARegionalMode({
 
         {albumAction}
         <aside className="china-regional-mode__places">
-          <p>{content.placesLabel}</p>
+          <p>{siteContent.journeyMode.statesVisited(usaStates.length)}</p>
           <USAPlacesList
             selectedStateCode={selectedStateCode}
             hoveredStateCode={hoveredStateCode}
