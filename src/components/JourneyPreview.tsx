@@ -70,6 +70,7 @@ export function JourneyPreview({ phone = false }: { phone?: boolean }) {
         <figcaption>{copy.origin}<span>{travelLocationByIsoCode.get("CHN")?.highlight}</span></figcaption>
       </figure>
       <div className="travel-dock" id="interests" ref={dock}>
+        <span id="globe" aria-hidden="true" />
         {started && <JourneySession phone onClose={goHome} />}
       </div>
     </section>
@@ -78,6 +79,7 @@ export function JourneyPreview({ phone = false }: { phone?: boolean }) {
   return (
     <section className="reel-step" data-scene="travel" aria-label={copy.heading}>
       <span id="interests" className="travel-title-anchor" aria-hidden="true" />
+      <span id="globe" aria-hidden="true" />
       <div className="travel-dock" ref={dock}>
         <div className="reel-plane">
           {near && <img className="travel-shore" src={shoreUrl} alt="" decoding="async" />}

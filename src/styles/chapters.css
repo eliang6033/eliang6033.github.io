@@ -209,8 +209,8 @@ html:has(#site [data-scene="contact"] > .reel-plane:not([data-passing])) {
     opacity: var(--light) !important;
   }
   [data-fold] .star-field { opacity: var(--sky) !important; }
-  [data-fold] :is(.journey-mode__topbar, .journey-directory, .journey-map-key,
-                  .selection-note, .country-toast, .current-marker, .scene-tooltip) {
+  [data-fold] :is(.journey-mode__topbar, .journey-directory, .journey-map-key, .journey-frames,
+                  .country-toast, .current-marker, .scene-tooltip) {
     /* Leave atlas opacity and its regional transitions untouched on rewind. */
     filter: opacity(var(--labels));
   }

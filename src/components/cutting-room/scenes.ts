@@ -86,7 +86,7 @@ export const reels: Chapter[] = [
       },
       {
         title: "A closer look at the globe",
-        text: "I grew up in both China and the US. Two dots on the globe didn’t say much about that. Click China or the US in Travel and the globe opens up into the regions and states I’ve visited.",
+        text: "I grew up in both China and the US. Two dots on the globe didn’t say much about that. Click China or the US in Travel and the globe opens up into the provinces and states I’ve visited.",
         shots: [["china-map", "China"], ["us-map", "United States"], ["globe", "The globe"]],
       },
     ],

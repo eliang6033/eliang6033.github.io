@@ -1,6 +1,11 @@
 export type ChinaRegionCode =
   | "CN-XJ"
   | "CN-HL"
+  | "CN-NM"
+  | "CN-SX"
+  | "CN-SN"
+  | "CN-JS"
+  | "CN-GZ"
   | "CN-BJ"
   | "CN-SH"
   | "CN-CQ"

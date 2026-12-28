@@ -17,10 +17,34 @@ export const chinaRegions = [
     aliases: ["Heilongjiang", "Hei Long Jiang"],
   },
   {
+    code: "CN-NM",
+    name: "Inner Mongolia",
+    sourceIdentifiers: ["CN-NM", "CN.NM", "CN-15"],
+    aliases: ["Inner Mongolia", "Inner Mongol", "Nei Mongol"],
+  },
+  {
+    code: "CN-SX",
+    name: "Shanxi",
+    sourceIdentifiers: ["CN-SX", "CN.SX", "CN-14"],
+    aliases: ["Shanxi"],
+  },
+  {
+    code: "CN-SN",
+    name: "Shaanxi",
+    sourceIdentifiers: ["CN-SN", "CN.SN", "CN-61"],
+    aliases: ["Shaanxi"],
+  },
+  {
     code: "CN-BJ",
     name: "Beijing",
     sourceIdentifiers: ["CN-BJ", "CN.BJ", "CN-11"],
     aliases: ["Beijing"],
+  },
+  {
+    code: "CN-JS",
+    name: "Jiangsu",
+    sourceIdentifiers: ["CN-JS", "CN.JS", "CN-32"],
+    aliases: ["Jiangsu"],
   },
   {
     code: "CN-SH",
@@ -33,6 +57,12 @@ export const chinaRegions = [
     name: "Chongqing",
     sourceIdentifiers: ["CN-CQ", "CN.CQ", "CN-50"],
     aliases: ["Chongqing"],
+  },
+  {
+    code: "CN-GZ",
+    name: "Guizhou",
+    sourceIdentifiers: ["CN-GZ", "CN.GZ", "CN-52"],
+    aliases: ["Guizhou"],
   },
   {
     code: "CN-GD",

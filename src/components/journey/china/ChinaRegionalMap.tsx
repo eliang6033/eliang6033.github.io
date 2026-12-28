@@ -29,6 +29,13 @@ export function ChinaRegionalMap({
   const shapeByCode = new Map(
     data.visitedRegions.regions.map((shape) => [shape.code, shape]),
   );
+  const interaction = (code: ChinaRegionCode) => ({
+    "data-selected": selectedRegionCode === code,
+    "data-hovered": hoveredRegionCode === code,
+    onClick: () => onSelectRegion(code),
+    onMouseEnter: () => onHoverRegion(code),
+    onMouseLeave: () => onHoverRegion(null),
+  });
 
   const selectWithKeyboard = (
     event: KeyboardEvent<SVGGElement>,
@@ -44,7 +51,7 @@ export function ChinaRegionalMap({
       className="china-region-map"
       viewBox={data.outline.viewBox.join(" ")}
       role="img"
-      aria-label="China visited regions map"
+      aria-label="Provinces visited in China"
       preserveAspectRatio="xMidYMid meet"
     >
       <g className="china-region-map__outline" fillRule="evenodd">
@@ -58,7 +65,6 @@ export function ChinaRegionalMap({
         const shape = shapeByCode.get(region.code);
         if (!shape) return null;
         const selected = selectedRegionCode === region.code;
-        const hovered = hoveredRegionCode === region.code;
         const definition = chinaRegionByCode.get(region.code);
         const labelOffset = isOffsetLabel(shape.anchor, shape.label);
 
@@ -67,16 +73,12 @@ export function ChinaRegionalMap({
             key={region.code}
             className="china-region-map__region"
             data-region-code={region.code}
-            data-selected={selected ? "true" : "false"}
-            data-hovered={hovered ? "true" : "false"}
+            {...interaction(region.code)}
             role="button"
             tabIndex={0}
             aria-label={definition?.name ?? region.name}
             aria-pressed={selected}
-            onClick={() => onSelectRegion(region.code)}
             onKeyDown={(event) => selectWithKeyboard(event, region.code)}
-            onMouseEnter={() => onHoverRegion(region.code)}
-            onMouseLeave={() => onHoverRegion(null)}
             onFocus={() => onHoverRegion(region.code)}
             onBlur={() => onHoverRegion(null)}
           >
@@ -108,17 +110,28 @@ export function ChinaRegionalMap({
               cy={shape.anchor[1]}
               r={shape.hitRadius > 0 ? 3.5 : 2.5}
             />
-            <text
-              className="china-region-map__label"
-              x={shape.label[0]}
-              y={shape.label[1] - 7}
-              textAnchor="middle"
-            >
-              {region.name}
-            </text>
           </g>
         );
       })}
+      {/* Keep labels above all neighboring outlines and enlarged hit areas.
+          Each shape remains the single named keyboard control for its region. */}
+      <g aria-hidden="true">
+        {chinaRegions.map(({ code, name }) => {
+          const shape = shapeByCode.get(code);
+          return shape && (
+            <text
+              key={code}
+              className="china-region-map__region china-region-map__label"
+              x={shape.label[0]}
+              y={shape.label[1] - 7}
+              textAnchor="middle"
+              {...interaction(code)}
+            >
+              {name}
+            </text>
+          );
+        })}
+      </g>
     </svg>
   );
 }

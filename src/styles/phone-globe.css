@@ -80,7 +80,15 @@
   grid-template: minmax(0,1fr) / minmax(0,1fr);
   touch-action: pan-y pinch-zoom;
 }
-#site[data-phone] :is(.journey-map-key, .selection-note) {
+#site[data-phone] .journey-frames {
+  order: -3;
+  position: relative;
+  inset: auto;
+  height: auto;
+  padding: 8px 0 0;
+  width: 100%;
+}
+#site[data-phone] .journey-map-key {
   order: -1;
   position: relative;
   inset: auto;
@@ -114,7 +122,7 @@
   font-size: 24px;
   padding: 0 4px 10px;
 }
-#site[data-phone] :is(.journey-directory__scroll, .china-places-list) {
+#site[data-phone] .travel-dock :is(.journey-directory__scroll, .china-places-list) {
   overflow: visible;
   overscroll-behavior: auto;
   touch-action: pan-y pinch-zoom;
@@ -141,27 +149,28 @@
 
 /* The desktop regional view locks the document. Here it replaces just the
    globe and directory, and the next section stays reachable in one swipe. */
-html:has(#site[data-phone] .china-regional-stage) {
+html:has(#site[data-phone] .china-regional-stage):not(:has(.atlas-album[open])) {
   overflow: visible;
   overscroll-behavior: auto;
 }
-html:has(#site[data-phone] .china-regional-stage) body { overflow: visible; overflow-x: clip; }
+html:has(#site[data-phone] .china-regional-stage):not(:has(.atlas-album[open])) body { overflow: visible; overflow-x: clip; }
 #site[data-phone] .atlas-scene:not([data-phase="globe"]) .journey-directory { display: none; }
 #site[data-phone] .atlas-scene:not([data-phase="globe"]) .journey-globe-stage { position: absolute; width: 100%; }
 #site[data-phone] .china-regional-stage { position: relative; }
 #site[data-phone] .china-regional-stage::before { inset: -62px 0 -34px; }
-#site[data-phone] .china-regional-mode {
+#site[data-phone] .travel-dock .china-regional-mode {
   height: auto;
   width: min(96%, 540px);
   padding: 8px 0 0;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto min(67vw, 355px) auto;
+  grid-template-rows: auto min(67vw, 355px) auto auto;
   gap: 16px;
 }
-#site[data-phone] .china-regional-mode__header > div { grid-area: 1 / 1; padding: 0; text-align: center; }
-#site[data-phone] .china-regional-mode__header p { justify-content: center; }
-#site[data-phone] .china-regional-mode__header p::before { display: none; }
-#site[data-phone] .china-regional-mode__map-frame { grid-area: 2 / 1; touch-action: pan-y pinch-zoom; }
-#site[data-phone] .china-regional-mode__places { grid-area: 3 / 1; padding: 0 4%; }
-#site[data-phone] .china-places-list { grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 12px; }
-#site[data-phone] .china-places-list button { min-height: 44px; }
+#site[data-phone] .travel-dock .china-regional-mode__header > div { grid-area: 1 / 1; padding: 0; text-align: center; }
+#site[data-phone] .travel-dock .china-regional-mode__header p { justify-content: center; }
+#site[data-phone] .travel-dock .china-regional-mode__header p::before { display: none; }
+#site[data-phone] .travel-dock .china-regional-mode__map-frame { grid-area: 2 / 1; margin-bottom: 0; touch-action: pan-y pinch-zoom; }
+#site[data-phone] .travel-dock .china-regional-mode .favorite-frames { grid-area: 3 / 1; }
+#site[data-phone] .travel-dock .china-regional-mode__places { grid-area: 4 / 1; padding: 0 4%; }
+#site[data-phone] .travel-dock .china-places-list { grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 12px; }
+#site[data-phone] .travel-dock .china-places-list button { min-height: 44px; }

@@ -130,12 +130,12 @@ export const siteContent = {
     selectedCountryLabel: "Selected country",
   },
   chinaRegionalMode: {
-    ariaLabel: "China regional journey map",
-    eyebrow: "Regional map",
+    ariaLabel: "Map of China's provinces",
+    eyebrow: "Province map",
     title: "China",
     placesLabel: "Places",
-    loading: "Loading regional map",
-    loadError: "The regional map could not be loaded.",
+    loading: "Loading province map",
+    loadError: "The province map could not be loaded.",
     retry: "Retry",
   },
   usaRegionalMode: {

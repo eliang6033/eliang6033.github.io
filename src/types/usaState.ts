@@ -3,6 +3,7 @@ export type USAStateCode =
   | "US-WY"
   | "US-AZ"
   | "US-NV"
+  | "US-UT"
   | "US-WA"
   | "US-NY"
   | "US-AK"

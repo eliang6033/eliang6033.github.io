@@ -10,6 +10,7 @@ import { ChinaRegionalMap } from "./ChinaRegionalMap";
 import { loadChinaMapData, preloadChinaMapData } from "./loadChinaMap";
 
 interface ChinaRegionalModeProps {
+  albumAction?: React.ReactNode;
   selectedRegionCode: ChinaRegionCode | null;
   onSelectRegion: (code: ChinaRegionCode) => void;
 }
@@ -17,6 +18,7 @@ interface ChinaRegionalModeProps {
 export { preloadChinaMapData as preloadChinaRegionalMode };
 
 export default function ChinaRegionalMode({
+  albumAction,
   selectedRegionCode,
   onSelectRegion,
 }: ChinaRegionalModeProps) {
@@ -82,6 +84,7 @@ export default function ChinaRegionalMode({
           )}
         </div>
 
+        {albumAction}
         <aside className="china-regional-mode__places">
           <p>{content.placesLabel}</p>
           <ChinaPlacesList

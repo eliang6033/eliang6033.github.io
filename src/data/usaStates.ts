@@ -29,6 +29,13 @@ export const usaStates: readonly USAStatePlace[] = [
     aliases: ["Nevada"],
   },
   {
+    code: "US-UT",
+    name: "Utah",
+    note: "Bryce Canyon & Zion",
+    sourceIdentifiers: ["US-UT", "UT", "US49", "USA-3526"],
+    aliases: ["Utah"],
+  },
+  {
     code: "US-WA",
     name: "Washington",
     sourceIdentifiers: ["US-WA", "WA", "US53", "USA-3519"],

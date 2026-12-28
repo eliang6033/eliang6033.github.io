@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ChevronDown, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronDown, X } from "lucide-react";
+import { flushSync } from "react-dom";
 import {
   Component,
   type ReactNode,
@@ -19,6 +20,7 @@ import { usaStates } from "../../data/usaStates";
 import {
   getTravelMapTier,
   travelGroups,
+  travelLocationByIsoCode,
   travelLocations,
   travelMapContent,
 } from "../../data/travel";
@@ -34,6 +36,8 @@ import { loadTravelGlobe } from "../../utils/preloadJourney";
 import { useRegionalFlight, type MapPhase } from "./useRegionalFlight";
 import { GlobeLoadingState } from "./GlobeLoadingState";
 import type { PassageStage } from "./HainanPassage";
+import type TravelAlbum from "./TravelAlbum";
+import type { PhotoTarget } from "./TravelAlbum";
 
 const TravelGlobe = lazy(loadTravelGlobe);
 const loadChinaRegionalMode = () => import("./china/ChinaRegionalMode");
@@ -101,6 +105,65 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
     setPhase(back ? "globe" : "map");
   }, []);
   const { root, globeRef } = useRegionalFlight(country, phase, phone || reduceMotion || globeFailed, finish);
+  const [Album, setAlbum] = useState<typeof TravelAlbum>();
+  const [albumPage, setAlbumPage] = useState(0);
+  const [loading, setLoading] = useState<"loading" | "error" | null>(null);
+  const [covered, setCovered] = useState(false);
+  const [target, setTarget] = useState<PhotoTarget | null>(null);
+  const loadTicket = useRef(0);
+  useEffect(() => {
+    setLoading(null);
+    return () => { loadTicket.current += 1; };
+  }, [passageStage, phase, selectedLocation]);
+
+  async function openAlbum({ currentTarget }: React.MouseEvent<HTMLButtonElement>) {
+    const ticket = ++loadTicket.current;
+    if (loading === "loading") { setLoading(null); return; }
+    setLoading("loading");
+    try {
+      // The three tiny cover prints are independent of the on-demand album.
+      const album = await import("./TravelAlbum");
+      if (ticket !== loadTicket.current) return;
+      await album.prepareSheet(albumPage);
+      if (ticket !== loadTicket.current) return;
+      setLoading(null);
+      const bounds = currentTarget.getBoundingClientRect();
+      if (bounds.top >= innerHeight || bounds.bottom < 1 || document.querySelector("dialog[open]")) return;
+      setAlbum(() => album.default);
+    } catch {
+      if (ticket === loadTicket.current) setLoading("error");
+    }
+  }
+
+  function returnToAtlas(page: number, place?: PhotoTarget) {
+    setAlbumPage(page);
+    if (!place) {
+      setCovered(false);
+      return;
+    }
+    // Set the destination while the print is opaque. Reuse the country flight
+    // unless the right map is already open, in which case just change its focus.
+    keyboardReturnCountry.current = null;
+    flushSync(() => {
+      setCovered(false);
+      setDirectoryOpen(false);
+      setUnavailableCountry(null);
+      setFocusRequest(null);
+      setSelectedChinaRegionCode(place.country === "CHN" ? place.region : null);
+      setSelectedUSAStateCode(place.country === "USA" ? place.region : null);
+      if (place.region) {
+        setTarget(null);
+        setSelectedLocation(travelLocationByIsoCode.get(place.country)!);
+        if (country !== place.country) setPhase("approach");
+      } else {
+        finish(true);
+        setTarget(place);
+      }
+    });
+    if (place.region) return;
+    if (phone) root.current?.closest(".travel-dock")?.scrollIntoView({block:"start", behavior:"instant"});
+    globeRef.current?.pointOfView({lat:place.lat, lng:place.lng}, reduceMotion ? 0 : 1320);
+  }
   useLayoutEffect(() => {
     if (root.current) root.current.inert = passageStage !== "globe";
   }, [root, passageStage]);
@@ -126,6 +189,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
   }, []);
 
   const handleSelectLocation = useCallback((location: TravelLocation | null) => {
+    setTarget(null);
     setDirectoryOpen(false);
     setUnavailableCountry(null);
     if (location && location === selectedLocation && country) {
@@ -225,6 +289,19 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
     );
   }, []);
 
+  const frames = (
+    <button type="button" className="favorite-frames" aria-haspopup="dialog"
+      aria-busy={loading === "loading"} onClick={openAlbum}>
+      <span className="frame-stack" aria-hidden="true">
+        <img src="/frame-canyon.jpg" alt="" decoding="async" loading="lazy" />
+        <img src="/frame-nyhavn.jpg" alt="" decoding="async" loading="lazy" />
+        <img src="/frame-kanas.jpg" alt="" decoding="async" loading="lazy" />
+      </span>
+      <span>{loading === "loading" ? "Loading…" : loading === "error" ? "Retry photos" : <><i>Favorite</i> Frames</>}</span>
+      <ArrowUpRight aria-hidden="true" strokeWidth={1.5}/>
+    </button>
+  );
+
   return (
     <div ref={root} className="atlas-scene" data-phase={phase}>
       <div className="journey-mode__topbar">
@@ -239,6 +316,27 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
           <span>{country ? content.backToGlobe : content.backToHome}</span>
         </button>
       </div>
+
+      {!country && <div className="journey-frames">{frames}</div>}
+      {!country && <div className="journey-map-key">
+        {selectedLocation && (
+          <div className="selection-note" role="status" data-tier={getTravelMapTier(selectedLocation)}>
+            <div>
+              <strong>{selectedLocation.name}</strong>
+              <span>{selectedLocation.year}</span>
+              <button type="button" aria-label={content.closeDetails} onClick={() => {
+                keyboardReturnCountry.current = selectedLocation.isoCode;
+                handleSelectLocation(null);
+              }}><X size="1.1em" strokeWidth={1.7} aria-hidden="true" /></button>
+            </div>
+            {!!selectedLocation.cities?.length && (
+              <p>{selectedLocation.cities.filter(place => typeof place === "string" || place.layout !== "wide")
+                .map(place => typeof place === "string" ? place : place.name).join(" · ")}</p>
+            )}
+          </div>
+        )}
+        {!globeFailed && !selectedLocation && <p>{phone ? "Swipe sideways to rotate · Tap to explore" : content.instructions}</p>}
+      </div>}
 
       <nav
         ref={directoryRef}
@@ -273,14 +371,13 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
                       <button
                         type="button"
                         data-country={location.isoCode}
-                        aria-pressed={selectedLocation?.isoCode === location.isoCode}
+                        aria-pressed={(target?.country ?? selectedLocation?.isoCode) === location.isoCode}
                         onClick={event => {
                           keyboardReturnCountry.current = event.detail === 0 ? location.isoCode : null;
-                          // A long native directory may have scrolled the atlas off screen.
-                          // Regional maps already align themselves on entry.
+                          // Bring both the frames and the globe back above the directory.
                           if (phone && !regionalMapCode(location) && location !== selectedLocation) {
-                            root.current?.querySelector(".journey-globe-stage")?.scrollIntoView({
-                              block: "nearest", behavior: reduceMotion ? "instant" : "smooth",
+                            root.current?.closest(".travel-dock")?.scrollIntoView({
+                              block: "start", behavior: reduceMotion ? "instant" : "smooth",
                             });
                           }
                           handleSelectLocation(!country && selectedLocation === location ? null : location);
@@ -299,11 +396,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
         </div>
       </nav>
 
-      <div className="journey-map-key" hidden={Boolean(selectedLocation) || globeFailed}>
-        <p>{phone ? "Swipe sideways to rotate · Tap to explore" : content.instructions}</p>
-      </div>
-
-      <div className="journey-globe-stage" aria-hidden={!!country}>
+      <div className="journey-globe-stage" aria-hidden={!!country} onPointerDown={() => setTarget(null)}>
         {globeFailed ? (
           <p className="journey-globe-unavailable" role="status">{travelMapContent.unavailable}</p>
         ) : (
@@ -311,7 +404,8 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
             <Suspense fallback={<GlobeLoadingState />}>
               <TravelGlobe
                 globeRef={globeRef}
-                behindPassage={passageStage === "shore"}
+                behindPassage={passageStage === "shore" || covered}
+                photoTarget={target}
                 phase={phase}
                 initialView={initialView}
                 selectedLocation={selectedLocation}
@@ -326,12 +420,16 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
         )}
       </div>
 
+      {Album && <Album initialPage={albumPage} onCovered={setCovered} onReturn={returnToAtlas} onClose={() => setAlbum(undefined)}
+        canFly={!globeFailed && !!globeRef.current}/>}
+
       {country && (
         <div key={country} className={country === "USA" ? "china-regional-stage usa-regional-stage" : "china-regional-stage"}
           aria-hidden={phase !== "map"}>
           {country === "CHN" ? (
             <Suspense fallback={<ChinaRegionalLoadingShell />}>
               <ChinaRegionalMode
+                albumAction={frames}
                 selectedRegionCode={selectedChinaRegionCode}
                 onSelectRegion={setSelectedChinaRegionCode}
               />
@@ -339,6 +437,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
           ) : (
             <Suspense fallback={<USARegionalLoadingShell />}>
               <USARegionalMode
+                albumAction={frames}
                 selectedStateCode={selectedUSAStateCode}
                 onSelectState={setSelectedUSAStateCode}
               />
@@ -347,23 +446,6 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
         </div>
       )}
       {country && <canvas className="atlas-transfer" aria-hidden="true" />}
-
-      {phase === "globe" && selectedLocation ? (
-        <div className="selection-note" role="status" data-tier={getTravelMapTier(selectedLocation)}>
-          <div>
-            <strong>{selectedLocation.name}</strong>
-            <span>{selectedLocation.year}</span>
-            <button type="button" aria-label={content.closeDetails} onClick={() => {
-              keyboardReturnCountry.current = selectedLocation.isoCode;
-              handleSelectLocation(null);
-            }}><X size="1.1em" strokeWidth={1.7} aria-hidden="true" /></button>
-          </div>
-          {selectedLocation.cities?.length ? (
-            <p>{selectedLocation.cities.filter(place => typeof place === "string" || place.layout !== "wide")
-              .map(place => typeof place === "string" ? place : place.name).join(" · ")}</p>
-          ) : null}
-        </div>
-      ) : null}
 
       <AnimatePresence>
         {unavailableCountry ? (

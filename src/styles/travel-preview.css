@@ -3,6 +3,9 @@
 .travel-dock {
   height: var(--frame);
 }
+/* Deep-link to the resting atlas, without changing the Travel chapter cue. */
+#globe { position:absolute; bottom:0; height:var(--frame); scroll-margin-top:-18px; width:1px; pointer-events:none }
+#site[data-phone] #globe { top:0; height:1px }
 .travel-dock .reel-plane {
   /* Only the backdrop and the Hainan shot bleed beneath the fixed mast.
      The dock still measures one frame for the scroll and flight timelines. */

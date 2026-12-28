@@ -11,7 +11,7 @@ import type {
 } from "../../../types/chinaRegion";
 
 const outlineUrl = "/data/china/china-outline.json";
-const visitedRegionsUrl = "/data/china/china-visited-regions.json";
+const visitedRegionsUrl = "/data/china/china-visited-regions.json?v=2";
 
 let cachedChinaMapData: ChinaMapData | null = null;
 let chinaMapDataPromise: Promise<ChinaMapData> | null = null;

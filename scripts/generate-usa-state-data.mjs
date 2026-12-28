@@ -42,6 +42,13 @@ const requestedStates = [
     labelOffset: [3, -7],
   },
   {
+    code: "US-UT",
+    name: "Utah",
+    sourceIdentifiers: ["US-UT", "UT", "US49", "USA-3526"],
+    aliases: ["Utah"],
+    labelOffset: [16, 39],
+  },
+  {
     code: "US-WA",
     name: "Washington",
     sourceIdentifiers: ["US-WA", "WA", "US53", "USA-3519"],

@@ -11,7 +11,7 @@ import type {
 } from "../../../types/usaState";
 
 const outlineUrl = "/data/usa/usa-outline.json";
-const visitedStatesUrl = "/data/usa/usa-visited-states.json";
+const visitedStatesUrl = "/data/usa/usa-visited-states.json?v=2";
 
 let cachedUSAMapData: USAMapData | null = null;
 let usaMapDataPromise: Promise<USAMapData> | null = null;

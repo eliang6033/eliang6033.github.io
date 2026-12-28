@@ -3,11 +3,13 @@
 .journey-mode {
   --directory-width: clamp(249px, 26vw, 343px);
   --directory-edge: max(clamp(16px, 5.2vw, 85px), env(safe-area-inset-right));
-  --note-height: 60px;
+  --frame-space: clamp(78px, 10dvh, 102px);
+  --note-height: 42px;
 }
 .journey-mode :is(.journey-globe-stage, .journey-passage) {
   position: absolute;
-  inset: max(64px, env(safe-area-inset-top)) calc(var(--directory-width) + var(--directory-edge)) var(--note-height) 0;
+  /* The coastal film and interactive globe must land in the same rectangle. */
+  inset: max(var(--frame-space), env(safe-area-inset-top)) calc(var(--directory-width) + var(--directory-edge)) var(--note-height) 0;
   display: grid;
   place-items: center;
 }
@@ -155,16 +157,107 @@
 .journey-directory__index button[aria-pressed=true] { box-shadow: inset 2px 0 var(--tier-edge); }
 .journey-directory button:focus-visible { outline: 2px solid var(--tier-edge,var(--atlas-paper)); outline-offset: -2px }
 .journey-directory__toggle {display: none}
-.journey-map-key, .selection-note {
-  position: absolute; z-index: 6; bottom: max(15px,env(safe-area-inset-bottom)); left: 0;
+.journey-frames, .journey-map-key {
+  position: absolute; z-index: 6; left: 0;
   width: calc(100% - var(--directory-width) - var(--directory-edge));
   display: flex; align-items: center; justify-content: center; gap: 16px;
   pointer-events: none; font-size: .8rem; line-height: 1.4;
 }
-.journey-map-key[hidden] {display: none}
-.journey-map-key p, .selection-note p, .journey-globe-unavailable { color: var(--atlas-muted) }
+.journey-map-key p, .journey-globe-unavailable { color: var(--atlas-muted) }
 .journey-map-key p { text-align: center }
-.selection-note { flex-direction: column; gap: 4px; text-align: center; bottom: max(8px,env(safe-area-inset-bottom)) }
+.journey-frames { top: 8px; height: var(--frame-space) }
+.journey-frames .favorite-frames { font-size: clamp(22px, min(4dvh, 2.8vw), 38px) }
+.journey-map-key { bottom: max(15px,env(safe-area-inset-bottom)); flex-direction: column; gap: 6px }
+@media (min-width:761px) and (max-width:1060px) {
+  /* Keep the stack centred over Earth without losing the back button's name. */
+  #site:not([data-phone]) .atlas-scene[data-phase=globe] .journey-back span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}
+.favorite-frames {
+  --accent: var(--atlas-globe-gold);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .52em;
+  min-height: 44px;
+  padding: .24em .42em;
+  color: var(--atlas-paper);
+  border: none;
+  border-radius: 5px;
+  background: none;
+  font: 400 clamp(23px,3.55dvh,32px)/1.15 var(--folio-serif);
+  font-synthesis: style;
+  letter-spacing: -.035em;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.favorite-frames i { color: var(--accent) }
+.favorite-frames svg {
+  width: 1.16em;
+  height: 1.16em;
+  padding: .16em;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--atlas-deep);
+}
+.favorite-frames:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+.favorite-frames[aria-busy=true] { cursor: progress }
+.frame-stack {
+  position: relative;
+  width: 3.48em;
+  height: 1.84em;
+  margin-right: .45em;
+}
+.frame-stack img {
+  position: absolute;
+  left: 50%; top: 0;
+  width: 1.6em; height: 100%;
+  object-fit: cover;
+  object-position: 50% 76%;
+  border: .08em solid #f3eddd;
+  border-radius: 2px;
+  box-shadow: 0 .08em .14em #10171599, 0 .13em .45em #060c09a8;
+  transform-origin: 50% 90%;
+  transform: translate(-50%, -5%) rotate(-2deg);
+}
+.frame-stack img:first-child { transform: translate(-95%,4%) rotate(-15deg); object-position: center }
+.frame-stack img:nth-child(2) { transform: translate(-5%,4%) rotate(14deg); object-position: 75% center }
+.favorite-frames:is(:hover,:focus-visible) svg { background: var(--atlas-paper) }
+@media (prefers-reduced-motion:no-preference) {
+  .favorite-frames svg { transition: transform .32s, background .25s }
+  .favorite-frames:is(:hover,:focus-visible) svg { transform: translate(2px,-2px) }
+  .frame-stack img { transition: transform .52s cubic-bezier(.18,.8,.2,1) }
+  /* Fan out once at the end of the ascent. The hover transform is independent. */
+  .journey-mode[data-ready=true]:not([data-leading]) .journey-frames .frame-stack img:not(:last-child) {
+    animation: fan-prints .84s .18s cubic-bezier(.18,.72,.25,1) backwards;
+  }
+  .frame-stack img:first-child { --fold-in: 45%; --unturn: 15deg }
+  .frame-stack img:nth-child(2) { --fold-in: -45%; --unturn: -14deg }
+  @keyframes fan-prints {
+    from { translate: var(--fold-in) -6%; rotate: var(--unturn) }
+    to { translate: 0; rotate: 0deg }
+  }
+  .favorite-frames:is(:hover,:focus-visible) img:first-child { transform: translate(-117%,0) rotate(-21deg) }
+  .favorite-frames:is(:hover,:focus-visible) img:nth-child(2) { transform: translate(17%,0) rotate(20deg) }
+  .favorite-frames:is(:hover,:focus-visible) img:last-child { transform: translate(-50%,-18%) }
+}
+.journey-map-key:has(.selection-note) { bottom: max(8px,env(safe-area-inset-bottom)); gap:0 }
+.photo-marker {
+  --tier-edge:var(--atlas-globe-gold); --tier:var(--atlas-chapter);
+  animation: atlas-pin .46s .85s both;
+}
+.photo-marker span {
+  position:absolute; left:50%; bottom:24px; translate:-50% 0;
+  color:var(--atlas-paper); background:#0c1c16ed; white-space:nowrap;
+  padding:7px 13px; border-radius:3px; font:400 19px/1.2 var(--folio-serif);
+  box-shadow:0 3px 15px #0b1e1754;
+}
+@keyframes atlas-pin { from {opacity:0} to {opacity:1} }
+@media (prefers-reduced-motion:reduce) { .photo-marker { animation:none } }
+@media (max-height:600px) { .journey-map-key > p { display:none } }
+.selection-note { display:flex; flex-direction:column; align-items:center; gap:2px; width:100% }
 .selection-note div {
   display: flex; align-items: center; justify-content: center; gap: 12px;
   font: 400 18px/1.2 var(--folio-serif);
@@ -182,10 +275,10 @@
   .journey-mode {
     --list-height: clamp(180px, 36dvh, 355px);
     --bottom-edge: max(8px, env(safe-area-inset-bottom));
-    --note-height: 78px;
+    --note-height: 52px;
   }
   .journey-mode :is(.journey-globe-stage, .journey-passage) {
-    inset: max(66px,env(safe-area-inset-top)) 0 calc(var(--list-height) + var(--bottom-edge) + var(--note-height));
+    inset: max(var(--frame-space),env(safe-area-inset-top)) 0 calc(var(--list-height) + var(--bottom-edge) + var(--note-height));
   }
   .journey-directory {
     inset: auto auto var(--bottom-edge) 50%; transform: translateX(-50%);
@@ -197,9 +290,11 @@
   .journey-directory__heading { padding: 0 7px 8px; font-size: 20px }
   .journey-directory__scroll h3 { padding-inline: 10px }
   .journey-directory__index button { min-height: 44px; padding-inline: 10px; font-size: 15px }
-  .journey-map-key, .selection-note { width: 100%; bottom: calc(var(--list-height) + var(--bottom-edge) + 12px) }
-  .selection-note { bottom: calc(var(--list-height) + var(--bottom-edge) + 4px) }
+  .journey-map-key { width: 100%; bottom: calc(var(--list-height) + var(--bottom-edge) + 12px) }
+  .journey-map-key:has(.selection-note) { bottom: calc(var(--list-height) + var(--bottom-edge) + 4px) }
   .selection-note p { font-size: 12px }
+  .journey-frames { width:100% }
+  .favorite-frames, .journey-frames .favorite-frames { font-size:clamp(19px,6.25vw,25px) }
 }
 /* On very short landscape devices an index drawer keeps a usable globe surface. */
 @media (max-width: 760px) and (max-height: 500px) {

@@ -7,6 +7,7 @@ import { USARegionalMap } from "./USARegionalMap";
 import { loadUSAMapData, preloadUSAMapData } from "./loadUSAMap";
 
 interface USARegionalModeProps {
+  albumAction?: React.ReactNode;
   selectedStateCode: USAStateCode | null;
   onSelectState: (code: USAStateCode) => void;
 }
@@ -14,6 +15,7 @@ interface USARegionalModeProps {
 export { preloadUSAMapData as preloadUSARegionalMode };
 
 export default function USARegionalMode({
+  albumAction,
   selectedStateCode,
   onSelectState,
 }: USARegionalModeProps) {
@@ -79,6 +81,7 @@ export default function USARegionalMode({
           )}
         </div>
 
+        {albumAction}
         <aside className="china-regional-mode__places">
           <p>{content.placesLabel}</p>
           <USAPlacesList

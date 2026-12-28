@@ -189,6 +189,17 @@ html:has(.china-regional-stage) body { overflow: clip; }
   background: none;
   cursor: pointer;
 }
+/* Keep the full China index alongside the map, including on laptop screens. */
+@media (min-width: 761px) {
+  .china-places-list:not(.usa-places-list) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 5%;
+  }
+  .china-places-list:not(.usa-places-list) button {
+    gap: 8px;
+    padding-inline: 2px;
+  }
+}
 .china-places-list__indicator {
   width: 5px;
   height: 5px;

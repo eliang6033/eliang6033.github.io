@@ -30,8 +30,10 @@ import type {
 import { GlobeLoadingState } from "./GlobeLoadingState";
 import type { MapPhase } from "./useRegionalFlight";
 import { observePlayback } from "./observePlayback";
+import type { PhotoTarget } from "./TravelAlbum";
 
 interface TravelGlobeProps {
+  photoTarget: PhotoTarget | null;
   behindPassage: boolean;
   globeRef: MutableRefObject<GlobeMethods | undefined>;
   phase: MapPhase;
@@ -97,6 +99,7 @@ function escapeHtml(value: string) {
 }
 
 export function TravelGlobe({
+  photoTarget,
   behindPassage,
   globeRef,
   phase,
@@ -126,7 +129,10 @@ export function TravelGlobe({
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 640, height: 640 });
   const globeMaterial = useMemo(createSea, []);
-  const marker = useMemo(() => selectedLocation && phase === "globe" ? [selectedLocation.coordinates] : [], [selectedLocation, phase]);
+  const marker = useMemo(() => {
+    const point = photoTarget ?? selectedLocation?.coordinates;
+    return point && phase === "globe" ? [point] : [];
+  }, [selectedLocation, photoTarget, phase]);
 
   useEffect(
     () => () => {
@@ -317,9 +323,15 @@ export function TravelGlobe({
     tapFrame.current = requestAnimationFrame(check);
   };
 
-  const createMarker = useCallback(() => {
+  const createMarker = useCallback((datum: object) => {
     const point = document.createElement("span");
     point.className = "current-marker";
+    if ("title" in datum) {
+      point.classList.add("photo-marker");
+      const label = document.createElement("span");
+      label.textContent = String(datum.title);
+      point.append(label);
+    }
     point.setAttribute("aria-hidden", "true");
     return point;
   }, []);

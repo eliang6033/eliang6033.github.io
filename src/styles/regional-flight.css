@@ -27,6 +27,18 @@
 }
 .atlas-scene:not([data-phase="map"]) .china-regional-stage * { pointer-events: none }
 .china-regional-stage .china-region-map { opacity: var(--relief, 1) }
+.china-regional-stage .favorite-frames {
+  grid-area: 1 / 1 / -1 / 2;
+  place-self: end center;
+  opacity: var(--legend, 1);
+}
+.china-regional-stage .china-regional-mode__map-frame { margin-bottom: clamp(52px, 8dvh, 84px) }
+@media (max-width:760px) and (min-height:501px) {
+  .china-regional-stage .china-regional-mode__map-frame { margin-bottom: 0 }
+  .china-regional-stage .china-regional-mode { grid-template-rows: auto minmax(0,1fr) auto minmax(0,min(31dvh,260px)) }
+  .china-regional-stage .china-regional-mode__places { grid-area: 4 / 1 }
+  .china-regional-stage .favorite-frames { grid-area: 3 / 1 }
+}
 .china-regional-stage .china-region-map__shape { opacity: var(--borders, 1) }
 .china-regional-stage :is(.china-region-map__label, .china-region-map__leader, .china-region-map__anchor,
     .usa-state-map__inset, .usa-state-map__inset + .regional-terrain, [data-zone="alaska"]) { opacity: var(--type, 1) }

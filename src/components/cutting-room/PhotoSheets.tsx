@@ -1,14 +1,25 @@
-import { ArrowLeft, ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { sheets, type Print } from "./printIndex";
+import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, MapPin, X, ZoomIn } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { sheets as openingSheets, type Print } from "./printIndex";
 import "./prints.css";
 
-const prints = sheets.flatMap((sheet, page) => sheet.map(shot => ({ shot, page })));
 const columns = 7;
 // Bump when the sheet layout or numbered photos change; old prints may still be cached.
 const printUrl = (id: string) => `/cutting-room/prints/${id}.webp?v=2`;
 const frameNo = (n: number) => String(n + 1).padStart(2, "0");
+export const archivePhoto = (id: number) => printUrl(String(id).padStart(2, "0"));
 const wrap = (n: number, length: number) => (n + length) % length;
+const openingStock = (page: number) => printUrl("roll-" + (page + 1));
+
+export interface AtlasView {
+  sheets: Print[][];
+  sheetUrl: (page: number) => string;
+  imageUrl: (index: number) => string;
+  initialPage: number;
+  enter: (el: HTMLDialogElement) => () => void;
+  leave: (page: number, index?: number, title?: string) => void;
+  locateLabel: (index: number) => string | null;
+}
 
 function Negative({ shot, index, rows, open }: { shot: Print; index: number; rows: number; open: () => void }) {
   const [title, location, aspect, focus = 50, size] = shot;
@@ -26,37 +37,50 @@ function Negative({ shot, index, rows, open }: { shot: Print; index: number; row
   </button>;
 }
 
-function Enlargement({ number }: { number: number }) {
-  const [title, location] = prints[number].shot;
+function Enlargement({ number, shot, page, atlas }: { number: number; shot: Print; page: number; atlas?: AtlasView }) {
+  const [title, location] = shot;
+  const locate = atlas?.locateLabel(number);
+  const caption = <>{title}{location && <small>{location}</small>}</>;
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   return <figure className="print-enlargement">
     <div>
       {phase !== "ready" && <span role="status">{phase === "error" ? "Couldn’t load this photo." : "Loading…"}</span>}
-      <img src={printUrl(frameNo(number))} alt={title} decoding="async"
+      <img src={atlas ? atlas.imageUrl(number) : archivePhoto(number + 1)} alt={title} decoding="async"
         onLoad={() => setPhase("ready")} onError={() => setPhase("error")} hidden={phase !== "ready"}/>
     </div>
-    <figcaption aria-live="polite">{title}{location && <small>{location}</small>}</figcaption>
+    <figcaption aria-live="polite">
+      {atlas && locate ? <button type="button" className="print-locate"
+        onClick={() => atlas.leave(page, number, title)}>
+        <span>{caption}</span>
+        <span><MapPin size={15}/>{locate}<ArrowUpRight size={16}/></span>
+      </button> : caption}
+    </figcaption>
   </figure>;
 }
 
-export default function PhotoSheets() {
+export default function PhotoSheets({ atlas }: { atlas?: AtlasView }) {
+  const sheets = atlas?.sheets ?? openingSheets;
+  const sheetUrl = atlas?.sheetUrl ?? openingStock;
+  const prints = useMemo(() => sheets.flatMap((sheet, page) => sheet.map(shot => ({ shot, page }))), [sheets]);
   const dialog = useRef<HTMLDialogElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const lastPrint = useRef<number | null>(null);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(atlas?.initialPage ?? 0);
   const [selected, select] = useState<number | null>(null);
   const offset = prints.findIndex(print => print.page === page);
   const rows = Math.ceil(sheets[page].length / columns);
   const zoomed = selected !== null;
+  const enter = atlas?.enter;
 
   // A direct link mounts both dialogs. Let the archive open in its layout effect first.
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
     el.focus({preventScroll:true});
-    return () => el.close();
-  }, []);
+    const cleanup = enter?.(el);
+    return () => { cleanup?.(); el.close(); };
+  }, [enter]);
 
   useLayoutEffect(() => {
     if (selected !== null) {
@@ -77,8 +101,13 @@ export default function PhotoSheets() {
     else select(wrap(selected + delta, prints.length));
   }
 
+  function close() {
+    if (atlas) atlas.leave(selected === null ? page : prints[selected].page);
+    else location.hash = "behind-the-scenes";
+  }
+
   function dismiss() {
-    if (selected === null) location.hash = "behind-the-scenes";
+    if (selected === null) close();
     else {
       setPage(prints[selected].page);
       select(null);
@@ -86,22 +115,30 @@ export default function PhotoSheets() {
   }
 
   const unit = zoomed ? "photo" : "sheet";
-  return <dialog className="print-desk" aria-label="The opening album" ref={dialog}
-    onCancel={e => {e.preventDefault(); dismiss();}}
+  return <dialog className={atlas ? "print-desk atlas-album" : "print-desk"}
+    aria-label={atlas ? "Favorite Frames" : "The opening album"} ref={dialog}
+    onCancel={e => {e.preventDefault(); if (e.currentTarget.dataset.inFlight !== "close") dismiss();}}
     onKeyDown={e => {
+      if (e.currentTarget.hasAttribute("data-in-flight")) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
         step(e.key === "ArrowRight" ? 1 : -1);
       }
     }}>
+    {atlas && <div className="print-shade" aria-hidden="true"/>}
     <div className="print-inner">
       <div className="print-head">
         {zoomed ? <button type="button" ref={back} className="print-back" onClick={dismiss}>
           <ArrowLeft size={18}/>All photos</button> :
           <div className="print-heading">
-            <h2>The opening <i>photos.</i></h2>
-            <p>I asked an LLM to pick a visually diverse set of travel photos from my computer.</p>
+            {atlas ? <>
+              <h2>My <i>favorite</i> frames.</h2>
+              <p>I picked a few of these for the opening.</p>
+            </> : <>
+              <h2>The opening <i>photos.</i></h2>
+              <p>I asked an LLM to pick a visually diverse set of travel photos from my computer.</p>
+            </>}
           </div>}
         <div className="print-pager">
           <button type="button" aria-label={"Previous " + unit} onClick={() => step(-1)}><ChevronLeft size={21}/></button>
@@ -109,16 +146,17 @@ export default function PhotoSheets() {
             : <>{frameNo(selected)} <b>/</b> {prints.length}</>}</span>
           <button type="button" aria-label={"Next " + unit} onClick={() => step(1)}><ChevronRight size={21}/></button>
         </div>
-        <button type="button" className="edit-x" aria-label="Return to Opening" onClick={() => location.hash = "behind-the-scenes"}><X size={20}/></button>
+        <button type="button" className="edit-x" aria-label={atlas ? "Close photographs" : "Return to Opening"} onClick={close}>
+          {atlas && <span>Close</span>}<X size={20}/></button>
       </div>
       <div className="print-scroll" data-layout={rows === 2 ? "large" : undefined} ref={grid} hidden={zoomed}
-        style={{"--stock":`url("${printUrl("roll-" + (page+1))}")`} as CSSProperties}>
+        style={{"--stock":`url("${sheetUrl(page)}")`} as CSSProperties}>
         {sheets[page].map((shot, i) => <Negative key={i + offset} shot={shot} index={i} rows={rows} open={() => select(offset + i)}/>)}
       </div>
       {selected === null ? <div className="print-foot">
         <span>{frameNo(offset)} – {frameNo(offset+sheets[page].length-1)} &nbsp; / &nbsp; {prints.length}</span>
         <span><ZoomIn size={15}/> Select a photo to enlarge</span>
-      </div> : <Enlargement key={selected} number={selected}/>}
+      </div> : <Enlargement key={selected} number={selected} {...prints[selected]} atlas={atlas}/>}
     </div>
   </dialog>;
 }

@@ -24,7 +24,10 @@ function fly(
   const focus = travelLocationByIsoCode.get(iso)!.coordinates;
   const longitude = (focus.lng - start.lng + 540) % 360 - 180;
   const arc = Math.hypot(focus.lat - start.lat, longitude * .8);
-  const turn = Math.min(1050, 240 + arc * 5.7);
+  // Let the photograph contract into the globe before the atlas flattens,
+  // even if the destination was already facing the camera.
+  const fromFrame = root.querySelector(".atlas-album[open] .print-enlargement");
+  const turn = Math.min(1050, Math.max(fromFrame ? 980 : 0, 240 + arc * 5.7));
   const overlap = turn * .74;
   const unfold = 1960;
   const total = overlap + unfold;

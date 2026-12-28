@@ -1,0 +1,36 @@
+/* Only lock the viewport. A scrolling body would unpin the sticky Earth
+   during the two shots and send the origin of the spread off screen. */
+html:has(.atlas-album[open]) { overflow:hidden; overscroll-behavior:none }
+body:has(.atlas-album[open]) { overflow:clip }
+dialog.atlas-album {
+  --amber:#ebca8d; --light:#f2efe5; --soft:#b9c4bb;
+  background:transparent; animation:none; isolation:isolate; font-synthesis:style;
+}
+.atlas-album::backdrop { background:transparent }
+.atlas-album .print-shade { position:absolute; inset:0; z-index:-1; background:#08110e }
+.atlas-album button { display:inline-flex; align-items:center; justify-content:center; gap:.55em; letter-spacing:inherit }
+.atlas-album button:hover,.atlas-album i { color:var(--amber) }
+.atlas-album svg { stroke-width:1.5 }
+.atlas-album :focus-visible { outline:2px solid var(--amber) }
+.atlas-album .edit-x {
+  min-height:44px; padding-left:clamp(14px,2vw,38px); position:relative;
+  color:var(--light); font-size:15px; border:0; border-radius:0; width:auto;
+}
+.atlas-album .edit-x::before { content:""; position:absolute; left:0; height:18px; width:1px; background:#f2efe540 }
+.atlas-album .print-back { font-size:15px }
+.atlas-album .print-enlargement figcaption { padding:clamp(10px,2dvh,25px) 0 }
+.atlas-album .print-locate { display:flex; flex-direction:column; gap:12px }
+.atlas-album .print-locate span:last-child {
+  display:inline-flex; align-items:center; gap:6px; font:400 14px/1.15 var(--sans);
+  color:var(--soft); letter-spacing:0;
+}
+.atlas-album .print-locate:hover span:last-child { color:var(--amber) }
+@media (prefers-reduced-motion:no-preference) {
+  .atlas-album .print-enlargement img { animation:print-in .28s var(--ease) }
+  @keyframes print-in { from { opacity:0 } to { opacity:1 } }
+}
+@media (max-width:630px) {
+  .atlas-album .edit-x { min-width:36px; padding:0 }
+  .atlas-album .edit-x span,.atlas-album .edit-x::before { display:none }
+  .atlas-album .print-enlargement figcaption { padding-bottom:max(env(safe-area-inset-bottom),24px) }
+}
