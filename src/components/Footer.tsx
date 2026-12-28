@@ -1,20 +1,27 @@
-import { Glasses, RotateCcw } from "lucide-react";
+import { Clapperboard, Glasses, RotateCcw } from "lucide-react";
 import { lazy, Suspense, useRef, useSyncExternalStore } from "react";
 import { siteContent, socialLinks } from "../config/siteContent";
 
-const ExperimentDialog = lazy(() => import("./cutting-room/ExperimentDialog"));
-const isExperimentOpen = () => location.hash === "#two-worlds";
-function subscribe(sync: () => void) {
+const AfterCredits = lazy(() => import("./cutting-room/AfterCredits"));
+const subscribe = (sync: () => void) => {
   window.addEventListener("hashchange", sync);
   return () => window.removeEventListener("hashchange", sync);
+};
+function getExtra() {
+  return location.hash === "#two-worlds" ? "experiment" :
+    location.hash === "#behind-the-scenes" ? "archive" : null;
 }
 
 export function Footer({ onReplay }: { onReplay: () => void }) {
-  const showExperiment = useSyncExternalStore(subscribe, isExperimentOpen);
+  const extra = useSyncExternalStore(subscribe, getExtra);
   const guide = useRef<HTMLDialogElement>(null);
   const { hero, footer } = siteContent;
   const [first, preferred, last] = hero.nameParts;
   return <>
+    <div className="film-extras">
+      <a className="line-link" href="#behind-the-scenes" aria-haspopup="dialog"><Clapperboard size={20} strokeWidth={1.6} />Behind the scenes</a>
+      <a className="line-link" href="#two-worlds" aria-haspopup="dialog"><Glasses size={23} strokeWidth={1.6} />{footer.experimentTitle}</a>
+    </div>
     <footer id="contact" className="wrap">
       <div><h2>{first} <i>{preferred}</i> {last}</h2><p>{hero.school}</p></div>
       <div className="links">
@@ -26,13 +33,10 @@ export function Footer({ onReplay }: { onReplay: () => void }) {
       </div>
     </footer>
     <div className="credits wrap">
-      <div className="film-extras">
-        <button id="replay" type="button" onClick={onReplay}><RotateCcw size={15} />{footer.replay}</button>
-        <a href="#two-worlds" aria-haspopup="dialog"><Glasses size={18} />{footer.experimentTitle}</a>
-      </div>
+      <button id="replay" type="button" onClick={onReplay}><RotateCcw size={15} />{footer.replay}</button>
       <button className="line-link" type="button" onClick={() => guide.current?.showModal()}>{footer.credits}</button>
     </div>
-    {showExperiment && <Suspense fallback={null}><ExperimentDialog /></Suspense>}
+    {extra && <Suspense fallback={null}><AfterCredits mode={extra} /></Suspense>}
     <dialog id="guide" ref={guide} aria-labelledby="guide-title" onClick={e => {
       if (e.target !== e.currentTarget) return;
       const b = e.currentTarget.getBoundingClientRect();

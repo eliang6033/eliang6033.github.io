@@ -272,12 +272,15 @@ body:has(#guide[open]) { overflow:hidden; }
 :where(.portfolio-root) .credits {font-size:var(--note-size);padding:26px 0 25px;color:var(--low)}
 :where(.portfolio-root) #replay {min-height:44px;gap:7px}
 :where(.portfolio-root) #replay:hover svg {transform:rotate(-45deg)}
-.credits .film-extras,.credits .film-extras a {display:flex;align-items:center;gap:7px;min-height:44px}
-.credits .film-extras {gap:clamp(18px,2.3vw,37px);flex-wrap:wrap;row-gap:0}
-@media(max-width:760px) {
-  .portfolio-root .credits {flex-direction:column;align-items:flex-start}
-  .credits .film-extras {gap:0 22px}
-  .credits .line-link {margin-top:10px}
+.film-extras {
+  display:flex; align-items:center; justify-content:center; gap:clamp(32px,4vw,64px);
+  margin:clamp(24px,4.5svh,48px) auto auto;
+  font:400 clamp(20px,1.6vw,25px)/1.25 var(--display); letter-spacing:-.025em;
+}
+.film-extras a {display:flex;align-items:center;gap:10px;min-height:44px}
+.film-extras svg {color:var(--accent);flex:none}
+@media(max-width:620px) {
+  .film-extras {flex-direction:column;gap:2px;font-size:clamp(18px,5vw,20px)}
 }
 @media(max-width:1010px){
  .portfolio-root {--action-size:var(--note-size)}

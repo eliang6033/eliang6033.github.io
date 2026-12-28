@@ -60,6 +60,8 @@
 #site[data-phone] .chapter-stop > span { display: none; }
 #site[data-phone] [data-scene=contact] { background: linear-gradient(var(--sage-light), var(--sage)); }
 #site[data-phone] .chapter--contact .chapter-line { font-size: clamp(36px, 10.4vw, 52px); }
+#site[data-phone] .chapter--contact { padding-bottom: 0; }
+#site[data-phone] .film-extras { margin-block: 22px 36px; }
 #site[data-phone] footer { margin-top: 0; }
 #site[data-phone] .credits { padding-bottom: max(28px, env(safe-area-inset-bottom)); }
 @media (max-width: 720px) {
