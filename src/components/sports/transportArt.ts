@@ -40,8 +40,8 @@ function bolt(c:Ctx,x:number,y:number,r:number) {
   c.restore();
 }
 
-// A permanent swing arm on a short, recessed carriage. The curved bronze
-// casting has a fixed length, from the shoulder bearing to the fork.
+// The arm travels on a vertical guide. Its two bearing centres stay
+// a fixed distance apart, including when the head tips down to pick up a reel.
 const armLength = 400, railX = 168, restY = 832;
 function rail(c:Ctx) {
   box(c,143,456,50,553,15,"#100e09a0");
@@ -52,55 +52,54 @@ function rail(c:Ctx) {
   for (const y of [472,987]) bolt(c,railX,y,9);
 }
 
-function swingArm(c:Ctx,shoulder:number,angle:number,grip:number) {
+// A lathe-turned hub follows the plane of the reel. The foreshortened
+// end face and the exposed neck are two views of the same short cylinder.
+function arbor(c:Ctx,x:number,y:number,face:number,latched:number) {
+  const neck = Math.sqrt(1-face*face);
+  const depth = 21*neck;
+  const r = 30-2*latched;
+  const rim = gradient(c,x-r,y,2*r,0,["#241f17","#907045","#e7c28b","#6c5034","#3b2817","#a27e54"]);
+  const faceLight = gradient(c,x-r,y-r*face,1.3*r,1.75*r*face,brass);
+  oval(c,x,y+depth+3,r+2,r*face+2,"#0c0a07");
+  box(c,x-r,y,2*r,depth,1,rim);
+  oval(c,x,y+depth,r,r*face,rim);
+  oval(c,x,y,r+1,r*face+1,"#0b0906");
+  oval(c,x,y,r,r*face,faceLight);
+  oval(c,x,y,r-4,(r-4)*face,"#26221b");
+  oval(c,x,y,r-7,(r-7)*face,gradient(c,x,y-r*face,0,2*r*face,enamel));
+  c.save();
+  c.translate(x,y);
+  c.scale(1,face);
+  bolt(c,0,0,13);
+  c.restore();
+}
+
+function swingArm(c:Ctx,shoulder:number,angle:number,face=1,latched=0) {
   const L = armLength;
   c.save();
   c.translate(railX,shoulder);
-  box(c,-32,-53,64,106,12,gradient(c,-32,0,64,0,enamel));
-  oval(c,0,5,49,49,"#070604ae");
-  oval(c,0,0,46,46,gradient(c,-28,-40,55,80,brass));
-  oval(c,0,0,42,42,gradient(c,0,-42,0,84,enamel));
+  box(c,-28,-49,56,98,11,gradient(c,-28,0,56,0,enamel));
+  oval(c,0,5,42,42,"#070604ae");
+  oval(c,0,0,40,40,gradient(c,-28,-40,55,80,brass));
+  oval(c,0,0,36,36,gradient(c,0,-36,0,72,enamel));
+
+  // Straight parallel cheeks with a single recessed strip of dark enamel.
   c.save();
   c.rotate(angle);
-  // Broad at the pivot, slim at the wrist, with an inset and two turned edges.
-  const shape = new Path2D();
-  shape.moveTo(0,-30);
-  shape.bezierCurveTo(116,-45,203,-7,L-46,-19);
-  shape.lineTo(L-36,17);
-  shape.bezierCurveTo(193,33,109,6,0,30);
-  shape.closePath();
-  c.save();
-  c.translate(-7*Math.sin(angle),7*Math.cos(angle));
-  c.lineWidth=9;
-  c.strokeStyle="#07060573"; c.stroke(shape);
+  box(c,0,-13,L+1,40,16,"#07060475");
+  box(c,0,-19,L,38,13,"#1a150e");
+  box(c,0,-17,L,34,12,gradient(c,0,-17,0,34,
+    ["#79593b","#e5c28b","#93714c","#675033","#473421","#261b10","#866643"]));
+  box(c,19,-15,L-36,2,1,"#fff0bcaa");
+  box(c,22,-9,L-41,19,9,"#bf9a645e");
+  box(c,22,-10,L-41,18,9,gradient(c,0,-10,0,18,["#100e09","#28271f","#413b2e"]));
   c.restore();
-  c.fillStyle=gradient(c,0,-32,-2,62,["#554333","#c6a370","#a28058","#503826","#271d13"]);
-  c.fill(shape);
-  c.lineWidth=3; c.strokeStyle="#301f11"; c.stroke(shape);
-  c.beginPath(); c.moveTo(24,-28); c.bezierCurveTo(129,-36,211,-5,L-50,-16);
-  c.lineWidth=3; c.strokeStyle="#ffe7aa"; c.stroke();
-  c.beginPath(); c.moveTo(44,-5); c.bezierCurveTo(109,-13,178,4,321,1);
-  c.lineCap="round"; c.strokeStyle="#352516"; c.lineWidth=15; c.stroke();
-  c.strokeStyle="#171a16"; c.lineWidth=10; c.stroke();
-  c.translate(L,0);
-  // Two fingers straddle the centre stud. They close before the reel
-  // moves, then open once the lower flange has settled between the guides.
-  for (const side of [-1,1]) {
-    c.save(); c.scale(1,side);
-    c.translate(-46,3); c.rotate(.37*(1-grip));
-    c.beginPath(); c.moveTo(0,0);
-    c.bezierCurveTo(21,0,26,34,55,23);
-    c.lineTo(63,18);
-    c.strokeStyle="#231a12"; c.lineWidth=19; c.stroke();
-    c.strokeStyle=gradient(c,0,-4,61,30,steel); c.lineWidth=13; c.stroke();
-    c.strokeStyle="#ffdf9e"; c.lineWidth=2; c.stroke();
-    c.restore();
-  }
-  bolt(c,-47,0,16);
-  c.restore();
-  oval(c,0,2,33,33,"#20160e");
-  oval(c,0,0,30,30,gradient(c,0,-32,0,64,brass));
-  c.rotate(angle); bolt(c,0,0,17);
+
+  arbor(c,L*Math.cos(angle),L*Math.sin(angle),face,latched);
+  oval(c,0,2,30,30,"#17130e");
+  oval(c,0,0,28,28,gradient(c,0,-28,0,56,brass));
+  oval(c,0,0,22,22,gradient(c,0,-22,0,44,enamel));
+  c.rotate(angle); bolt(c,0,0,14);
   c.restore();
 }
 
@@ -174,7 +173,10 @@ function spool(c:Ctx,plate:HTMLImageElement,x:number,y:number,tilt:number,turn:n
   }
   c.restore();
   oval(c,0,0,118,118,gradient(c,-95,-60,175,134,["#ffe8b044","#ffdc8b08","#0002"]));
-  bolt(c,0,0,20);
+  // An open bore, not the screw head of the lifting arm.
+  oval(c,0,0,25,25,"#180f09");
+  oval(c,0,0,22,22,gradient(c,-15,-16,28,36,brass));
+  oval(c,0,0,13,13,"#15110a");
   c.restore();
 }
 
@@ -185,7 +187,7 @@ export function drawTransport(c:Ctx, plate:HTMLImageElement, key:HTMLElement | u
   rail(c);
   gate(c,slot);
   if (!key || t<=0 || t>=1) {
-    swingArm(c,restY,parked,0);
+    swingArm(c,restY,parked);
     return;
   }
 
@@ -195,8 +197,7 @@ export function drawTransport(c:Ctx, plate:HTMLImageElement, key:HTMLElement | u
   key.style.setProperty("--travel", String(slide));
   if(slide>0) tray(c,origin,slide);
 
-  // Find the shoulder height that lets the same fixed-length fork touch
-  // the spindle in any of the four open drawers and at the loading slot.
+  // The wrist first lines up above the bore, then drops straight into it.
   const pickup = -Math.acos((565-railX)/armLength);
   const dock = -Math.acos((340-railX)/armLength);
   const seat = ramp(t,.719,.778);
@@ -206,30 +207,31 @@ export function drawTransport(c:Ctx, plate:HTMLImageElement, key:HTMLElement | u
   const lift = ramp(t,.425,.723);
   const release = ramp(t,.803,.918);
   const returnHome = ramp(t,.864,.995);
-  const grip = ramp(t,.334,.391) - ramp(t,.764,.815);
+  const grip = ramp(t,.335,.4) - ramp(t,.778,.815);
+  const tilt = ramp(t,.43,.627);
+  const face = 1 - .72*(ramp(t,.18,.32)-tilt);
+  const standOff = (48-27*grip)*Math.sqrt(1-face*face);
   const angle = parked+(pickup-parked)*reach+(dock-pickup)*lift+(parked-dock)*release;
   const shoulder = restY+(pickupY-restY)*reach+(dockY-pickupY)*lift+(restY-dockY)*returnHome;
 
   if (t>.025 && t<.966) {
-    // The drawer, fork and rollers take turns supporting the same object.
+    // The drawer, spindle and rollers take turns supporting the same object.
     const feeding = t>=.778;
     const onTray = t<.335;
     const x = onTray ? 488+77*slide : feeding ? 340 : railX+armLength*Math.cos(angle);
     const feed = ramp(t,.825,.964);
     const y = onTray ? origin+54*slide : feeding ? 167+236*feed : shoulder+armLength*Math.sin(angle);
-    const tilt = ramp(t,.43,.627);
     c.save();
-    if(t>.69) {
+    // Clear the mouth completely before passing behind its front lip.
+    // The lowest tray takes the longest path across the face of the machine.
+    if(lift===1) {
       c.beginPath(); c.rect(0,0,1254,267); c.clip();
     } else if(onTray) {
       c.beginPath(); c.rect(0,origin,1254,133*slide); c.clip();
     }
     oval(c,x+6,y+26,124,44+80*tilt,"#0805035e");
     spool(c,plate,x,y,tilt,.19+.85*lift+.4*feed);
-    // A raised pin stays visible through the open fork.
-    oval(c,x,y,22,22,"#190e08");
-    bolt(c,x,y,18);
     c.restore();
   }
-  swingArm(c,shoulder,angle,grip);
+  swingArm(c,shoulder-standOff,angle,face,grip);
 }
