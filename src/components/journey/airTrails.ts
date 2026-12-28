@@ -1,66 +1,135 @@
 import { travelLocations } from "../../data/travel";
 import type { TravelView } from "../travelDots";
+import { paintPlane } from "./aircraft";
+import { smooth } from "./regionalProjection";
 
 export const flightOrigin = { lat: 20.028, lng: 110.33 };
 type Globe = TravelView & { x: number; y: number; radius: number };
 const rad = Math.PI / 180;
-function smooth(a: number, b: number, t: number) {
-  const f = Math.min(1, Math.max(0, (t - a) / (b - a)));
-  return f * f * (3 - 2 * f);
+
+// Take off by the first year listed on the globe. Within the same year
+// alternate headings for separation, not an invented month-by-month itinerary.
+type Route = { speed: number; bow: number };
+const routes: Record<string, Route> = {
+  CHN: { speed: .55, bow: -.024 },
+  JPN: { speed: .86, bow:  .05 },
+  CAN: { speed: 1.18, bow: -.035 },
+  USA: { speed: 1.09, bow: .16 },
+  MEX: { speed: .91, bow:  .75 },
+  AUT: { speed: 1.06, bow: -.145 },
+  DNK: { speed: 1.04, bow: .332 },
+  NLD: { speed: 1.14, bow: -.075 },
+  FRA: { speed: .94, bow: -.56 },
+  DEU: { speed: 1.18, bow: .026 },
+  CHE: { speed: 1.13, bow: -.32 },
+  POL: { speed: 1.2, bow:  .133 },
+  SGP: { speed: .57, bow:  .067 },
+};
+const headings = Object.keys(routes);
+const flights = [...travelLocations]
+  .sort((a, b) => parseInt(a.year, 10) - parseInt(b.year, 10)
+    || headings.indexOf(a.isoCode) - headings.indexOf(b.isoCode))
+  .map(({ isoCode, coordinates }, index) => ({
+    ...(routes[isoCode] ?? { speed: 1, bow: 0 }),
+    // Give the first, larger jet room to bank, then settle into a steady rhythm.
+    start: .032 * index + .06 * (1 - Math.exp(-.78 * index)),
+    endPoint: coordinates,
+  }));
+
+type Sample = { x: number; y: number; z: number };
+
+// Keep the exposure on the sphere after the jet has landed or passed
+// over the horizon. Clip the last segment at the limb, never through it.
+function trace(ctx: CanvasRenderingContext2D, point: (t: number) => Sample,
+    head: number, opacity: number, width: number) {
+  if (opacity <= 0) return;
+  const from = point(0);
+  if (from.z <= 0) return;
+  let end = from;
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  const steps = 64;
+  for (let i = 1; i <= steps; ++i) {
+    const t = Math.min(i / steps, head);
+    const p = point(t);
+    if (p.z <= 0) {
+      const u = end.z / (end.z - p.z);
+      end = { x: end.x + (p.x - end.x) * u, y: end.y + (p.y - end.y) * u, z: 0 };
+      ctx.lineTo(end.x, end.y);
+      break;
+    }
+    end = p;
+    ctx.lineTo(p.x, p.y);
+    if (t === head) break;
+  }
+  // Thin the ink at the shared origin so the 13 arcs don't form a bright knot.
+  const silver = ctx.createLinearGradient(from.x, from.y, end.x, end.y);
+  silver.addColorStop(0, "#ecf8f242");
+  silver.addColorStop(.28, "#e9f6f0ae");
+  silver.addColorStop(.82, "#f6fcf5de");
+  silver.addColorStop(1, `rgba(246, 252, 245, ${.25 + .65 * smooth(0, .12, end.z)})`);
+  ctx.globalAlpha = opacity;
+  ctx.lineWidth = width;
+  ctx.strokeStyle = silver;
+  ctx.stroke();
 }
 
-// Illustrative departures, not an itinerary. Alternate headings at takeoff
-// and fan out the European routes before they converge near the horizon.
-type Flight = { start: number; speed: number; bow: number };
-const departures: Record<string, Flight> = {
-  SGP: { start: .000, speed: .45, bow:  .044 },
-  POL: { start: .032, speed: .91, bow:  .185 },
-  MEX: { start: .064, speed: .78, bow:  .600 },
-  AUT: { start: .096, speed: .87, bow: -.130 },
-  JPN: { start: .128, speed: .68, bow:  .050 },
-  DNK: { start: .160, speed: .96, bow:  .315 },
-  FRA: { start: .192, speed: .86, bow: -.490 },
-  USA: { start: .224, speed: 1.44, bow: .175 },
-  DEU: { start: .256, speed: 1.08, bow: .086 },
-  CHE: { start: .288, speed: 1.18, bow: -.285 },
-  CAN: { start: .320, speed: 1.38, bow: -.028 },
-  NLD: { start: .352, speed: 1.12, bow: -.075 },
-  CHN: { start: .384, speed: .73, bow:  .013 },
-};
-const flights = travelLocations.map(({ isoCode, coordinates }) => ({
-  ...(departures[isoCode] ?? { start: .2, speed: 1, bow: 0 }),
-  endPoint: coordinates,
-}));
-
-// Swept wings, nacelles and tail, with nose facing right. Cache the contours
-// lazily so importing the travel scene doesn't require a rendering context.
-let jet: Path2D | undefined;
-function aircraft(ctx: CanvasRenderingContext2D, bank: number) {
-  jet ??= new Path2D(
-    "M11 0 Q10.5 -1.65 7 -1.65 H3 L1.3 -4 H2 V-5.4 H.2 L-3.8 -10.2 H-5.3 " +
-    "L-2 -1.55 -6.7 -1 -9.45 -4.15 H-10.8 L-9.65 0 -10.8 4.15 H-9.45 " +
-    "L-6.7 1 -2 1.55 -5.3 10.2 H-3.8 L.2 5.4 H2 V4 H1.3 L3 1.65 H7 Q10.5 1.65 11 0Z",
-  );
-  ctx.scale(1, 1 - .10 * Math.abs(bank));
-  ctx.lineWidth = 1.55;
-  ctx.strokeStyle = "rgba(5,24,29,.92)";
-  ctx.stroke(jet);
-  ctx.shadowColor = "transparent";
-  ctx.fillStyle = "#fffef4";
-  ctx.fill(jet);
-  ctx.scale(1, bank > 0 ? 1 : -1);
-  ctx.beginPath();
-  ctx.moveTo(2.35, 1.55); ctx.lineTo(-4.9, 9.8); ctx.lineTo(-2, 1.55);
-  ctx.fillStyle = "#ffde91";
-  ctx.fill();
-  ctx.fillStyle = "#324342";
-  ctx.beginPath();
-  ctx.ellipse(8.4, 0, .48, .96, 0, 0, Math.PI * 2);
-  ctx.fill();
+// Trace backwards from the engines. Let the two white wisps feather into
+// one, then break up into the atlas grain as the camera reaches orbit.
+// No particles to accumulate: each frame is a pure function of scroll.
+function contrails(ctx: CanvasRenderingContext2D, point: (t: number) => Sample,
+    head: number, reach: number, size: number, distance: number, opacity: number) {
+  if (opacity <= 0) return;
+  const tip = point(head);
+  const end = point(head - reach);
+  const length = Math.hypot(tip.x - end.x, tip.y - end.y);
+  if (length < 5) return;
+  const vapour = ctx.createLinearGradient(tip.x, tip.y, end.x, end.y);
+  vapour.addColorStop(0, "#fffff5");
+  vapour.addColorStop(.25, "#eaf7ee99");
+  vapour.addColorStop(.65, "#e3f1ed32");
+  vapour.addColorStop(1, "#e3f1ed00");
+  ctx.strokeStyle = vapour;
+  const dissolve = smooth(.55, .81, distance);
+  const left = new Path2D(), right = new Path2D();
+  const steps = 32;
+  let prev = tip;
+  for (let i = 1; i <= steps; i++) {
+    const age = i / steps;
+    const p = point(head - reach * age);
+    const dx = prev.x - p.x, dy = prev.y - p.y;
+    const spread = size * (6.5 - 4 * distance) * (1 - .96 * smooth(.02, .71, age));
+    const k = spread / Math.max(.01, Math.hypot(dx, dy));
+    if (i === 1) {
+      left.moveTo(p.x + dy * k, p.y - dx * k);
+      right.moveTo(p.x - dy * k, p.y + dx * k);
+    } else {
+      left.lineTo(p.x + dy * k, p.y - dx * k);
+      right.lineTo(p.x - dy * k, p.y + dx * k);
+    }
+    if (dissolve > 0 && i % 2 === 0) {
+      const speck = size * (3 + 3 * dissolve);
+      ctx.fillStyle = "#f6fbef";
+      ctx.globalAlpha = opacity * dissolve * (1 - age) * .96;
+      ctx.fillRect(p.x - speck / 2, p.y - speck / 2, speck, speck);
+    }
+    prev = p;
+  }
+  left.addPath(right);
+  const ink = opacity * (1 - dissolve * .88) * smooth(5, 26, length);
+  ctx.globalAlpha = ink * .14;
+  ctx.lineWidth = size * 8;
+  ctx.stroke(left);
+  ctx.globalAlpha = ink * .29;
+  ctx.lineWidth = size * 4;
+  ctx.stroke(left);
+  ctx.globalAlpha = ink * .73;
+  ctx.lineWidth = size * 1.65;
+  ctx.stroke(left);
 }
 
 export function paintAirTrails(ctx: CanvasRenderingContext2D, globe: Globe, progress: number) {
-  if (progress <= 0 || progress >= 1 || globe.radius <= 0) return;
+  if (progress <= 0 || globe.radius <= 0) return;
   const { x, y, lat, lng, radius } = globe;
   const north = Math.sin(lat * rad), equator = Math.cos(lat * rad);
   function project(point: TravelView) {
@@ -72,8 +141,11 @@ export function paintAirTrails(ctx: CanvasRenderingContext2D, globe: Globe, prog
   const origin = project(flightOrigin);
   const transform = ctx.getTransform();
   const span = Math.min(ctx.canvas.width / transform.a, ctx.canvas.height / transform.d);
-  const size = 1.19 + .5 * smooth(320, 820, span);
-  const opacity = ctx.globalAlpha * (1 - smooth(.83, .997, progress));
+  const height = smooth(.11, .78, progress);
+  const size = Math.min(.96, span / 800) * (1 - .44 * height);
+  const turn = .49 * (1 - smooth(.28, .68, progress));
+  const opacity = ctx.globalAlpha;
+  const weight = Math.min(1.45, Math.max(.95, span / 655));
   const jets = [];
   ctx.save();
   ctx.lineCap = ctx.lineJoin = "round";
@@ -85,9 +157,8 @@ export function paintAirTrails(ctx: CanvasRenderingContext2D, globe: Globe, prog
     const chord = Math.sin(angle);
     if (chord < .001) continue;
 
-    // Pace the flights in screen lengths so they stay in view as the camera
-    // recedes. Once a flight lands the whole route stays anchored to Earth.
-    const head = Math.min(1, elapsed * speed * span / (radius * angle));
+    const travel = elapsed * speed * span / (radius * angle);
+    const head = Math.min(1, travel);
     const dx = (origin.y * to.z - origin.z * to.y) / chord;
     const dy = (origin.z * to.x - origin.x * to.z) / chord;
     const dz = (origin.x * to.y - origin.y * to.x) / chord;
@@ -95,67 +166,44 @@ export function paintAirTrails(ctx: CanvasRenderingContext2D, globe: Globe, prog
       const a = Math.sin((1 - t) * angle) / chord, b = Math.sin(t * angle) / chord;
       const d = bow * Math.sin(t * Math.PI);
       const scale = radius / Math.sqrt(1 + d * d);
+      // Ease out of a bank over the coast before following Earth's curvature.
+      const px = scale * (a * origin.x + b * to.x + d * dx) - radius * origin.x;
+      const py = scale * (a * origin.y + b * to.y + d * dy) - radius * origin.y;
+      const lean = turn * (1 - smooth(0, .35, Math.hypot(px, py) / span)) * (1 - t);
+      const u = Math.cos(lean), v = Math.sin(lean);
       return {
-        x: x + scale * (a * origin.x + b * to.x + d * dx),
-        y: y + scale * (a * origin.y + b * to.y + d * dy),
+        x: x + radius * origin.x + px * u - py * v,
+        y: y + radius * origin.y + py * u + px * v,
         z: a * origin.z + b * to.z + d * dz,
       };
     };
 
-    const from = point(0);
-    if (from.z <= 0) continue;
-    let tip = from;
-    ctx.beginPath();
-    ctx.moveTo(from.x, from.y);
-    // Fixed samples keep the arc still even as the jet passes the horizon.
-    for (let i = 1; i <= 48; i++) {
-      const t = Math.min(head, i / 48);
-      tip = point(t);
-      if (tip.z <= 0) break;
-      ctx.lineTo(tip.x, tip.y);
-      if (t === head) break;
-    }
-    const ink = ctx.createLinearGradient(from.x, from.y, tip.x, tip.y);
-    ink.addColorStop(0, "#ffd077d9");
-    ink.addColorStop(.55, "#ffda78");
-    ink.addColorStop(1, "#ffffdf");
-    ctx.globalAlpha = opacity * smooth(0, .08, elapsed);
-    ctx.strokeStyle = "#ffcd6838";
-    ctx.lineWidth = 5.3 * size;
-    ctx.stroke();
-    ctx.strokeStyle = "#0e272ba8";
-    ctx.lineWidth = 2.9 * size;
-    ctx.stroke();
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.64 * size;
-    ctx.stroke();
+    const takeoff = smooth(0, .058, elapsed);
+    trace(ctx, point, head, opacity * takeoff * (.47 + .44 * height), weight);
+    if (travel >= 1.14 || progress >= .93) continue;
+    const tip = point(head);
+    if (tip.z <= 0) continue;
+    const prev = point(head - .001);
+    const heading = Math.atan2(tip.y - prev.y, tip.x - prev.x);
+    const lead = start === 0 ? 1 + .28 * (1 - smooth(.06, .29, progress)) : 1;
+    const bank = Math.sign(bow) * Math.sin(Math.PI * smooth(0, .8, head + elapsed * .46));
+    const scale = size * lead * (.64 + .36 * takeoff)
+      * (1 - .3 * smooth(.36, .95, head)) * (.83 + .17 * tip.z);
+    const visibility = opacity * takeoff * smooth(.02, .34, tip.z) * (1 - smooth(.76, .9, progress));
+    const wake = Math.min(head, .23 * span / (radius * Math.hypot(angle, bow * Math.PI)));
+    contrails(ctx, point, head, wake, scale, progress,
+      visibility * (1 - smooth(.84, 1.14, travel)));
 
-    const alpha = ctx.globalAlpha * smooth(.08, .4, tip.z) * (1 - smooth(.76, 1, head));
-    if (alpha <= 0) continue;
-    const prev = point(head - .002);
-    jets.push({ tip, alpha, heading: Math.atan2(tip.y - prev.y, tip.x - prev.x),
-      bank: Math.sign(bow) * Math.sin(head * Math.PI) });
+    const alpha = visibility * (1 - smooth(.72, .98, head));
+    if (alpha > 0) jets.push({ tip, alpha, heading, bank, scale });
   }
-  if (origin.z > 0) {
-    ctx.globalAlpha = opacity * smooth(0, .06, progress);
-    ctx.fillStyle = "#ffda78";
-    ctx.strokeStyle = "#10292b";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(x + radius * origin.x, y + radius * origin.y, 3.1 * size, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-  }
-  // Paint the aircraft last so the origin and trails never cover their wings.
-  for (const { tip, alpha, heading, bank } of jets) {
+  for (const { tip, alpha, heading, bank, scale } of jets) {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(tip.x, tip.y);
     ctx.rotate(heading);
-    ctx.scale(size, size);
-    ctx.shadowColor = "rgba(6,23,25,.74)";
-    ctx.shadowBlur = 3 * transform.a;
-    ctx.shadowOffsetY = 2.4 * transform.d;
-    aircraft(ctx, bank);
+    ctx.scale(scale, scale);
+    paintPlane(ctx, bank);
     ctx.restore();
   }
   ctx.restore();

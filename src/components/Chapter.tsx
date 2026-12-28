@@ -262,7 +262,7 @@ export function useChapterReel(site: RefObject<HTMLElement>, phone: boolean) {
         { from: work, to: bottom(2, work, h), ms: 0 },
         { from: shore - third - travelHold, to: chapterThree - travelHold, ms: 920 },
         { from: chapterThree, to: shore, ms: 1460 },
-        { from: shore, to: shore + flight, ms: 3420 },
+        { from: shore, to: shore + flight, ms: 4520 },
         { from: sports - h - frames[4].extra, to: sports, ms: 1520 },
         { from: sports, to: bottom(4, sports, h), ms: 0 },
         { from: end - h - frames[5].extra, to: end, ms: 1520 },

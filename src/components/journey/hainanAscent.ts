@@ -10,11 +10,12 @@ export { loadDotLayers } from "./coastalDots";
 
 const departAt = 2.8;
 const alignAt = 6.4;
-const finishAt = departAt + 4.6;
+const flightSpan = 4.6;
+const finishAt = alignAt + 1.85;
 const rad = Math.PI / 180;
 
 // One outward camera move: north coast, whole island, then the directory.
-// The last stops retain the timing and scale of the original 13 departures.
+// Hold the final pose while the silver trails fade over the live globe.
 function altitude(t: number, fit: number) {
   const stops = [
     [0, 128, 0], [1.39, 91, -.94], [1.85, 38, -2.56], [2.35, 16.7, -.34], [departAt, 13.7, -.76],
@@ -81,7 +82,7 @@ export function createAscent(canvas: HTMLCanvasElement, routes: HTMLCanvasElemen
     // Only two successive densities can be visible in any frame.
     const zoom = Math.min(land.length - 1, Math.max(0, Math.log2(1.8 * radius / short)));
     sea.material.uniforms.zoom.value = zoom;
-    // Dim the brightest land inks only while the gold trails pass over them.
+    // Dim the brightest land inks only while the white wings pass over them.
     const reveal = shore ? smooth(1.39, 1.96, t) : 1;
     const contrast = 1 - .38 * smooth(2.74, 3.67, t) * (1 - smooth(5.92, 6.46, t));
     land.forEach((dots, i) => {
@@ -92,24 +93,27 @@ export function createAscent(canvas: HTMLCanvasElement, routes: HTMLCanvasElemen
     renderer.render(scene, camera);
     if (!ink) return;
     ink.clearRect(0, 0, w, h);
-    const flight = (t - departAt) / (finishAt - departAt);
-    if (flight > 0) paintAirTrails(ink, { x, y, radius, lat, lng }, flight);
-
-    // Pick out the same point on the north coast that the jets leave from.
-    const mark = smooth(1.93, 2.32, t) * (1 - smooth(2.8, 3.1, t));
-    if (!mark) return;
-    ink.save();
-    ink.translate(originX, originY);
-    ink.globalAlpha = mark;
-    ink.fillStyle = "#ffda78";
-    ink.strokeStyle = "#10292b";
-    ink.lineWidth = 2;
-    ink.beginPath(); ink.arc(0, 0, 5, 0, Math.PI * 2); ink.fill(); ink.stroke();
-    ink.globalAlpha = mark * .85;
-    ink.strokeStyle = "#fff2c8";
-    ink.lineWidth = 1.25;
-    ink.beginPath(); ink.arc(0, 0, 9 + 9 * smooth(1.8, 3.1, t), 0, Math.PI * 2); ink.stroke();
-    ink.restore();
+    const flight = (t - departAt) / flightSpan;
+    // Match the lingering whitewater to the point the first jet leaves from.
+    const mark = smooth(1.93, 2.23, t) * (1 - smooth(2.85, 3.77, t));
+    if (mark > 0) {
+      ink.save();
+      ink.translate(originX, originY);
+      ink.globalAlpha = mark;
+      const glow = ink.createRadialGradient(0, 0, 3, 0, 0, 19);
+      glow.addColorStop(0, "#fffef4");
+      glow.addColorStop(.24, "#f3ffef68");
+      glow.addColorStop(1, "#edffff00");
+      ink.fillStyle = glow;
+      ink.fillRect(-19, -19, 38, 38);
+      ink.restore();
+    }
+    if (flight > 0) {
+      ink.save();
+      ink.globalAlpha = 1 - smooth(alignAt + .74, finishAt, t);
+      paintAirTrails(ink, { x, y, radius, lat, lng }, flight);
+      ink.restore();
+    }
   }
   function dispose() {
     for (const mesh of [sea, ...land]) {

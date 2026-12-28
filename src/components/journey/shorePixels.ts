@@ -47,6 +47,12 @@ export function createShorePixels(photo: HTMLImageElement) {
         float rank = fract(52.982 * fract(dot(id, vec2(.06711, .00584))));
         float dist = length(2. * center / viewport);
         float loss = smoothstep(.12, 1., dissolve + smoothstep(0., .4, dissolve) * (.41 * dist + .35 * (rank - .5)));
+        // Preserve a few flecks of whitewater a beat longer. As the photo
+        // contracts they gather at the same coastal point as the first flight.
+        float foam = smoothstep(.69, .88, min(rgb.g, rgb.b)) * smoothstep(.2, .55, rank);
+        float gather = smoothstep(.18, .76, dissolve);
+        float crest = foam * (1. - smoothstep(.015, .33 - .27 * gather, length(p)));
+        loss *= 1. - crest * (1. - smoothstep(.72, 1., dissolve));
         float edge = max(abs(fract(cell.x) - .5), abs(fract(cell.y) - .5));
         float halfSize = .5 - .17 * smoothstep(0., .45, dissolve) - .33 * loss;
         float aa = min(.26, .55 / (pitch * frame.y));

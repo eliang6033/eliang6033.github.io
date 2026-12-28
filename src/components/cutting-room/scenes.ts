@@ -85,6 +85,11 @@ export const reels: Chapter[] = [
         shots: [["hainan", "Hainan"], ["globe", "Zoom out"]],
       },
       {
+        title: "Watch the last plane",
+        text: "I lined up all 13 takeoffs by year, starting with home in China. Then come Japan, Canada and the US. See that last plane turning south? That’s Singapore, 2026.",
+        shots: [["globe", "From Hainan, year by year"]],
+      },
+      {
         title: "A closer look at the globe",
         text: "I grew up in both China and the US. Two dots on the globe didn’t say much about that. Click China or the US in Travel and the globe opens up into the provinces and states I’ve visited.",
         shots: [["china-map", "China"], ["us-map", "United States"], ["globe", "The globe"]],
