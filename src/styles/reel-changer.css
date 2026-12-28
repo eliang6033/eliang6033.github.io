@@ -1,0 +1,57 @@
+/* Loading apparatus. Coordinates, drawer throws and guide rail share the
+   original projector's 1254-unit plate, including in the stacked layout. */
+.booth-device .sport-choices {
+  left:19.8%; width:38.25%; top:36.72%; height:40.15%; gap:3.6%;
+}
+.reel-changer {
+  position:absolute; inset:0; z-index:1; width:100%; height:100%;
+  pointer-events:none;
+}
+.changer-label {
+  position:absolute; top:24.5%; left:20.5%; width:34%; height:4.75%;
+  display:flex; align-items:center; justify-content:center; gap:1.5cqw;
+  border-radius:.55cqw; pointer-events:none; text-shadow:0 .2cqw .24cqw #000;
+  font:500 2.38cqw/1 var(--sans); letter-spacing:.085em; text-transform:uppercase;
+  color:#ecd8b2; background:linear-gradient(#15140f,#302e25 14%,#191914);
+  box-shadow:0 -.18cqw .3cqw #050504,0 .16cqw .15cqw #d7bf9080;
+}
+.changer-label::before {
+  content:""; width:1.36cqw; height:1.36cqw; border-radius:50%;
+  background:radial-gradient(circle at 45% 35%,#ffffed,#ffca5d 30%,#9f4c15 78%);
+  box-shadow:0 0 1.1cqw #ffae46bc,0 0 0 .23cqw #130e0b;
+}
+[data-loading=true] .changer-label::before { opacity:.44 }
+.booth-device .booth-key {pointer-events:none}
+.booth-device [data-out] .booth-key {
+  z-index:2;
+  transform:translate(calc(var(--travel) * 12.28cqw),calc(var(--travel) * 10.61cqw)) scale(calc(1 + var(--travel) * .035));
+  transition:none;
+  box-shadow:inset .14cqw .25cqw .34cqw #ffefce91, inset -.15cqw -.2cqw .2cqw #20160d,
+    -.65cqw .5cqw .13cqw #503f2c, -.82cqw .71cqw .08cqw #1e160f, -.6cqw 1.3cqw 1.8cqw #0009;
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .booth-device .sport-item:not([data-out]) .booth-key {
+    transition:transform .22s var(--ease),box-shadow .25s,color .17s;
+  }
+  [data-loading=false] .booth-device .sport-item[aria-pressed=false]:is(:hover,:focus-visible) .booth-key {
+    transform:translate(1.5cqw,.46cqw);
+    box-shadow:inset .14cqw .26cqw .26cqw #ffefce80, inset 0 -.2cqw .22cqw #332210,
+      -1.6cqw -.44cqw #382c20, -1.86cqw -.42cqw #130f0a, -.8cqw .6cqw 1cqw #000c;
+  }
+}
+
+/* Unlit fabric stays visible in room light. No controls are projected. */
+#site:not([data-phone]) .booth-frame .projection {
+  background:
+    radial-gradient(ellipse at 33% 32%,#e1dfcf0c,transparent 71%),
+    repeating-linear-gradient(0deg,#d8e1bf04 0 1px,transparent 1px 3px),
+    radial-gradient(ellipse at 50% 49%,#333631 0,#262924 76%,#191c18);
+}
+.sport-gallery[data-powered=false] .projection {
+  pointer-events:none;
+  box-shadow:0 0 6px 3px #040907,0 0 2px 1px #e6d6b445,inset 0 0 1.8em #06050070;
+}
+.sport-gallery[data-powered=false] :is(.booth-open,.projector-halo) {opacity:0}
+.sport-gallery[data-loading=true] { --gate:.25s ease-in-out; }
+.sport-gallery[data-exposed=true] .booth-emulsion {animation-duration:.78s}
+.sport-gallery[data-exposed=true] .booth-open {animation-delay:.46s}

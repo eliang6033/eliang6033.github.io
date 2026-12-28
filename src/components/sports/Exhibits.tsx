@@ -1,7 +1,9 @@
-import { ArrowUpRight, Power } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { hobbyStories as stories } from "../../data/hobbyStories";
 import "../../styles/sports.css";
+import { reelChanger } from "./reelChanger";
+import "../../styles/reel-changer.css";
 
 type Props = {
   phone: boolean;
@@ -13,8 +15,9 @@ type Props = {
 export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
   const room = useRef<HTMLDivElement>(null);
   const incoming = useRef<HTMLImageElement>(null);
-  const screen = useRef<HTMLAnchorElement>(null);
-  const focusOnStart = useRef(false);
+  const mechanism = useRef<HTMLCanvasElement>(null);
+  const transport = useRef<ReturnType<typeof reelChanger>>();
+  const [threading, setThreading] = useState(false);
   const [entered, setEntered] = useState(false);
   const [running, setRunning] = useState(false);
   const [showing, setShowing] = useState("");
@@ -25,14 +28,27 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
 
   function project(id: string) {
     if (preview === id) return;
-    setAdvance(turn => turn + 1);
+    transport.current?.select(stories.findIndex(item => item.id === id));
     onPreview(id);
   }
 
   useLayoutEffect(() => {
-    if (focusOnStart.current) screen.current?.focus({ preventScroll: true });
-    focusOnStart.current = false;
-  }, [preview]);
+    if (!entered || !mechanism.current || !room.current) return;
+    const changer = reelChanger(mechanism.current, room.current, busy => {
+      setThreading(busy);
+      if (!busy) setAdvance(turn => turn + 1);
+    });
+    transport.current = changer;
+    return () => {
+      changer.dispose();
+      transport.current = undefined;
+    };
+  }, [entered]);
+
+  // A direct story link or a selection made inside the reader is already loaded.
+  useLayoutEffect(() => {
+    transport.current?.sync(stories.findIndex(item => item.id === preview));
+  }, [entered, preview]);
 
   useEffect(() => {
     // Observe the chapter in document space, not its pinned, moving contents.
@@ -59,25 +75,26 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
     // Keep the previous print lit during network/decode time. Only splice under
     // a closed shutter, and discard superseded requests on rapid key presses.
     frame.decode().then(() => {
-      if (cancelled) return;
-      const instant = !showing || room.current?.closest(".sport-stage")?.querySelector("dialog[open]")
+      if (cancelled || threading) return;
+      const instant = !phone || !showing || room.current?.closest(".sport-stage")?.querySelector("dialog[open]")
         || matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (instant) return expose(false);
       setClosed(true);
-      timer = window.setTimeout(() => expose(false), phone ? 125 : 250);
+      timer = window.setTimeout(() => expose(false), 125);
     }, () => {
-      if (!cancelled) expose(true); // The detail link still works without a print.
+      if (!cancelled && !threading) expose(true); // The detail link still works without a print.
     });
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       setClosed(false);
     };
-  }, [entered, preview, showing, phone]);
+  }, [entered, preview, showing, phone, threading]);
 
+  const lit = phone ? !!chosen : !!chosen && !threading && preview === showing;
   const choices = <div className="sport-choices" role="group" aria-label={phone ? "Choose a sport" : "Choose a sport to project"}>
     {stories.map((item, index) => (
-      <button type="button" key={item.id} className="sport-item" data-sport={item.id}
+      <button type="button" key={item.id} className="sport-item" data-sport={item.id} data-row={index}
         aria-pressed={item.id === preview} aria-controls="sports-screen"
         onClick={() => project(item.id)}>
         <span className="booth-key"><span aria-hidden="true">0{index + 1}</span>{item.label}</span>
@@ -87,7 +104,7 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
 
   return <>
     <div className="sport-gallery" ref={room} data-running={running}
-      data-powered={!!chosen} data-exposed={!!showing}
+      data-powered={lit} data-exposed={!!showing && lit} data-loading={threading}
       data-closed={closed} data-print={showing || preview}
       style={{ "--advance": advance } as CSSProperties}>
       <div className="screen-stage">
@@ -101,24 +118,18 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
             <div className="booth-beam" aria-hidden="true">
               <div className="booth-air" />
             </div>
+            <canvas ref={mechanism} className="reel-changer" width={1254} height={1254} aria-hidden="true" />
+            <div className="changer-label" aria-hidden="true">{!chosen ? "Select a reel" : !lit ? "Loading" : "Now showing"}</div>
           </>}
           {choices}
         </div>}
         <div className="booth-frame">
-          {!chosen ? <button id="sports-screen" className="projection booth-start" type="button"
-            onClick={event => {
-              focusOnStart.current = event.detail === 0;
-              project(stories[0].id);
-            }}>
-            <span className="booth-switch">
-              <Power aria-hidden="true" strokeWidth={1.25} />
-              Start projector
-            </span>
-          </button> :
-          <a ref={screen} id="sports-screen" className="projection" href={"#sports/" + chosen.id}
+          {!chosen ? <div id="sports-screen" className="projection" role="img" aria-label="Unlit screen. Select a reel on the projector."/> :
+          <a id="sports-screen" className="projection" href={lit ? "#sports/" + chosen.id : undefined}
             aria-label={"View story: " + chosen.label} aria-haspopup="dialog"
-            aria-busy={preview !== showing}
+            aria-busy={!lit || preview !== showing}
             onClick={event => {
+              if (!lit) { event.preventDefault(); return; }
               if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey)
                 onEnter(event);
             }}>
@@ -134,7 +145,7 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
               {failed && <span className="projection-loading">View photographs</span>}
             </span>
             <span className="projector-halo" />
-            {!showing && <span role="status" className="projection-loading">Loading photograph…</span>}
+            {!lit && <span role="status" className="sr-only">Loading {chosen.label} reel…</span>}
             <span className="booth-open" aria-hidden="true">View story <ArrowUpRight size={16} /></span>
           </a>}
           {!phone && <div className="epilogue-screen" aria-hidden="true" />}

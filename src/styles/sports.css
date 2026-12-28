@@ -204,31 +204,6 @@
   background:#131711;
   box-shadow:0 0 6px 3px #040907,0 0 2px 1px #e6d6b445;
 }
-/* An unlit silver screen doubles as the starter, with no preview beneath it. */
-.booth-frame .booth-start {
-  display:grid; place-items:center; width:100%; height:100%;
-  background:
-    radial-gradient(ellipse at 45% 46%,#4a4a3e55,transparent 76%),
-    repeating-linear-gradient(90deg,#fff9e506 0 1px,transparent 1px 3px),
-    linear-gradient(140deg,#24261f,#141914);
-}
-.booth-switch {
-  display:grid; justify-items:center; gap:.85em; color:#efe6ce;
-  font:400 clamp(19px,1.68vw,32px)/1.2 var(--display); letter-spacing:-.025em;
-  text-shadow:0 2px 6px #0007;
-  opacity:var(--aperture,1);
-}
-.booth-switch svg {
-  width:2.85em; height:2.85em; padding:.71em; color:#efd6a0;
-  border-radius:50%; border:1px solid #eed4a052;
-  box-shadow:inset 0 0 1em #ffdc9510, 0 0 1.5em #ffcf8111;
-  transition:box-shadow .36s, border-color .36s, transform .2s;
-}
-.booth-start:is(:hover,:focus-visible) .booth-switch svg {
-  border-color:#efdaabb3;
-  box-shadow:inset 0 0 1.1em #ffdc9521, 0 0 1.5em #ffcf812b;
-}
-.booth-start:active .booth-switch svg { transform:scale(.94); }
 .sport-gallery[data-powered=false] .booth-beam,
 .sport-gallery[data-powered=false] .booth-frame::before { opacity:0; }
 .sport-gallery[data-powered=true] .booth-beam { animation:booth-ignition .86s ease-out; }
