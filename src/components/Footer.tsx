@@ -8,12 +8,19 @@ const subscribe = (sync: () => void) => {
   return () => window.removeEventListener("hashchange", sync);
 };
 function getExtra() {
+  if (location.hash === "#behind-the-scenes/photos") return "photos";
   return location.hash === "#two-worlds" ? "experiment" :
     location.hash === "#behind-the-scenes" ? "archive" : null;
 }
 
-export function Footer({ onReplay }: { onReplay: () => void }) {
+// The reel locks pointer input during a transition, including after a resize.
+// Keep its modal views outside that moving layer.
+export function FilmExtras() {
   const extra = useSyncExternalStore(subscribe, getExtra);
+  return extra && <Suspense fallback={null}><AfterCredits mode={extra} /></Suspense>;
+}
+
+export function Footer({ onReplay }: { onReplay: () => void }) {
   const guide = useRef<HTMLDialogElement>(null);
   const { hero, footer } = siteContent;
   const [first, preferred, last] = hero.nameParts;
@@ -36,7 +43,6 @@ export function Footer({ onReplay }: { onReplay: () => void }) {
       <button id="replay" type="button" onClick={onReplay}><RotateCcw size={15} />{footer.replay}</button>
       <button className="line-link" type="button" onClick={() => guide.current?.showModal()}>{footer.credits}</button>
     </div>
-    {extra && <Suspense fallback={null}><AfterCredits mode={extra} /></Suspense>}
     <dialog id="guide" ref={guide} aria-labelledby="guide-title" onClick={e => {
       if (e.target !== e.currentTarget) return;
       const b = e.currentTarget.getBoundingClientRect();

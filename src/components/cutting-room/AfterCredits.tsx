@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Clapperboard, Expand, Glasses, Pause, Play, Plus, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Clapperboard, Expand, Glasses, Images, Pause, Play, Plus, RotateCcw, X } from "lucide-react";
 import { siteContent } from "../../config/siteContent";
 import { clips, reels } from "./scenes";
 import { changeProjection, canThread, type Pull } from "./projection";
@@ -9,6 +9,7 @@ import "../../styles/regional-atlas.css";
 import "./room.css";
 
 const Experiment=lazy(()=>import("./Experiment"));
+const PhotoSheets=lazy(()=>import("./PhotoSheets"));
 const China=lazy(()=>import("../journey/china/ChinaRegionalMode"));
 const UnitedStates=lazy(()=>import("../journey/usa/USARegionalMode"));
 const image=(id:string)=>"/cutting-room/"+id+".webp";
@@ -205,6 +206,9 @@ function Scene({index}:{index:number}){
             {id==="reveal" && entry.reveal ? entry.reveal : entry.text}
           </p>
         </div>)}
+      {index===0 && <a className="edit-photos" aria-haspopup="dialog" href="#behind-the-scenes/photos">
+        <Images size={18}/> See all 75 opening photos <ArrowRight size={17}/>
+      </a>}
     </article>
   </div>;
 }
@@ -287,9 +291,9 @@ function CuttingRoom({index,select}:{index:number;select:(n:number)=>void}){
   </div>;
 }
 
-export default function AfterCredits({mode}:{mode:"archive"|"experiment"}) {
+export default function AfterCredits({mode}:{mode:"archive"|"experiment"|"photos"}) {
   const dialog=useRef<HTMLDialogElement>(null);
-  const [index,select]=useState(welcome);
+  const [index,select]=useState(mode==="photos"?0:welcome);
   const lab=mode==="experiment";
   const title=lab?siteContent.footer.experimentTitle:"Behind the scenes";
   useLayoutEffect(()=>{
@@ -306,10 +310,10 @@ export default function AfterCredits({mode}:{mode:"archive"|"experiment"}) {
     document.title=title+" — Qifeng Liang";
     return ()=>{document.title=old;};
   },[title,index]);
-  return <dialog className="cutting-room" data-mode={mode} ref={dialog} aria-label={title}
+  return <dialog className="cutting-room" data-mode={lab?"experiment":"archive"} ref={dialog} aria-label={title}
     onCancel={e=>{if(e.target===e.currentTarget){e.preventDefault();location.hash="contact";}}}
     onKeyDown={e=>{
-      if (lab||e.target instanceof HTMLInputElement||e.altKey||e.metaKey||e.ctrlKey)return;
+      if (lab||mode==="photos"||e.target instanceof HTMLInputElement||e.altKey||e.metaKey||e.ctrlKey)return;
       if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
         e.preventDefault();
         select(cycle(index+(e.key==="ArrowRight"?1:-1)));
@@ -328,5 +332,6 @@ export default function AfterCredits({mode}:{mode:"archive"|"experiment"}) {
       {lab ? <Suspense fallback={<div className="lab-status">Focusing…</div>}><Experiment/></Suspense>:
         <CuttingRoom index={index} select={select}/>}
     </div>
+    {mode==="photos" && <Suspense fallback={null}><PhotoSheets/></Suspense>}
   </dialog>;
 }

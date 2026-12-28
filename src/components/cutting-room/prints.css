@@ -1,0 +1,78 @@
+dialog.print-desk {
+  position:fixed; inset:0; margin:0; padding:0; border:none; max-width:none; max-height:none;
+  width:100%; height:100dvh; overflow:hidden; background:#08110e; color:var(--light);
+  font:16px/1.35 var(--sans); animation:expose .3s var(--ease);
+}
+.print-desk::backdrop {background:#08110e}
+.print-desk:focus {outline:none}
+.print-head button:focus-visible {outline-offset:-3px}
+.print-desk [hidden] {display:none!important}
+.print-inner {
+  width:min(93%, 176dvh, 1770px); height:100%; margin:auto;
+  display:flex;flex-direction:column;
+}
+.print-head,.print-foot,.print-pager,.print-foot span {display:flex;align-items:center}
+.print-head {flex:none;gap:clamp(14px,2vw,38px);min-height:clamp(72px,10.7dvh,110px)}
+.print-head h2 {font:400 clamp(30px,4.45dvh,52px)/1 var(--display);letter-spacing:-.046em}
+.print-head .print-back {min-height:44px;color:var(--amber)}
+.print-pager {margin-left:auto;gap:2px}
+.print-pager button {width:42px;height:44px}
+.print-pager span {font-size:15px;color:var(--amber);font-variant-numeric:tabular-nums}
+.print-pager b {font-weight:400;color:#d4d4c682;margin:0 5px}
+.print-scroll {
+  flex:1;min-height:0; display:grid; grid-auto-flow:dense; grid-template-columns:repeat(9,minmax(0,1fr));
+  grid-template-rows:repeat(5,minmax(0,1fr));gap:clamp(4px,.48vw,9px);
+}
+.print-scroll .print-cell {
+  display:block;position:relative;overflow:hidden;container-type:size;
+  cursor:zoom-in;text-align:left;isolation:isolate;background:#17241e;
+}
+.print-cell[data-size] {grid-column:span 2}
+.print-cell[data-size=hero] {grid-row:span 2}
+.print-art {
+  position:absolute;left:50%;top:var(--focus);width:max(100cqw,100cqh * var(--aspect));
+  aspect-ratio:var(--aspect);translate:-50% calc(-1 * var(--focus));
+  background-image:var(--stock);background-size:800% 500%;background-repeat:no-repeat;
+}
+.print-caption {
+  display:block;position:absolute;bottom:0;left:0;right:0;
+  background:linear-gradient(transparent,#070b0970 40%,#040806ed);
+  padding:clamp(18px,4dvh,42px) clamp(7px,.76vw,16px) clamp(7px,1.1dvh,15px);
+  color:#fffdf6;font:400 clamp(13px,1.14vw,21px)/1.06 var(--display);
+  letter-spacing:-.012em;text-shadow:0 1px 5px #0009;
+}
+.print-cell[data-size=hero] .print-caption {font-size:clamp(21px,2vw,36px)}
+.print-caption small,.print-enlargement small {
+  display:block; margin-top:4px; color:#f6dfb3;
+  font:500 clamp(9px,.65vw,12px)/1.1 var(--sans); letter-spacing:.12em; text-transform:uppercase
+}
+.print-cell svg {position:absolute;top:8px;right:8px;opacity:0;color:white;filter:drop-shadow(0 1px 4px #000)}
+.print-cell:is(:hover,:focus-visible) svg {opacity:1}
+.print-cell:is(:hover,:focus-visible) {outline:1px solid var(--amber);outline-offset:1px}
+.print-foot {justify-content:space-between;min-height:clamp(44px,6.4dvh,66px);color:var(--soft);font-size:13px}
+.print-foot span {gap:8px}
+.print-foot span:first-child {font-variant-numeric:tabular-nums;letter-spacing:.12em;color:var(--amber)}
+.print-enlargement {flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;margin:0}
+.print-enlargement div {flex:1;position:relative;width:100%;display:grid;place-items:center;color:var(--soft)}
+.print-enlargement img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;animation:expose .25s var(--ease)}
+.print-enlargement figcaption {text-align:center;padding:2dvh;font:400 clamp(25px,3.5dvh,41px)/1.1 var(--display);letter-spacing:-.03em}
+.print-enlargement small {font-size:12px;margin-top:7px}
+@media(max-width:1000px),(max-height:580px){
+  .print-inner {width:94%}
+  .print-scroll {overflow-y:auto;overscroll-behavior:contain;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:max(144px,19vw)}
+  .print-caption {font-size:16px}
+  .print-cell {scroll-margin-block:4px}
+}
+@media(max-width:630px) {
+  .print-head {gap:2px;min-height:68px}
+  .print-head h2 {font-size:clamp(18px,5.6vw,29px)}
+  .print-head .edit-x {width:34px;height:38px;border:0}
+  .print-pager {gap:0}
+  .print-pager button {width:32px}
+  .print-pager span {font-size:12px}
+  .print-pager b {margin:0 1px}
+  .print-scroll {grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:46vw}
+  .print-foot {font-size:12px;padding-bottom:env(safe-area-inset-bottom)}
+  .print-caption {font-size:17px;padding:46px 10px 10px}
+  .print-caption small {font-size:10px}
+}

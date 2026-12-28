@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Chapter, useChapterReel } from "./components/Chapter";
-import { Footer } from "./components/Footer";
+import { FilmExtras, Footer } from "./components/Footer";
 import { Hero } from "./components/Hero";
 import { JourneyPreview } from "./components/JourneyPreview";
 import { Navbar } from "./components/Navbar";
@@ -19,7 +19,7 @@ const isPhone = () => compact.matches && navigator.maxTouchPoints > 0;
 const legacyAnchors: Record<string, string> = {
   "#top": "home", "#about": "home", "#projects": "research",
   "#hobbies": "sports", "#travel": "interests", "#journey": "interests",
-  "#behind-the-scenes": "contact", "#two-worlds": "contact",
+  "#behind-the-scenes": "contact", "#behind-the-scenes/photos": "contact", "#two-worlds": "contact",
 };
 
 function shouldShowIntro() {
@@ -82,6 +82,7 @@ export default function App() {
             setIntro("active");
           }} />
         </div>
+        <FilmExtras />
       </div>
     </div>
     {intro && <Opening phone={phone} onPortraitNeeded={requestPortrait} onClose={() => setIntro(null)} />}

@@ -149,6 +149,9 @@ dialog.cutting-room::backdrop {background:#0a100e}
 .cutting-room h2,.cutting-room h3 {font:400 clamp(40px,min(4.55vw,7.7dvh),85px)/1.025 var(--display);letter-spacing:-.052em; text-wrap:balance}
 .edit-copy h2 {font-size:clamp(39px,min(4vw,7dvh),70px);margin:.21em 0 .38em}
 .edit-note {border-top:1px solid var(--seam)}
+.edit-copy .edit-photos {min-height:44px;gap:10px;color:var(--amber);font-size:15px;margin-top:8px}
+.edit-photos svg:last-child {transition:transform .28s var(--ease)}
+.edit-photos:hover svg:last-child {transform:translateX(4px)}
 .edit-copy .edit-note h3 {font:italic clamp(23px,1.9vw,32px)/1.2 var(--display);letter-spacing:-.02em;color:var(--amber);padding:.7em 0 .28em}
 .edit-note h3 + p {padding-left:0}
 .edit-note button {width:100%;min-height:clamp(40px,4.8dvh,56px);justify-content:flex-start;text-align:left;
