@@ -207,7 +207,7 @@ function Scene({index}:{index:number}){
           </p>
         </div>)}
       {index===0 && <a className="edit-photos" aria-haspopup="dialog" href="#behind-the-scenes/photos">
-        <Images size={18}/> See all 75 opening photos <ArrowRight size={17}/>
+        <Images size={18}/> Browse the opening album <ArrowRight size={17}/>
       </a>}
     </article>
   </div>;

@@ -3,35 +3,39 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { sheets, type Print } from "./printIndex";
 import "./prints.css";
 
-const prints = sheets.flat();
-const base = "/cutting-room/prints/";
+const prints = sheets.flatMap((sheet, page) => sheet.map(shot => ({ shot, page })));
+const columns = 7;
+// Bump when the sheet layout or numbered photos change; old prints may still be cached.
+const printUrl = (id: string) => `/cutting-room/prints/${id}.webp?v=2`;
 const frameNo = (n: number) => String(n + 1).padStart(2, "0");
 const wrap = (n: number, length: number) => (n + length) % length;
 
-function Negative({ shot, index, open }: { shot: Print; index: number; open: () => void }) {
-  const [title, country, aspect, focus = 50, size] = shot;
+function Negative({ shot, index, rows, open }: { shot: Print; index: number; rows: number; open: () => void }) {
+  const [title, location, aspect, focus = 50, size] = shot;
   const crop = {
     "--aspect": aspect, "--focus": focus + "%",
-    backgroundPosition: (index % 8) * 100 / 7 + "% " + Math.floor(index / 8) * 25 + "%",
+    backgroundSize: columns * 100 + "% " + rows * 100 + "%",
+    backgroundPosition: (index % columns) * 100 / (columns - 1) + "% " +
+      Math.floor(index / columns) * 100 / Math.max(rows - 1, 1) + "%",
   } as CSSProperties;
   return <button type="button" className="print-cell" data-size={size} onClick={open}
-    aria-label={country ? title + ", " + country : title}>
+    aria-label={location ? title + ", " + location : title}>
     <span className="print-art" style={crop}/>
-    <span className="print-caption">{title}{country && <small>{country}</small>}</span>
+    <span className="print-caption">{title}{location && <small>{location}</small>}</span>
     <ZoomIn aria-hidden="true" size={19}/>
   </button>;
 }
 
 function Enlargement({ number }: { number: number }) {
-  const [title, country] = prints[number];
+  const [title, location] = prints[number].shot;
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   return <figure className="print-enlargement">
     <div>
       {phase !== "ready" && <span role="status">{phase === "error" ? "Couldn’t load this photo." : "Loading…"}</span>}
-      <img src={base + frameNo(number) + ".webp"} alt={title} decoding="async"
+      <img src={printUrl(frameNo(number))} alt={title} decoding="async"
         onLoad={() => setPhase("ready")} onError={() => setPhase("error")} hidden={phase !== "ready"}/>
     </div>
-    <figcaption aria-live="polite">{title}{country && <small>{country}</small>}</figcaption>
+    <figcaption aria-live="polite">{title}{location && <small>{location}</small>}</figcaption>
   </figure>;
 }
 
@@ -42,7 +46,8 @@ export default function PhotoSheets() {
   const lastPrint = useRef<number | null>(null);
   const [page, setPage] = useState(0);
   const [selected, select] = useState<number | null>(null);
-  const offset = page === 0 ? 0 : sheets[0].length;
+  const offset = prints.findIndex(print => print.page === page);
+  const rows = Math.ceil(sheets[page].length / columns);
   const zoomed = selected !== null;
 
   // A direct link mounts both dialogs. Let the archive open in its layout effect first.
@@ -75,13 +80,13 @@ export default function PhotoSheets() {
   function dismiss() {
     if (selected === null) location.hash = "behind-the-scenes";
     else {
-      setPage(selected < sheets[0].length ? 0 : 1);
+      setPage(prints[selected].page);
       select(null);
     }
   }
 
   const unit = zoomed ? "photo" : "sheet";
-  return <dialog className="print-desk" aria-label="Opening photographs" ref={dialog}
+  return <dialog className="print-desk" aria-label="The opening album" ref={dialog}
     onCancel={e => {e.preventDefault(); dismiss();}}
     onKeyDown={e => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -96,9 +101,7 @@ export default function PhotoSheets() {
           <ArrowLeft size={18}/>All photos</button> :
           <div className="print-heading">
             <h2>The opening <i>photos.</i></h2>
-            <p>I picked these from about 400 photos I collected on trips to 13 countries.{" "}
-              <span>The full set would take a while to load, and even longer to scroll through.</span>
-            </p>
+            <p>I asked an LLM to pick a visually diverse set of travel photos from my computer.</p>
           </div>}
         <div className="print-pager">
           <button type="button" aria-label={"Previous " + unit} onClick={() => step(-1)}><ChevronLeft size={21}/></button>
@@ -108,9 +111,9 @@ export default function PhotoSheets() {
         </div>
         <button type="button" className="edit-x" aria-label="Return to Opening" onClick={() => location.hash = "behind-the-scenes"}><X size={20}/></button>
       </div>
-      <div className="print-scroll" ref={grid} hidden={zoomed}
-        style={{"--stock":"url(" + base + "roll-" + (page+1) + ".webp)"} as CSSProperties}>
-        {sheets[page].map((shot, i) => <Negative key={i + offset} shot={shot} index={i} open={() => select(offset + i)}/>)}
+      <div className="print-scroll" data-layout={rows === 2 ? "large" : undefined} ref={grid} hidden={zoomed}
+        style={{"--stock":`url("${printUrl("roll-" + (page+1))}")`} as CSSProperties}>
+        {sheets[page].map((shot, i) => <Negative key={i + offset} shot={shot} index={i} rows={rows} open={() => select(offset + i)}/>)}
       </div>
       {selected === null ? <div className="print-foot">
         <span>{frameNo(offset)} – {frameNo(offset+sheets[page].length-1)} &nbsp; / &nbsp; {prints.length}</span>
