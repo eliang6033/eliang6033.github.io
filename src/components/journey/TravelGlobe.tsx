@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import Globe, { type GlobeMethods } from "react-globe.gl";
-import type { PerspectiveCamera } from "three";
+import { Vector4, type PerspectiveCamera } from "three";
 import { atlasGlobe } from "../../config/atlasTheme";
 import { touchIntent } from "../mobilePlayback";
 import { defaultTravelView, globeRadiusRatio, loadTravelPoints } from "../travelDots";
@@ -30,7 +30,7 @@ import type {
 import { GlobeLoadingState } from "./GlobeLoadingState";
 import type { MapPhase } from "./useRegionalFlight";
 import { observePlayback } from "./observePlayback";
-import { idleOrbit } from "./idleOrbit";
+import { orbitalSunrise } from "./orbitalSunrise";
 import type { PhotoTarget } from "./TravelAlbum";
 
 interface TravelGlobeProps {
@@ -131,7 +131,9 @@ export function TravelGlobe({
   const [samples, setSamples] = useState<Awaited<ReturnType<typeof loadTravelPoints>>>();
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 640, height: 640 });
-  const globeMaterial = useMemo(createSea, []);
+  const sun = useMemo(() => new Vector4(-1, 0, 0, 0), []);
+  const globeMaterial = useMemo(() => createSea(sun), [sun]);
+  const sunrise = useRef<ReturnType<typeof orbitalSunrise>>();
   const marker = useMemo(() => {
     const point = photoTarget ?? selectedLocation?.coordinates;
     return point && phase === "globe" ? [point] : [];
@@ -255,14 +257,14 @@ export function TravelGlobe({
     const globe = globeRef.current;
     if (!globe || !ready || !samples) return;
     const scene = globe.scene();
-    const land = createLand(samples, globe.getGlobeRadius());
+    const land = createLand(samples, globe.getGlobeRadius(), 0, sun);
     scene.add(land);
     return () => {
       scene.remove(land);
       land.geometry.dispose();
       land.material.dispose();
     };
-  }, [globeRef, ready, samples]);
+  }, [globeRef, ready, samples, sun]);
 
   // Stagger tessellation behind the moving canvas. Keep the same feature
   // references so Three can reuse each mesh as later batches arrive.
@@ -281,24 +283,26 @@ export function TravelGlobe({
   const hitAreas = useMemo(() => countries.slice(0, visibleCount), [countries, visibleCount]);
 
   const paused = behindPassage || phase === "map";
-  const canDrift = idle && phase === "globe" && !photoTarget && !selectedLocation && !reduceMotion;
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!globe || !ready || reduceMotion) return;
+    sunrise.current = orbitalSunrise(globe, globeMaterial, sun);
+    return () => { sunrise.current?.dispose(); sunrise.current = undefined; };
+  }, [globeRef, ready, reduceMotion, globeMaterial, sun]);
+
+  useEffect(() => {
+    sunrise.current?.setActive(idle && phase === "globe" && !photoTarget && !selectedLocation);
+  }, [ready, reduceMotion, idle, phase, photoTarget, selectedLocation]);
+
   useEffect(() => {
     const globe = globeRef.current;
     const el = containerRef.current;
     if (!ready || !globe || !el) return;
-    let stop: (() => void) | undefined;
-    const disconnect = observePlayback(el, visible => {
-      if (!visible || paused) {
-        stop?.();
-        stop = undefined;
-        globe.pauseAnimation();
-      } else {
-        globe.resumeAnimation();
-        if (canDrift && !stop) stop = idleOrbit(el, globe.controls());
-      }
+    return observePlayback(el, visible => {
+      if (!visible || paused) globe.pauseAnimation();
+      else globe.resumeAnimation();
     });
-    return () => { stop?.(); disconnect(); };
-  }, [globeRef, paused, ready, canDrift]);
+  }, [globeRef, paused, ready]);
 
   useEffect(() => {
     const globe = globeRef.current;
