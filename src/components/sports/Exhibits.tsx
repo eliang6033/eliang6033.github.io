@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Power } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { hobbyStories as stories } from "../../data/hobbyStories";
 import "../../styles/sports.css";
@@ -124,7 +124,10 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
           {choices}
         </div>}
         <div className="booth-frame">
-          {!chosen ? <div id="sports-screen" className="projection" role="img" aria-label="Unlit screen. Select a reel on the projector."/> :
+          {!chosen ? <button id="sports-screen" className="projection booth-start" type="button"
+            aria-label="Start the projector with Skeet Shooting" onClick={() => project(stories[0].id)}>
+            <span><Power aria-hidden="true" strokeWidth={1.5}/>Start the projector</span>
+          </button> :
           <a id="sports-screen" className="projection" href={lit ? "#sports/" + chosen.id : undefined}
             aria-label={"View story: " + chosen.label} aria-haspopup="dialog"
             aria-busy={!lit || preview !== showing}

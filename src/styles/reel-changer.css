@@ -40,7 +40,7 @@
   }
 }
 
-/* Unlit fabric stays visible in room light. No controls are projected. */
+/* Keep the unlit screen in room light until a reel is threaded. */
 #site:not([data-phone]) .booth-frame .projection {
   background:
     radial-gradient(ellipse at 33% 32%,#e1dfcf0c,transparent 71%),
@@ -48,8 +48,28 @@
     radial-gradient(ellipse at 50% 49%,#333631 0,#262924 76%,#191c18);
 }
 .sport-gallery[data-powered=false] .projection {
-  pointer-events:none;
   box-shadow:0 0 6px 3px #040907,0 0 2px 1px #e6d6b445,inset 0 0 1.8em #06050070;
+}
+.sport-gallery[data-powered=false] a.projection { pointer-events:none }
+.booth-frame button.booth-start {
+  width:100%; height:100%; border:0; padding:0; color:var(--porcelain);
+  font:400 clamp(19px,min(2vw,3.3svh),38px)/1.1 var(--display); letter-spacing:-.025em;
+}
+.booth-start span {
+  display:flex; flex-direction:column; gap:.68em; align-items:center;
+  text-shadow:0 2px 4px #070806; opacity:var(--house,1);
+}
+.booth-start svg {
+  width:2.35em; height:2.35em; padding:.57em; border:1px solid #d9bc88a8;
+  border-radius:50%; color:var(--brass); background:#221f1690;
+  box-shadow:inset 0 1px 1px #ffefd12e, 0 2px 5px #090b07a1;
+}
+.booth-start:is(:hover,:focus-visible) svg {
+  color:#241d11; background:var(--brass); box-shadow:0 0 1.5em #edb96938;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .booth-start svg { transition:color .25s, background-color .25s, box-shadow .25s, transform .16s }
+  .booth-start:active svg { transform:scale(.93) }
 }
 .sport-gallery[data-powered=false] :is(.booth-open,.projector-halo) {opacity:0}
 .sport-gallery[data-loading=true] { --gate:.25s ease-in-out; }

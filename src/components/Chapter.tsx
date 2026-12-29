@@ -103,7 +103,9 @@ export function useChapterReel(site: RefObject<HTMLElement>, phone: boolean) {
         // either margin must never leave the gallery in its inert flight pose.
         const closing = name === "sports" || name === "contact";
         if (remaining <= (closing ? 1 : .5)) return 1;
-        if (closing && remaining >= span - 1) return 0;
+        // Focusing the projector at #sports can scroll just over 1px past
+        // the stop. Keep its controls live until the epilogue really starts.
+        if (closing && remaining >= span - (name === "contact" ? 2 : 1)) return 0;
         let p = 1 - remaining / span;
         // The I has landed at .4. Spend the extra margin on the finished
         // Chapter III, without retiming the coast opening or the globe.
