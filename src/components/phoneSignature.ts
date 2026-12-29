@@ -48,12 +48,19 @@ export function phoneSignature(site: HTMLElement) {
     const lines = rows.map(box);
     const words = pairs.map(p => ({ ...p, from: box(p.source), to: box(p.target) }));
     const zoom = Math.min(2.12, .855 * width / Math.max(...lines.map(line => line.w)));
-    return { lines, words, zoom, width, span };
+    // A wider system font can already put the last phrase on its own line.
+    const drop = Math.max(0, lines[1].y + lines[1].h - lines[2].y);
+    return { lines, words, zoom, drop, width, span };
   }
 
   const resize = new ResizeObserver(() => { metrics = undefined; });
   resize.observe(intro);
   resize.observe(page.querySelector(".sectionhead")!);
+  for (const line of rows) resize.observe(line);
+  for (const { source, target } of pairs) {
+    resize.observe(source);
+    resize.observe(target);
+  }
 
   function paint(papers: number, mast: number) {
     const span = spacer.offsetHeight;
@@ -70,13 +77,14 @@ export function phoneSignature(site: HTMLElement) {
     const end = mast + screen * .135;
     const p = (start - papers) / (start - end);
     if (p <= 0 || p >= 1) return clear();
-    const width = site.clientWidth;
+    const width = Math.min(site.clientWidth, document.documentElement.clientWidth);
     if (!metrics || metrics.width !== width || metrics.span !== span) metrics = measure(papers, width, span);
-    const { lines, words, zoom } = metrics;
+    const { lines, words, zoom, drop } = metrics;
     const ease = (a: number, b: number) => smooth((p - a) / (b - a));
     const leave = ease(.01, .168);
+    const align = ease(.037, .168);
     const lift = ease(.075, .325);
-    const size = mix(1, zoom, lift);
+    const size = mix(1, zoom, ease(.168, .315));
     const gap = lines[0].h * zoom * .94;
     const center = mast + (screen - mast) * (.54 - .058 * p);
     active = true;
@@ -91,13 +99,15 @@ export function phoneSignature(site: HTMLElement) {
     page.style.setProperty("--rule-in", String(ease(.79, .98)));
     page.style.setProperty("--page-ink", String(ease(.76, .95)));
 
-    // Drop the tail onto its own baseline before the larger lines open up.
-    // This lets "to understand it." pass below, never through, "machines".
+    // Clear "machines" first, then move all three centres together. Scaling
+    // about the moving centre keeps the tail from swinging out to the right.
+    const inset = width * .05;
     const positions = lines.map((line, i) => {
-      const tail = i === 2;
-      const y = mix(line.y + papers + (tail ? lines[1].h * ease(.04, .137) : 0),
+      const y = mix(line.y + papers + (i === 2 ? drop * ease(0, .06) : 0),
         center + (i - 1) * gap - lines[0].h * zoom / 2, lift);
-      const x = mix(line.x, (width - line.w * zoom) / 2, tail ? ease(.105, .314) : lift);
+      const mid = mix(line.x + line.w / 2, width / 2, align);
+      const w = line.w * size;
+      const x = Math.max(inset, Math.min(mid - w / 2, width - inset - w));
       rows[i].style.transform = transform(x - line.x, y - line.y - papers, size);
       return { x, y };
     });
@@ -119,8 +129,9 @@ export function phoneSignature(site: HTMLElement) {
       const top = positions[i].y + (from.y - lines[i].y) * size;
       const w = mix(from.w * size, to.w, cross);
       const h = mix(from.h * size, to.h, cross);
-      const lane = width * (i === 0 ? .76 : .29);
-      const x = mix(mix(left + from.w * size / 2, lane, open), to.x + to.w / 2, close) - w / 2;
+      // Balance the outer edges, not the centres of two unequal words.
+      const lane = i === 0 ? width * .9 - w : width * .1;
+      const x = mix(mix(left, lane, open), to.x, close);
       const y = mix(top, to.y + papers - lead, cross);
       source.style.transform = transform((x - left) / size, (y - top) / size, w / (size * from.w), h / (size * from.h));
       target.style.transform = transform(x - to.x, y - to.y - papers, w / to.w, h / to.h);
