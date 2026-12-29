@@ -2,6 +2,7 @@
    its own place before the link target, without a sticky flight timeline. */
 #site[data-phone] .phone-shore {
   position: relative;
+  overflow: clip;
   margin: 0;
   height: clamp(225px, 66vw, 380px);
   background: var(--atlas-globe-rim);
@@ -11,6 +12,9 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--shore-focus);
+  rotate: var(--shore-roll);
+  transform: scale(1.1);
 }
 #site[data-phone] .phone-shore figcaption {
   position: absolute;

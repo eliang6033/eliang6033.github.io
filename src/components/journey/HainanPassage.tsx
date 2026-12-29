@@ -4,6 +4,7 @@ import { travelLocationByIsoCode } from "../../data/travel";
 import { travelPreviewContent } from "../../data/travelPreviewContent";
 import { prepareAscent, shoreUrl } from "../../utils/preloadJourney";
 import { GlobeLoadingState } from "./GlobeLoadingState";
+import { photoHandoff, startZoom } from "./sunrise";
 
 export const landingView = { lat: 26, lng: 113 };
 
@@ -68,7 +69,8 @@ export function HainanPassage({ ready, onStage, onSettled, onFailure }: PassageP
       // Compute the entire frame, even on a large jump backwards. A delayed
       // map can hold the last flight frame but never advance the shot.
       const t = progress * shot.finishAt;
-      const scale = Math.max(.12, 1.25 - .15 * t - .82 * ease(1.43, 2.29, t));
+      const scale = 1 + (startZoom - 1) * (1 - ease(0, photoHandoff, t))
+        - .88 * ease(photoHandoff, 2.29, t);
       // Hand control to the map while the last trails are still fading,
       // rather than requiring a scroll to the very last pixel of the rail.
       const landing = canLand.current ? ease(shot.alignAt, shot.finishAt - .3, t) : 0;
@@ -96,7 +98,7 @@ export function HainanPassage({ ready, onStage, onSettled, onFailure }: PassageP
       root.style.setProperty("--caption", String(1 - ease(2.69, 3.06, t)));
       root.style.setProperty("--guide", String(1 - ease(.08, .58, t)));
       photo.style.transform = `scale(${scale})`;
-      photo.style.opacity = decoded ? String(1 - ease(1, 1.43, t)) : "0";
+      photo.style.opacity = decoded ? String(1 - ease(1, photoHandoff, t)) : "0";
       film.style.opacity = String((decoded ? ease(.82, 1, t) : 1) * (1 - blend));
       ink.style.opacity = String(1 - engaged);
       ink.style.visibility = t < 1.93 || progress === 1 ? "hidden" : "visible";

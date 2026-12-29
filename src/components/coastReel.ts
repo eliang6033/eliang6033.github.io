@@ -1,3 +1,5 @@
+import { startZoom } from "./journey/sunrise";
+
 type Ease = (from: number, to: number, progress: number) => number;
 
 // The letters are windows in the paper. The image behind them is the
@@ -11,7 +13,7 @@ export function coastReel(title: HTMLElement, plane: HTMLElement, ease: Ease) {
   function reset() {
     title.removeAttribute("data-coast");
     plane.removeAttribute("data-coast");
-    plane.style.removeProperty("--coast-width");
+    plane.style.removeProperty("--coast-zoom");
     plane.style.removeProperty("--shore-arrival");
     title.removeAttribute("style");
   }
@@ -57,11 +59,9 @@ export function coastReel(title: HTMLElement, plane: HTMLElement, ease: Ease) {
     title.style.setProperty("--dye", String(1 - ease(.445, .565, p)));
     title.style.setProperty("--paper-veil", String(1 - ease(.811, .963, p)));
 
-    // First fit the diagonal band of waves and palms into the type. Finish
-    // exactly at object-fit: cover, scale(1.25) of the 3:2 Hainan photograph.
-    const full = Math.max(w, h * 1.5) * 1.25;
-    const crop = maxWidth * 1.08;
-    plane.style.setProperty("--coast-width", `${crop + (full - crop) * ease(.692, .855, p)}px`);
+    // Keep the same cover crop as the dock, including on tall windows.
+    // Only scale the layer behind the letters; don't resize it on every frame.
+    plane.style.setProperty("--coast-zoom", String(.95 + (startZoom - .95) * ease(.692, .855, p)));
   }
 
   return { draw, measure, reset };

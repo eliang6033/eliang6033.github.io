@@ -22,7 +22,9 @@ extents in `scripts/terrain-extents.json`; the Alaska inset wraps across 180°.
 
 ## Travel · Hainan to orbit
 
-The opening photograph, `hainan-shore.webp`, is a locally encoded copy of
+The Travel chapter opens on `haikou-sunrise.jpg`, a photograph from the family
+archive taken in Haikou on July 21, 2018. Its original pixels and color profile
+are preserved. The coastal shot in the earlier cut, `hainan-shore.webp`, is a copy of
 [Bells Mayer's Hainan beach photograph](https://unsplash.com/photos/green-coconut-palm-tree-on-beach-shore-during-daytime-YHUcRiTNGPw)
 ([Unsplash License](https://unsplash.com/license)). The dot map uses Haikou
 as the departure point. The flights are illustrative, not recorded itineraries.

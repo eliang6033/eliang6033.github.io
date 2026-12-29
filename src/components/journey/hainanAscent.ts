@@ -5,6 +5,7 @@ import { islandCenter } from "./coastalDots";
 import { createLand, createSea, type DotLayer } from "./dotAtlas";
 import { mix, smooth } from "./regionalProjection";
 import { createShorePixels } from "./shorePixels";
+import { photoHandoff } from "./sunrise";
 
 export { loadDotLayers } from "./coastalDots";
 
@@ -46,6 +47,7 @@ export function createAscent(canvas: HTMLCanvasElement, routes: HTMLCanvasElemen
   let w = 0, h = 0;
   function resize(width: number, height: number) {
     w = width; h = height;
+    shore?.measure();
     const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2300000 / (w * h)));
     renderer.setPixelRatio(density);
     renderer.setSize(w, h, false);
@@ -58,13 +60,26 @@ export function createAscent(canvas: HTMLCanvasElement, routes: HTMLCanvasElemen
     const radius = altitude(t, finalRadius / short) * short;
     const arrive = smooth(4.68, alignAt, t);
     const island = smooth(1.42, 2.34, t) * (1 - smooth(2.20, 3.02, t));
-    const x = mix(w / 2 + Math.max(0, w - h) * .105 * island, box.left + box.width / 2, arrive);
-    const y = mix(h / 2 - short * .065 * island, box.top + box.height / 2, arrive);
+    let x = mix(w / 2 + Math.max(0, w - h) * .105 * island, box.left + box.width / 2, arrive);
+    let y = mix(h / 2 - short * .065 * island, box.top + box.height / 2, arrive);
     const world = smooth(3.15, alignAt, t);
     const pull = smooth(1.42, 2.38, t);
     const lat = mix(mix(flightOrigin.lat, islandCenter.lat, pull), destination.lat, world);
     const lng = mix(mix(flightOrigin.lng, islandCenter.lng, pull), destination.lng, world);
     const a = lat * rad, b = lng * rad;
+    // Match the projected takeoff point to the sun for the entire photo
+    // crossfade. Ease back to the original camera before the first flight.
+    const delta = (flightOrigin.lng - lng) * rad;
+    const north = Math.sin(flightOrigin.lat * rad), r = Math.cos(flightOrigin.lat * rad);
+    const dx = radius * r * Math.sin(delta);
+    const dy = radius * (r * Math.cos(delta) * Math.sin(a) - north * Math.cos(a));
+    if (shore && t < departAt) {
+      const release = smooth(photoHandoff, departAt, t);
+      // Once the photo is gone, shrink the dots around the sun, not the frame.
+      const zoom = Math.max(1, scale);
+      x = mix(w / 2 + shore.offset.x * zoom - dx, x, release);
+      y = mix(h / 2 + shore.offset.y * zoom - dy, y, release);
+    }
     camera.position.set(3 * Math.cos(a) * Math.sin(b), 3 * Math.sin(a), 3 * Math.cos(a) * Math.cos(b));
     camera.lookAt(0, 0, 0);
     camera.left = -x / radius; camera.right = (w - x) / radius;
@@ -72,10 +87,8 @@ export function createAscent(canvas: HTMLCanvasElement, routes: HTMLCanvasElemen
     camera.updateProjectionMatrix();
 
     // Follow the projected point on the coast, not the centre of the screen.
-    const delta = (flightOrigin.lng - lng) * rad;
-    const north = Math.sin(flightOrigin.lat * rad), r = Math.cos(flightOrigin.lat * rad);
-    const originX = x + radius * r * Math.sin(delta);
-    const originY = y + radius * (r * Math.cos(delta) * Math.sin(a) - north * Math.cos(a));
+    const originX = x + dx;
+    const originY = y + dy;
     shore?.paint(t, w, h, originX, originY, scale);
 
     // The nearest samples spread out at beach scale.
@@ -94,7 +107,7 @@ export function createAscent(canvas: HTMLCanvasElement, routes: HTMLCanvasElemen
     if (!ink) return;
     ink.clearRect(0, 0, w, h);
     const flight = (t - departAt) / flightSpan;
-    // Match the lingering whitewater to the point the first jet leaves from.
+    // Carry the last sunlit pixel into the first jet's departure.
     const mark = smooth(1.93, 2.23, t) * (1 - smooth(2.85, 3.77, t));
     if (mark > 0) {
       ink.save();
@@ -102,8 +115,8 @@ export function createAscent(canvas: HTMLCanvasElement, routes: HTMLCanvasElemen
       ink.globalAlpha = mark;
       const glow = ink.createRadialGradient(0, 0, 3, 0, 0, 19);
       glow.addColorStop(0, "#fffef4");
-      glow.addColorStop(.24, "#f3ffef68");
-      glow.addColorStop(1, "#edffff00");
+      glow.addColorStop(.24, "#ffdf9868");
+      glow.addColorStop(1, "#ffcb7800");
       ink.fillStyle = glow;
       ink.fillRect(-19, -19, 38, 38);
       ink.restore();

@@ -57,12 +57,21 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scale(1.25);
   z-index: 1;
   pointer-events: none;
 }
 .travel-dock:has(.ascent:not([data-waiting]), .journey-mode:not([data-leading]), [role=alert]) .travel-shore { visibility: hidden; }
-.travel-dock .ascent-shore { transform: scale(1.25); }
+.travel-dock :is(.travel-shore, .ascent-shore) {
+  /* sin(2.8deg) < .05. Bleed just enough on each axis to cover the corners. */
+  top: -2.5vw;
+  left: -2.5dvh;
+  width: calc(100% + 5dvh);
+  height: calc(100% + 5vw);
+  max-width: none;
+  object-position: var(--shore-focus);
+  rotate: var(--shore-roll);
+  transform: scale(var(--shore-zoom));
+}
 .travel-dock :is(.journey-directory__scroll, .china-regional-mode__places) { overscroll-behavior-y: auto; }
 @media(max-width:760px) {
   .travel-dock .journey-mode__topbar { left: max(12px,env(safe-area-inset-left)); top: max(18px,env(safe-area-inset-top)); }

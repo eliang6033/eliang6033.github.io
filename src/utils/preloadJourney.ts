@@ -1,4 +1,4 @@
-import shoreUrl from "../assets/journey/hainan-shore.webp";
+import shoreUrl from "../assets/journey/haikou-sunrise.jpg";
 import { preloadCountryFeatures } from "../data/countryGeometry";
 import { loadTravelPoints } from "../components/travelDots";
 

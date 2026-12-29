@@ -3,6 +3,7 @@ import { travelPreviewContent as copy } from "../data/travelPreviewContent";
 import { travelLocationByIsoCode } from "../data/travel";
 import { preloadJourneyExperience, shoreUrl } from "../utils/preloadJourney";
 import { JourneySession } from "./journey/JourneySession";
+import { sunriseStyle } from "./journey/sunrise";
 import "../styles/travel-preview.css";
 import "../styles/phone-globe.css";
 
@@ -65,7 +66,7 @@ export function JourneyPreview({ phone = false }: { phone?: boolean }) {
 
   if (phone) return (
     <section className="reel-step" data-scene="travel" aria-label={copy.heading}>
-      <figure className="phone-shore">
+      <figure className="phone-shore" style={sunriseStyle}>
         <img src={shoreUrl} alt="" loading="lazy" decoding="async" />
         <figcaption>{copy.origin}<span>{travelLocationByIsoCode.get("CHN")?.highlight}</span></figcaption>
       </figure>
@@ -80,7 +81,7 @@ export function JourneyPreview({ phone = false }: { phone?: boolean }) {
     <section className="reel-step" data-scene="travel" aria-label={copy.heading}>
       <span id="interests" className="travel-title-anchor" aria-hidden="true" />
       <span id="globe" aria-hidden="true" />
-      <div className="travel-dock" ref={dock}>
+      <div className="travel-dock" ref={dock} style={sunriseStyle}>
         <div className="reel-plane">
           {near && <img className="travel-shore" src={shoreUrl} alt="" decoding="async" />}
           {started && <JourneySession onClose={goHome} />}
