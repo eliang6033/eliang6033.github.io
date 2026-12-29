@@ -1,8 +1,8 @@
-import { Menu, X } from "lucide-react";
+import { ArrowDown, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { siteContent } from "../config/siteContent";
 
-export function Navbar() {
+export function Navbar({ phone }: { phone: boolean }) {
   const [open, setOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -30,6 +30,9 @@ export function Navbar() {
       <a href="#home" className="identity" aria-label={`${nav.brand} — Home`} onClick={() => setOpen(false)}>
         <i aria-hidden="true">{nav.brandMark}</i><span>{nav.brand}</span>
       </a>
+      {phone && !open && <span className="phone-scroll-hint" aria-hidden="true">
+        {siteContent.hero.scrollHint}<ArrowDown size={15} strokeWidth={1.5} />
+      </span>}
       <button ref={toggle} id="menu" type="button" aria-controls="menu-links"
         aria-label={open ? nav.closeMenuLabel : nav.openMenuLabel} aria-expanded={open}
         onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>

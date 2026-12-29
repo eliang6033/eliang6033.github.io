@@ -35,7 +35,7 @@ export function useChapterReel(site: RefObject<HTMLElement>, phone: boolean) {
       name: step.dataset.scene!, last: NaN, extra: 0,
     }));
     // Only the signature and the journey through "world" have a timed pass.
-    // Keep one paint loop for native motion, timed motion and direct links.
+    // Keep one paint loop for rate-limited reading, timed shots and links.
     if (phone) {
       const sections = frames.map(frame => frame.step);
       const reel = phoneReel(root);
@@ -46,6 +46,7 @@ export function useChapterReel(site: RefObject<HTMLElement>, phone: boolean) {
         tick = 0;
         const mast = nav.offsetHeight;
         if (cuts.advance(now, mast)) tick = requestAnimationFrame(read);
+        nav.toggleAttribute("data-at-top", scrollY < 24);
         const line = mast + (innerHeight - mast) * .3;
         const tops = sections.map(section => section.getBoundingClientRect().top);
         const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;

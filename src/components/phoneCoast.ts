@@ -3,6 +3,7 @@ import { smooth } from "./opening/pixelGrid";
 // The phone has only one photograph. The shot is a matte over the real
 // print, not a second image whose crop has to be matched on the way out.
 export function phoneCoast(site: HTMLElement) {
+  const header = site.querySelector("header")!;
   const track = site.querySelector<HTMLElement>(".phone-coast")!;
   const stage = track.querySelector<HTMLElement>(".phone-coast-stage")!;
   const word = stage.querySelector<HTMLElement>(".coast-word")!;
@@ -30,6 +31,7 @@ export function phoneCoast(site: HTMLElement) {
     const h = stage.offsetHeight, run = bounds.height - h;
     // On short or rotated screens both blocks stay in document order.
     if (run < 2) {
+      header.style.removeProperty("--coast-dusk");
       dark = undefined;
       last = -1;
       registration = undefined;
@@ -45,6 +47,10 @@ export function phoneCoast(site: HTMLElement) {
     const between = (a: number, b: number) => smooth((p - a) / (b - a));
     const dusk = between(.245, .475);
     dark = dusk > .55;
+    // Let the mast follow the same exposure in both directions. Outside
+    // this dissolve, section navigation owns the light/dark treatment.
+    if (dusk > 0 && dusk < 1) header.style.setProperty("--coast-dusk", dusk.toFixed(4));
+    else header.style.removeProperty("--coast-dusk");
     track.style.setProperty("--dusk", dusk.toFixed(4));
     const mask = p > .055 && p < .94;
     if (mask) {
@@ -75,6 +81,7 @@ export function phoneCoast(site: HTMLElement) {
     paint,
     get dark() { return dark; },
     dispose() {
+      header.style.removeProperty("--coast-dusk");
       track.style.removeProperty("--dusk");
       stage.removeAttribute("data-aperture");
       for (const key of ["--parting", "--dye", "--paper-veil", "--land", "--dolly"]) {

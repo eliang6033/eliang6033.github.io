@@ -1,10 +1,32 @@
-/* Set aside the initiating flick's momentum for the duration of a shot.
-   Keep the viewport, not body, as the sticky coast's scroll container. */
-html[data-phone-cut] { overflow-y: hidden; overscroll-behavior-y: none; }
-html[data-phone-cut] body { overflow-x: clip; overflow-y: visible; }
+/* Never change the sticky stage's scroll container during a cut. */
+#site[data-phone] .phone-scroll-hint { display: none; }
+@media screen and (max-width:720px) {
+  #site[data-phone] .phone-scroll-hint {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    margin-right: clamp(3px, 12vw - 34px, 18px);
+    color: var(--accent);
+    font: italic 400 clamp(11px, 3.4vw, 15px)/1.25 var(--display);
+    pointer-events: none;
+    white-space: nowrap;
+    opacity: 0;
+  }
+  html:not(.intro-playing) #site[data-phone] header[data-at-top] .phone-scroll-hint {
+    opacity: 1;
+  }
+}
 
 /* Treatments only touch edges and titles; bylines and tables stay put. */
 @media screen and (prefers-reduced-motion: no-preference) {
+  #site[data-phone][data-paced]:not(:has(dialog[open], #menu[aria-expanded=true])) {
+    touch-action: pinch-zoom;
+  }
+  #site[data-phone] .phone-scroll-hint { transition: opacity .18s ease; }
+  html:not(.intro-playing) #site[data-phone] header[data-at-top] .phone-scroll-hint svg {
+    animation: hero-hint-drift 2.4s ease-in-out 2;
+  }
   .intro-playing #site[data-phone] .intro :is(.kicker,.statement,.bio) {
     opacity: var(--print, 1);
     translate: 0 calc((1 - var(--print, 1)) * 9px);

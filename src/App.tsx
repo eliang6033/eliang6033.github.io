@@ -56,7 +56,7 @@ export default function App() {
     <div id="site" key={String(phone)} data-phone={phone ? "" : undefined} ref={site}>
       <div className="portfolio-root">
         <div id="home" />
-        <Navbar />
+        <Navbar phone={phone} />
       </div>
       <main>
         <div className="reel-step portfolio-root" data-scene="home">
