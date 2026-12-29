@@ -1,6 +1,5 @@
 export const travelPreviewContent = {
   origin: "Hainan, China",
-  photoYear: "2018",
   scrollHint: "Scroll to continue",
   heading: "Beyond Research",
   title: "Travel",
