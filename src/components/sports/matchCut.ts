@@ -3,12 +3,13 @@
 export function matchCut(dialog: HTMLDialogElement, trigger: HTMLElement, back: boolean, done: () => void) {
   const room = trigger.closest<HTMLElement>(".sport-gallery")!;
   const screen = room.querySelector<HTMLElement>(".projection")!;
+  const mobileDeck = room.querySelector<HTMLElement>(".pocket-console");
   const frame = screen.querySelector<HTMLImageElement>('[data-showing=true]:not([hidden]) img');
   const photo = dialog.querySelector<HTMLImageElement>(".hobby-print img");
   const same = frame && photo && frame.naturalWidth && frame.src === photo.src &&
     screen.getAttribute("aria-busy") !== "true" && room.dataset.closed !== "true";
   const effects: Animation[] = [];
-  const time = same ? (back ? 920 : 1280) : 420;
+  const time = same ? (mobileDeck ? (back ? 420 : 620) : (back ? 920 : 1280)) : 420;
   const ease = "cubic-bezier(.36,0,.23,1)";
   function animate(el: Element, frames: Keyframe[]) {
     const effect = el.animate(frames, {
@@ -47,7 +48,7 @@ export function matchCut(dialog: HTMLDialogElement, trigger: HTMLElement, back: 
     const fullWidth = gate ? photo.getBoundingClientRect().width : Math.max(width, height*ratio);
     const imageY = gate ? y : y + (height-fullWidth/ratio)*.52;
     const imageX = gate ? x : x + (width-fullWidth)/2;
-    const device = room.querySelector<HTMLElement>(".booth-device")!;
+    const device = mobileDeck ?? room.querySelector<HTMLElement>(".booth-device")!;
     const stacked = device.getBoundingClientRect().top >= start.bottom;
     const stage = room.closest(".sport-stage")!;
 
@@ -66,7 +67,11 @@ export function matchCut(dialog: HTMLDialogElement, trigger: HTMLElement, back: 
 
     // Foreground moves further than the screen. Keep the beam attached to
     // the lens and let the room fall out of focus before bringing up the page.
-    animate(device, [
+    animate(device, mobileDeck ? [
+      { transform: "none", opacity: 1, easing: "ease-in" },
+      { transform: "translateY(22px)", opacity: 0, offset: .5 },
+      { opacity: 0 },
+    ] : [
       { transform: "none", filter: "blur(0)", opacity: 1, easing: "cubic-bezier(.52,0,.66,1)" },
       { transform: stacked ? "translateY(14%) scale(1.08)" : "translate(-27%,4%) scale(1.23)",
         filter: "blur(5px)", opacity: 0, offset: .55 },

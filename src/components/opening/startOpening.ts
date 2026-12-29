@@ -118,7 +118,7 @@ export function startOpening(stage: HTMLElement, onClose: () => void, onPortrait
   document.documentElement.classList.add("intro-playing");
   stage.focus({ preventScroll: true });
   const mosaic = portrait && photo ? createPortraitReveal(portrait, photo) : undefined;
-  const lettering = site ? createTextReveal(site) : undefined;
+  const lettering = site ? createTextReveal(site, phone) : undefined;
 
   function finish() {
     if (!live || completing) return;

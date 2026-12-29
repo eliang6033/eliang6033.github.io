@@ -13,7 +13,20 @@ function DottedLine({ items }: { items: readonly string[] }) {
   ));
 }
 
-export function Hero({ deferPortrait }: { deferPortrait: boolean }) {
+// Three phrases share the normal two lines until the phone's match cut
+// opens up a third line. Keep the sentence in the document just once.
+function PhoneStatement({ text }: { text: string }) {
+  const [first, second] = text.split("\n");
+  const split = second?.indexOf(" to ");
+  if (!(split > 0)) return matchWords(text);
+  return <>
+    <span>{matchWords(first)}</span>{"\n"}
+    <span>{matchWords(second.slice(0, split))}</span>{" "}
+    <span>{second.slice(split + 1)}</span>
+  </>;
+}
+
+export function Hero({ deferPortrait, phone = false }: { deferPortrait: boolean; phone?: boolean }) {
   const { hero } = siteContent;
   const [first, preferred, last] = hero.nameParts;
   return (
@@ -21,7 +34,7 @@ export function Hero({ deferPortrait }: { deferPortrait: boolean }) {
       <div className="title-block">
         <p className="kicker"><DottedLine items={hero.eyebrow} /></p>
         <h1 id="name" aria-label={hero.name}><span>{first}</span> <span><i>{preferred}</i> {last}</span></h1>
-        <p className="statement">{matchWords(hero.statement)}</p>
+        <p className="statement">{phone ? <PhoneStatement text={hero.statement} /> : matchWords(hero.statement)}</p>
       </div>
       <div className="bio">
         <p className="school">{hero.education}</p>

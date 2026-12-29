@@ -1,4 +1,4 @@
-/* The projection fills the pocket edition. Only the four keys remain. */
+/* Portrait theatre: a folded optical path puts the screen above the deck. */
 #site[data-phone] .sport-stage {
   --sports-heading-gap: 16px;
   min-height: 0;
@@ -15,46 +15,170 @@
 }
 #site[data-phone] .chapter--sports .chapter-line > i { display: block; }
 #site[data-phone] .sport-gallery {
-  width: min(89%, 512px);
+  width: min(89%, 492px);
   transform: none;
-  --gate: .28s ease-out;
+  --gate: .32s ease-out;
+  --throw: clamp(27px, 8vw, 42px);
 }
 #site[data-phone] .sport-gallery[data-closed=true] { --gate: .12s ease-in; }
 #site[data-phone] .screen-stage {
   display: grid;
-  gap: clamp(22px, 3.5svh, 30px);
+  gap: var(--throw);
   grid-template-columns: minmax(0, 1fr);
   padding: 0;
 }
 #site[data-phone] .booth-frame {
   width: 100%;
   transform: none;
+  z-index: 1;
 }
-#site[data-phone] .booth-frame::before { inset: -44%; opacity: .27; }
+#site[data-phone] .booth-frame::before { inset: -35%; }
+#site[data-phone] [data-powered=true]:not([data-closed=true]) .booth-frame::before { opacity: .28; }
 #site[data-phone] .booth-frame::after {
-  inset: -5px;
+  inset: -5px -5px calc(var(--gather, 0) * 100% - 5px);
   border-radius: 7px;
   box-shadow: 0 10px 26px #0008, inset 0 1px 1px #ebe6cf57, inset 0 -1px 2px #000;
 }
-#site[data-phone] .booth-frame :is(.booth-emulsion, .film-strip, .booth-open) { animation: none; }
+#site[data-phone] .pocket-roller {
+  position: absolute;
+  bottom: calc(var(--gather, 0) * 100% - 5px);
+  height: 5px; left: -3px; right: -3px;
+  background: linear-gradient(#524a38, #27251e 25%, #171611 74%, #070806);
+  box-shadow: 0 1px 2px #0006;
+  border-inline: 4px solid #907450;
+  border-radius: 2px;
+  pointer-events: none;
+}
+#site[data-phone] .booth-frame .projection {
+  background:
+    repeating-linear-gradient(0deg, #dfdfcf05 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 45% 44%, #363a33, #232821 77%, #191d18);
+}
+#site[data-phone] .booth-frame .projection-loading { font-size: 17px; }
+#site[data-phone] .booth-start span { gap: .8em; }
+#site[data-phone] .booth-start:active svg { color: #241d11; background: var(--brass); }
+#site[data-phone] .booth-frame :is(.film-strip, .booth-open, .booth-emulsion) { animation: none; }
 #site[data-phone] .booth-open {
   padding: 16px 18px;
   font-size: 15px;
-  opacity: 1;
 }
+#site[data-phone] [data-loading=true] .booth-open { opacity: 0; }
+
+/* A physical counter in place of the desktop cassette drawer. Its perforated
+   leader travels in the same direction as the feed on the two real spools. */
+#site[data-phone] .pocket-console {
+  display: grid;
+  grid-template-columns: 45% 45%;
+  align-items: center;
+  justify-content: space-between;
+  container-type: inline-size;
+  position: relative;
+}
+#site[data-phone] .pocket-projector {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  container-type: inline-size;
+  pointer-events: none;
+}
+#site[data-phone] .pocket-projector::before {
+  content: "";
+  position: absolute;
+  inset: 94% -5% -13% -45%;
+  border-radius: 0 7px 0 0;
+  transform: skewY(-1deg);
+  background:
+    radial-gradient(ellipse 50% 20% at 60% 10%,#000,transparent),
+    linear-gradient(177deg,#2a2821,#363025 24%,#090a08 29%,#131511);
+  box-shadow: 0 -1px #b59b6f38;
+  mask-image: linear-gradient(black 16%,transparent);
+}
+#site[data-phone] .pocket-counter {
+  position: absolute;
+  inset: 44% 43.5% 30% 21%;
+  border: 1px solid #3e3425;
+  border-radius: 6%;
+  background: #0c0d09;
+  box-shadow: 0 1px 1px #ffe0a761, 0 -1px 1px #000;
+  overflow: hidden;
+}
+#site[data-phone] .pocket-counter::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: linear-gradient(#0a0806bf, transparent 30% 70%, #0a0806d9),
+    linear-gradient(130deg, #fff2c422, transparent 55%);
+}
+#site[data-phone] .pocket-counter div {
+  height: 100%;
+  transition: transform .56s cubic-bezier(.32,.07,.15,1.05);
+}
+#site[data-phone] .pocket-counter span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #f0d59e;
+  font: 500 11.5cqw/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 7px #f8b86170;
+  background:
+    repeating-linear-gradient(#aa8a55 0 1.7cqw,transparent 1.7cqw 4cqw) left 1.6cqw top / 2.3cqw 100% no-repeat,
+    repeating-linear-gradient(#aa8a55 0 1.7cqw,transparent 1.7cqw 4cqw) right 1.6cqw top / 2.3cqw 100% no-repeat;
+}
+/* The 90° reflector meets the barrel at (96.4%,49.4%) of the plate.
+   Its aperture is at (103%,38%), so the widening beam stays registered
+   even when the 44px key targets are taller than the projector. */
+#site[data-phone] .pocket-prism {
+  position: absolute;
+  top: 38%; left: 96.4%; width: 13.2%; height: 17.5%;
+  border-radius: 12% 14% 75% 8%;
+  border: 1px solid #76654d;
+  background: linear-gradient(135deg, #191912, #4c493e 24%, #1d1c17 51%,
+      #090a06 55%, #a58e65 59%, #453f2b 66%, #100d08 87%);
+  box-shadow: 1px 2px 3px #0009, inset 0 1px #ffebbe7a;
+}
+#site[data-phone] .pocket-prism::before, #site[data-phone] .pocket-prism::after {
+  content: "";
+  position: absolute; left: -11%; width: 122%; top: -5%; height: 16%;
+  border-radius: 25% / 50%;
+  background: linear-gradient(90deg,#472f1c,#ebc382 18%,#fff3c6 31%,#9a7149 63%,#432a15 87%,#ac7f47);
+}
+#site[data-phone] .pocket-prism::after {
+  opacity: 0;
+  background: #fff5cd;
+  box-shadow: 0 0 6px #fff0c9, 0 -5px 15px 4px #ffce7ca8;
+  transition: opacity var(--gate);
+}
+#site[data-phone] .pocket-light {
+  position: absolute;
+  left: 0; width: 92.7%;
+  top: calc(-1 * var(--throw));
+  bottom: calc(50% + 5.4cqw);
+  pointer-events: none;
+  transform-origin: bottom center;
+  background: linear-gradient(0deg, #ffe4adce, #fff0ba36 38%, #fbe1aa14);
+  mask-image: conic-gradient(from -90deg at 50% 107%, transparent 26deg, #0002 34deg,
+    #000a 47deg, black 79deg 101deg, #000a 133deg, #0002 146deg, transparent 154deg);
+  opacity: 0;
+  transition: opacity var(--gate);
+}
+#site[data-phone] .pocket-light .booth-air {
+  mask-image: radial-gradient(ellipse 43% 66% at 50% 50%, #000, transparent);
+}
+#site[data-phone] [data-powered=true][data-closed=false] .pocket-light,
+#site[data-phone] [data-powered=true][data-closed=false] .pocket-prism::after { opacity: 1; }
+
 #site[data-phone] .sport-choices {
   position: relative;
   inset: auto;
   width: 100%;
   height: auto;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  grid-template-rows: repeat(2, clamp(52px, 13vw, 62px));
+  gap: 6px;
+  grid-template-rows: repeat(4, clamp(44px, 12cqw, 54px));
   container-type: inline-size;
 }
 #site[data-phone] .sport-item {
   border-radius: 6px;
-  font-size: clamp(12px, 4.22cqw, 17px);
+  font-size: clamp(12px, 8.8cqw, 17px);
   box-shadow: 0 1px 1px #dfbb8242, 0 -1px 2px #040602;
 }
 #site[data-phone] .sport-item::after { content: none; }
@@ -62,8 +186,8 @@
   inset: 2px 2px 4px 3px;
   border-radius: 4px;
   justify-content: flex-start;
-  gap: 2.4cqw;
-  padding-inline: 3cqw 0;
+  gap: 5cqw;
+  padding-inline: 6cqw 0;
   text-shadow: 0 -1px 1px #160d06;
   transform: translateY(-1px);
   background:
@@ -108,16 +232,93 @@
 }
 #site[data-phone] .hobby-sections button { min-width: 44px; line-height: 1.2; }
 #site[data-phone] .clip-controls button { min-width: 44px; }
+/* Keep the first print in place after the match cut removes its moving
+   copy. Re-enabling the usual picture fade here would flash the page. */
+#site[data-phone] .hobby-viewer[data-opened] .hobby-print img { animation: none; }
 
+@media (prefers-reduced-motion:no-preference) {
+  #site[data-phone] .sport-gallery {
+    --wind: calc((var(--pocket-entry, 1) - 1) * .52 + var(--pocket-exit, 0) * .21);
+  }
+  #site[data-phone] .pocket-console {
+    translate: 0 calc((1 - var(--pocket-entry, 1)) * 32px);
+  }
+  /* Only the cloth rolls down, without stretching the lettering. The
+     handle is already at rest before a thumb can reach the switch. */
+  #site[data-phone] .booth-frame:has(.booth-start):not(:focus-within) {
+    --gather: clamp(0, calc((.89 - var(--pocket-entry, 1)) * 1.6), 1);
+  }
+  #site[data-phone] .booth-start {
+    clip-path: inset(-10px -10px calc((100% + 10px) * var(--gather, 0) - 10px));
+  }
+  #site[data-phone] [data-exposed=true] .pocket-light {
+    animation: pocket-throw .48s cubic-bezier(.33,0,.22,1) both;
+  }
+  #site[data-phone] [data-exposed=true] .booth-emulsion {
+    animation: pocket-expose .68s cubic-bezier(.28,.07,.23,1) backwards;
+  }
+  #site[data-phone] .film-strip[data-showing=true] {
+    animation: pocket-register .38s cubic-bezier(.33,.05,.17,1) backwards;
+  }
+  #site[data-phone] .sport-gallery[data-exposed=true] .booth-open {
+    animation: slow-print .26s .32s backwards;
+  }
+  #site[data-phone] .sport-gallery[data-running=false] *,
+  #site[data-phone] .sport-stage:has(dialog[open]) .sport-gallery * {
+    animation-play-state: paused;
+  }
+}
+@keyframes pocket-throw {
+  from { transform: scale(.18,.04); }
+  58% { transform: scale(.7,1); }
+  to { transform: scale(1); }
+}
+@keyframes pocket-expose {
+  0%, 24% { clip-path: inset(60% 50% 38% round 45%); }
+  62% { clip-path: inset(8% 2% 3% round 20%); }
+  to { clip-path: inset(0 round 0); }
+}
+@keyframes pocket-register {
+  from { transform: translateY(-6%) scale(1.13); }
+  76% { transform: translateY(.35%) scale(1.012); }
+  to { transform: none; }
+}
+
+/* Let shorter screens reach all four keys without shrinking their hit
+   areas, clipping the picture or swallowing the user's next swipe. */
+@media (orientation: portrait) and (max-height: 780px), (orientation: portrait) and (min-aspect-ratio: 1/2) {
+  #site[data-phone] .sport-stage {
+    --sports-heading-gap: 10px;
+    padding-top: clamp(16px, 50svh - 316px, 52px);
+    gap: clamp(18px, 14svh - 76px, 29px);
+  }
+  #site[data-phone] .chapter--sports .chapter-line { font-size: min(10.6vw, 5.3svh); }
+  #site[data-phone] .sport-gallery { width: min(89%, 47svh, 492px); --throw: 22px; }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  #site[data-phone] .chapter--sports .chapter-line { font-size: min(7vw, 4.3svh); }
+  #site[data-phone] .chapter--sports .chapter-line > i { display: inline-block; }
+}
 @media (orientation: landscape) and (min-width: 530px) {
   #site[data-phone] .sport-stage { padding-block: 32px; gap: 24px; }
   #site[data-phone] .chapter--sports .chapter-line { font-size: min(5.5vw, 48px); }
   #site[data-phone] .chapter--sports .chapter-line > i { display: inline-block; }
   #site[data-phone] .sport-gallery { width: min(90%, 880px); }
   #site[data-phone] .screen-stage { grid-template-columns: 1fr 1fr; gap: 4vw; }
+  #site[data-phone] .pocket-console { grid-template-columns: 42% 48%; }
+  #site[data-phone] .pocket-projector { transform: scaleX(-1); }
+  #site[data-phone] .pocket-counter { transform: scaleX(-1); }
+  #site[data-phone] .pocket-prism { display: none; }
+  #site[data-phone] .pocket-light {
+    left: -5vw; top: 0; bottom: 0; width: calc(5vw + 2cqw);
+    transform-origin: right center;
+    background: linear-gradient(-90deg,#ffe3adb8,#f8dfad12);
+    mask-image: conic-gradient(from 180deg at 102% 50%,transparent 14deg,#0008 36deg,
+      #000 74deg 106deg,#0008 144deg,transparent 166deg);
+  }
   #site[data-phone] .sport-invite { max-width: none; font-size: 15px; }
 }
-@container (max-width: 280px) {
+@container (max-width: 143px) {
   #site[data-phone] .booth-key { justify-content: center; padding: 0; }
   #site[data-phone] .booth-key > span { display: none; }
 }

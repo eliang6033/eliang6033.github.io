@@ -1,0 +1,78 @@
+/* A shallow strip of real scroll between the chapter title and the
+   atlas. Short screens, landscape and reduced motion keep the stills. */
+@media screen and (orientation:portrait) and (min-height:540px) and (prefers-reduced-motion:no-preference) {
+  #site[data-phone] .phone-coast {
+    --plate-height: min(74svh, 690px);
+    height: calc(var(--plate-height) + clamp(310px, 57svh, 530px));
+    --matte-ink: color-mix(in srgb,var(--mist),var(--atlas-globe-rim) calc(100% * var(--dusk,0)));
+    background:var(--matte-ink);
+  }
+  #site[data-phone] .phone-coast-stage {
+    position: sticky;
+    top: var(--header);
+    height: var(--plate-height);
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    align-items: center;
+    isolation: isolate;
+    --parting: 0;
+    --paper-veil: 1;
+    --dye: 1;
+    --land: 0;
+    --dolly: 0;
+  }
+  #site[data-phone] .phone-coast .phone-shore {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: min(117vw, 65svh, 620px);
+    --caption: var(--land);
+  }
+  #site[data-phone] .phone-coast .phone-shore img {
+    transform: scale(calc(1.095 + .125 * var(--dolly) - .115 * var(--sail)));
+  }
+  #site[data-phone] .phone-coast .chapter--travel {
+    color:var(--ink);
+    --accent:#236348;
+    grid-area: 1 / 1;
+    height: 100%;
+    padding: 0;
+    background: transparent;
+    pointer-events: none;
+  }
+  #site[data-phone] .phone-coast .chapter--travel::before {
+    content: none;
+  }
+  /* Stay on the very same paper as Internships until the sky appears.
+     The outer frame and the mask then go dark together. */
+  #site[data-phone] .phone-coast .coast-word { color:inherit; }
+  #site[data-phone] .phone-coast .coast-window {
+    display: block;
+    --mist: var(--matte-ink);
+  }
+  #site[data-phone] .phone-coast-stage:not([data-aperture]) .coast-window > rect:first-of-type {
+    display: none;
+  }
+  #site[data-phone] .phone-coast-stage:not([data-aperture]) .coast-window > rect:last-child {
+    mask: none;
+  }
+  #site[data-phone] .phone-coast .chapter-line {
+    font-size: clamp(40px, 13vw, 72px);
+  }
+  #site[data-phone] .phone-coast .chapter-marker,
+  #site[data-phone] .phone-coast .coast-prefix {
+    opacity: calc(1 - var(--parting));
+  }
+  #site[data-phone] .phone-coast .coast-prefix {
+    translate: calc(-9vw * var(--parting)) 0;
+  }
+  #site[data-phone] .phone-coast .chapter-line > i {
+    translate: calc(12vw * var(--parting)) 0;
+    opacity: min(1 - var(--parting), clamp(0,(var(--light) - .23) * 1.85,1));
+  }
+  #site[data-phone] .phone-coast-stage[data-aperture] .coast-word {
+    opacity: 0;
+  }
+  #site[data-phone] .phone-coast-stage:not([data-aperture]) .coast-word {
+    opacity: calc(1 - var(--parting));
+  }
+}

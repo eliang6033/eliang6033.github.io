@@ -1,5 +1,5 @@
-/* Travel is a single piece of the document on phones. The photograph has
-   its own place before the link target, without a sticky flight timeline. */
+/* The morning in Haikou and the flight atlas share the same continuous
+   document. The photograph has its own place before the link target. */
 #site[data-phone] .phone-shore {
   position: relative;
   overflow: clip;
@@ -32,6 +32,79 @@
   letter-spacing: 0;
   margin-top: 6px;
 }
+#site[data-phone] .phone-departures {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The camera backs away around the real sun, keeping the horizon level.
+     Pull the shadow under the caption into the atlas sky as it passes. */
+  #site[data-phone] .phone-shore {
+    --arrival: var(--shore-in, 1);
+    --sail: var(--shore-out, 0);
+    --caption: clamp(0, (var(--arrival) - .22) * 2, 1);
+    height: clamp(245px, min(85vw, 42svh), 415px);
+  }
+  #site[data-phone] .phone-shore img {
+    transform-origin: 68% 46%;
+    transform: translate3d(0, calc(5% * (var(--arrival) - 1)), 0)
+      scale(calc(1.09 + .24 * (1 - var(--arrival)) + .085 * (1 - var(--sail))));
+  }
+  #site[data-phone] .phone-shore::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(var(--atlas-globe-rim), transparent 27%, transparent 50%, var(--atlas-globe-rim));
+  }
+  #site[data-phone] .phone-shore figcaption {
+    z-index: 1;
+    padding-bottom: clamp(30px, 5svh, 48px);
+    background: linear-gradient(transparent 35%, #10171540 56%, #10171591 78%, var(--atlas-globe-rim));
+    text-shadow: 0 2px 9px #07100ed6;
+    opacity: var(--caption);
+    transform: translate3d(0, calc((1 - var(--caption)) * 18px), 0);
+  }
+  #site[data-phone] .phone-shore span {
+    transform: translate3d(0, calc((1 - var(--caption)) * 12px), 0);
+  }
+  /* The globe and its transparent ink move as a single plate. The full
+     sphere is already at native size by the time its centre is in reach. */
+  #site[data-phone] .atlas-scene[data-phase=globe] .journey-globe-stage {
+    --rise: clamp(0, 1 - var(--shore-out, 1) * 1.6, 1);
+    transform-origin: center 56%;
+    transform: scale(calc(1 + .17 * var(--rise)));
+    transition: none;
+  }
+  #site[data-phone] .journey-mode .journey-frames:not([data-in-view]) .frame-stack img:not(:last-child),
+  #site[data-phone] .star-field:not([data-in-view]) span {
+    animation-play-state: paused;
+  }
+  /* Use the existing stop/leg counts so a fourth home can still be added
+     without rewriting a single keyframe. */
+  #site[data-phone] .home-route[data-in-view] li > *,
+  #site[data-phone] .home-route[data-in-view] li::before {
+    animation: stop-arrival .54s cubic-bezier(.2,.68,.24,1) calc(.68s * var(--index) / var(--legs)) backwards;
+  }
+  #site[data-phone] .home-route[data-in-view] li::after {
+    animation: stop-connection calc(.73s / var(--legs)) ease-in-out calc(.1s + .68s * var(--index) / var(--legs)) backwards;
+    transform-origin: left top;
+  }
+  #site[data-phone] .china-regional-stage[aria-hidden=false] .china-regional-mode {
+    animation: pocket-map-focus .48s cubic-bezier(.18,.7,.25,1) backwards;
+    transform-origin: center 18%;
+  }
+  @keyframes stop-arrival { from { opacity: 0; transform: translateY(6px) } }
+  @keyframes stop-connection { from { scale: var(--along, 0 1) } to { scale: 1 1 } }
+  @keyframes pocket-map-focus { from { opacity: .18; transform: scale(.94) translateY(5px) } }
+}
+@media (max-width:720px) {
+  #site[data-phone] .home-route:has(li:nth-child(4)) { --along: 1 0; }
+}
 #site[data-phone] .travel-dock {
   --earth: min(100vw, 52svh, 490px);
   position: relative;
@@ -41,9 +114,12 @@
   height: auto;
   background: var(--atlas-globe-rim);
 }
-/* Reserve the globe and directory before the lazy bundle arrives. */
-#site[data-phone] .travel-dock:not(:has(.atlas-scene)) {
-  min-height: calc(var(--earth) + 632px);
+/* Keep a direct link to the projector in place while Travel loads. Allow
+   for the print fan and the three-stop route as well as the directory.
+   A regional map has its own layout and must remain free to shrink. */
+#site[data-phone] .travel-dock:not(:has(.atlas-scene)),
+#site[data-phone] .travel-dock .atlas-scene[data-phase=globe] {
+  min-height: calc(var(--earth) + 802px);
 }
 #site[data-phone] .travel-dock :is(.journey-mode, .atlas-scene) {
   position: relative;

@@ -35,7 +35,7 @@ export function HobbyStories({ phone = false }: { phone?: boolean }) {
     const trigger = source.current;
     source.current = undefined;
     dialog.showModal();
-    if (!phone && trigger && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (trigger && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       dialog.dataset.opened = "";
       cut.current = matchCut(dialog, trigger, false, () => { cut.current = undefined; });
     }
@@ -56,7 +56,7 @@ export function HobbyStories({ phone = false }: { phone?: boolean }) {
       history.replaceState(history.state, "", "#sports");
       setActive(-1);
     };
-    if (i < 0 && !phone && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (i < 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       returning.current = true;
       if (cut.current?.reverse) {
         cut.current.reverse(close);
@@ -84,7 +84,7 @@ export function HobbyStories({ phone = false }: { phone?: boolean }) {
 
   return <>
     <Exhibits key={phone ? "phone" : "desktop"} phone={phone}
-      preview={preview ?? (phone ? stories[0].id : null)} onPreview={setPreview}
+      preview={preview} onPreview={setPreview}
       onEnter={event => {
         source.current = event.currentTarget;
         if (!phone) return;
@@ -106,6 +106,7 @@ export function HobbyStories({ phone = false }: { phone?: boolean }) {
         </div>
         <Story key={active} story={stories[active]} onChange={() => {
           if (returning.current) return false;
+          if (phone && panel.current) delete panel.current.dataset.opened;
           cut.current?.cancel();
           cut.current = undefined;
           return true;

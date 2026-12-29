@@ -6,6 +6,9 @@ import { atlasInks } from "./config/atlasTheme";
 import "./styles/globals.css";
 import "./styles/portrait-edition.css";
 import "./styles/phone-edition.css";
+import "./styles/phone-reel.css";
+import "./styles/phone-signature.css";
+import "./styles/phone-coast.css";
 
 document.title = siteContent.seo.title;
 Object.entries(themeTokens.colors).forEach(([name, value]) => {

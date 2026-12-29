@@ -5,6 +5,8 @@ import { initialReel } from "./initialReel";
 import { coastReel } from "./coastReel";
 import { globeEnding } from "./globeEnding";
 import { stepPlayback } from "./stepPlayback";
+import { phoneReel } from "./phoneReel";
+import { phoneCuts } from "./phoneCuts";
 import "../styles/chapters.css";
 
 const smooth = (a: number, b: number, t: number) => {
@@ -32,27 +34,41 @@ export function useChapterReel(site: RefObject<HTMLElement>, phone: boolean) {
       title: step.previousElementSibling?.matches(".chapter") ? step.previousElementSibling as HTMLElement : null,
       name: step.dataset.scene!, last: NaN, extra: 0,
     }));
-    // The phone edition reads in document order. Only the mast follows
-    // the reader; no scene controllers or gesture handlers are installed.
+    // Only the signature and the journey through "world" have a timed pass.
+    // Keep one paint loop for native motion, timed motion and direct links.
     if (phone) {
-      const sections = frames.map(frame => frame.name === "travel" ? frame.title! : frame.step);
+      const sections = frames.map(frame => frame.step);
+      const reel = phoneReel(root);
       let tick = 0;
-      const read = () => {
+      const queue = () => { if (!tick) tick = requestAnimationFrame(read); };
+      const cuts = phoneCuts(root, reduced, queue);
+      const read = (now: number) => {
         tick = 0;
         const mast = nav.offsetHeight;
+        if (cuts.advance(now, mast)) tick = requestAnimationFrame(read);
         const line = mast + (innerHeight - mast) * .3;
         const tops = sections.map(section => section.getBoundingClientRect().top);
         const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+        if (reduced.matches) reel.clearType();
+        const night = reduced.matches ? tops[3] <= mast / 2 : reel.paint(tops, mast, innerHeight);
         markSection(end ? sections.length - 1 : tops.reduce((last, y, i) => y <= line ? i : last, 0));
-        nav.toggleAttribute("data-over-film", tops[3] <= mast / 2 && tops[5] > mast / 2);
+        nav.toggleAttribute("data-over-film", night && tops[5] > mast / 2);
       };
-      const queue = () => { if (!tick) tick = requestAnimationFrame(read); };
       const observer = new ResizeObserver(queue);
       observer.observe(root);
       window.addEventListener("scroll", queue, { passive: true });
       window.addEventListener("resize", queue);
-      read();
+      root.addEventListener("focusin", queue);
+      root.addEventListener("focusout", queue);
+      reduced.addEventListener("change", queue);
+      // Let App place deep links before sampling the first scroll position.
+      queue();
       return () => {
+        root.removeEventListener("focusin", queue);
+        root.removeEventListener("focusout", queue);
+        reduced.removeEventListener("change", queue);
+        cuts.dispose();
+        reel.dispose();
         observer.disconnect();
         cancelAnimationFrame(tick);
         window.removeEventListener("scroll", queue);

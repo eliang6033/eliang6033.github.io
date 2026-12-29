@@ -42,6 +42,8 @@ import type { PhotoTarget } from "./TravelAlbum";
 import { prepareStock, type Stock } from "./frameStock";
 
 const TravelGlobe = lazy(loadTravelGlobe);
+// A missing decorative layer should never send the atlas to its error screen.
+const PhoneDepartures = lazy(() => import("./PhoneDepartures").catch(() => ({ default: () => <></> })));
 const loadChinaRegionalMode = () => import("./china/ChinaRegionalMode");
 const ChinaRegionalMode = lazy(loadChinaRegionalMode);
 const loadUSARegionalMode = () => import("./usa/USARegionalMode");
@@ -113,6 +115,24 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
   const [covered, setCovered] = useState(false);
   const [target, setTarget] = useState<PhotoTarget | null>(null);
   const loadTicket = useRef(0);
+  useLayoutEffect(() => {
+    if (!phone || reduceMotion || country || !root.current || !window.IntersectionObserver) return;
+    // The dock is mounted well ahead of the reader. Keep the fan of prints
+    // and the school timeline for when they actually enter the viewport.
+    const mode = root.current.closest(".journey-mode");
+    if (!mode) return;
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        entry.target.toggleAttribute("data-in-view", entry.isIntersecting);
+      }
+    });
+    const items = mode.querySelectorAll(".home-route, .journey-frames, .star-field");
+    for (const item of items) observer.observe(item);
+    return () => {
+      observer.disconnect();
+      for (const item of items) item.removeAttribute("data-in-view");
+    };
+  }, [phone, reduceMotion, country, root]);
   const albumError = useCallback(() => {
     setAlbum(undefined);
     setCovered(false);
@@ -428,6 +448,10 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
             </Suspense>
           </GlobeBoundary>
         )}
+        {phone && !reduceMotion && !globeFailed && <Suspense fallback={null}>
+          <PhoneDepartures globeRef={globeRef} ready={settled}
+            engaged={!!(selectedLocation || target || albumView || loading || unavailableCountry || country)} />
+        </Suspense>}
       </div>
 
       {albumView && <albumView.Album stock={albumView.stock} onCovered={setCovered} onReturn={returnToAtlas} onClose={() => setAlbum(undefined)}

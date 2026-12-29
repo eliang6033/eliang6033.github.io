@@ -24,10 +24,16 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
   const [closed, setClosed] = useState(false);
   const [failed, setFailed] = useState(false);
   const [advance, setAdvance] = useState(0);
-  const chosen = stories.find(item => item.id === preview);
+  const switchedAt = useRef(-Infinity);
+  const reel = stories.findIndex(item => item.id === preview);
+  const chosen = stories[reel];
 
   function project(id: string) {
     if (preview === id) return;
+    if (phone) {
+      switchedAt.current = performance.now();
+      setAdvance(turn => turn + 1);
+    }
     transport.current?.select(stories.findIndex(item => item.id === id));
     onPreview(id);
   }
@@ -52,13 +58,24 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
 
   useEffect(() => {
     // Observe the chapter in document space, not its pinned, moving contents.
+    const target = phone ? room.current! : room.current!.closest("#sports")!;
+    // Preload only the machine as a phone approaches the theatre. The motor
+    // has a separate, strict viewport boundary and the prints wait for a tap.
+    const nearby = phone && new IntersectionObserver(([entry], observer) => {
+      if (!entry.isIntersecting) return;
+      setEntered(true);
+      observer.disconnect();
+    }, { rootMargin: "280px 0px" });
+    if (nearby) nearby.observe(target);
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) setEntered(true);
-      if (phone && entry.isIntersecting) observer.disconnect();
       setRunning(entry.isIntersecting);
-    }, phone ? { rootMargin: "280px 0px" } : undefined);
-    observer.observe(phone ? room.current! : room.current!.closest("#sports")!);
-    return () => observer.disconnect();
+    });
+    observer.observe(target);
+    return () => {
+      if (nearby) nearby.disconnect();
+      observer.disconnect();
+    };
   }, [phone]);
 
   useEffect(() => {
@@ -91,7 +108,9 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
     };
   }, [entered, preview, showing, phone, threading]);
 
-  const lit = phone ? !!chosen : !!chosen && !threading && preview === showing;
+  const ready = !!chosen && !threading && preview === showing;
+  const lit = ready || (phone && !!showing);
+  const loading = threading || (phone && !!chosen && !ready);
   const choices = <div className="sport-choices" role="group" aria-label={phone ? "Choose a sport" : "Choose a sport to project"}>
     {stories.map((item, index) => (
       <button type="button" key={item.id} className="sport-item" data-sport={item.id} data-row={index}
@@ -104,7 +123,7 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
 
   return <>
     <div className="sport-gallery" ref={room} data-running={running}
-      data-powered={lit} data-exposed={!!showing && lit} data-loading={threading}
+      data-powered={lit} data-exposed={!!showing && lit} data-loading={loading}
       data-closed={closed} data-print={showing || preview}
       style={{ "--advance": advance } as CSSProperties}>
       <div className="screen-stage">
@@ -128,11 +147,16 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
             aria-label="Start the projector with Skeet Shooting" onClick={() => project(stories[0].id)}>
             <span><Power aria-hidden="true" strokeWidth={1.5}/>Start the projector</span>
           </button> :
-          <a id="sports-screen" className="projection" href={lit ? "#sports/" + chosen.id : undefined}
+          <a id="sports-screen" className="projection" href={ready ? "#sports/" + chosen.id : undefined}
             aria-label={"View story: " + chosen.label} aria-haspopup="dialog"
-            aria-busy={!lit || preview !== showing}
+            aria-busy={!ready}
             onClick={event => {
-              if (!lit) { event.preventDefault(); return; }
+              // The screen changes from switch to link under the same thumb.
+              // A second tap on the switch must not also launch the reader.
+              if (!ready || (phone && event.detail && performance.now() - switchedAt.current < 300)) {
+                event.preventDefault();
+                return;
+              }
               if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey)
                 onEnter(event);
             }}>
@@ -148,12 +172,32 @@ export function Exhibits({ phone, preview, onPreview, onEnter }: Props) {
               {failed && <span className="projection-loading">View photographs</span>}
             </span>
             <span className="projector-halo" />
-            {!lit && <span role="status" className="sr-only">Loading {chosen.label} reel…</span>}
+            {!ready && <span role="status" className={phone && !showing ? "projection-loading" : "sr-only"}>Loading {chosen.label} reel…</span>}
             <span className="booth-open" aria-hidden="true">View story <ArrowUpRight size={16} /></span>
           </a>}
-          {!phone && <div className="epilogue-screen" aria-hidden="true" />}
+          {phone ? <i className="pocket-roller" aria-hidden="true" /> :
+            <div className="epilogue-screen" aria-hidden="true" />}
         </div>
-        {phone && choices}
+        {phone && <div className="pocket-console">
+          {entered && <div className="pocket-light" aria-hidden="true"><div className="booth-air" /></div>}
+          <div className="pocket-projector" aria-hidden="true">
+            {entered && <>
+              <div className="booth-machine">
+                <div className="booth-reel supply"><span><i /></span></div>
+                <div className="booth-reel takeup"><span><i /></span></div>
+                <span className="booth-feed" />
+                <div className="pocket-counter">
+                  <div style={{ transform: "translateY(" + -100 * (reel + 1) + "%)" }}>
+                    <span>—</span>
+                    {stories.map((item, i) => <span key={item.id}>0{i + 1}</span>)}
+                  </div>
+                </div>
+              </div>
+              <i className="pocket-prism" />
+            </>}
+          </div>
+          {choices}
+        </div>}
       </div>
     </div>
     <p className="sport-invite">

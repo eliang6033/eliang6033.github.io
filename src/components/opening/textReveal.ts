@@ -179,9 +179,16 @@ const sequence = [
 
 export const typeDurationMs = Math.max(...sequence.map(([, start, duration]) => start + duration));
 
-export function createTextReveal(site: HTMLElement) {
+export function createTextReveal(site: HTMLElement, phone = false) {
   if (!CSS.supports("-webkit-text-fill-color", "color-mix(in srgb, currentColor 50%, transparent)")) return;
-  const groups = sequence.flatMap(([selector, start, duration]) =>
+  // On small screens reserve the fine dot matrix for the name. Let the
+  // smaller lines resolve as native type on the very same pause/seek clock.
+  const lines = phone ? [".kicker", ".statement", ".bio"].map((selector, i) => ({
+    element: site.querySelector<HTMLElement>(".intro " + selector),
+    start: 425 + i * 215,
+    last: -1,
+  })) : [];
+  const groups = (phone ? sequence.slice(0, 1) : sequence).flatMap(([selector, start, duration]) =>
     Array.from(site.querySelectorAll<HTMLElement>(selector), element => ({
       start, duration, letters: letterGroup(element, selector === "#name"),
     }))
@@ -191,11 +198,18 @@ export function createTextReveal(site: HTMLElement) {
       for (const { letters } of groups) letters?.measure();
     },
     paint(ms: number) {
+      for (const line of lines) {
+        const progress = smooth((ms - line.start) / 850);
+        if (progress === line.last) continue;
+        line.element?.style.setProperty("--print", String(progress));
+        line.last = progress;
+      }
       for (const { start, duration, letters } of groups) {
         letters?.paint(Math.min(1, Math.max(0, (ms - start) / duration)));
       }
     },
     dispose() {
+      for (const { element } of lines) element?.style.removeProperty("--print");
       for (const { letters } of groups) letters?.dispose();
     },
   };
