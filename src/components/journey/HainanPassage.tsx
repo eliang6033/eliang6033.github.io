@@ -181,7 +181,7 @@ export function HainanPassage({ ready, onStage, onSettled, onFailure }: PassageP
       <img className="ascent-shore" src={shoreUrl} alt="" decoding="async" draggable={false} />
       <canvas className="ascent-routes" />
       <div className="ascent-location">
-        <p>{travelPreviewContent.origin}</p>
+        <p>{travelPreviewContent.origin} <time className="shore-year">{travelPreviewContent.photoYear}</time></p>
         <span>{travelLocationByIsoCode.get("CHN")?.highlight}</span>
         <small className="ascent-guide">{travelPreviewContent.scrollHint}<ArrowDown size={15} /></small>
       </div>

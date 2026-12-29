@@ -68,7 +68,10 @@ export function JourneyPreview({ phone = false }: { phone?: boolean }) {
     <section className="reel-step" data-scene="travel" aria-label={copy.heading}>
       <figure className="phone-shore" style={sunriseStyle}>
         <img src={shoreUrl} alt="" loading="lazy" decoding="async" />
-        <figcaption>{copy.origin}<span>{travelLocationByIsoCode.get("CHN")?.highlight}</span></figcaption>
+        <figcaption>
+          <div>{copy.origin} <time className="shore-year">{copy.photoYear}</time></div>
+          <span>{travelLocationByIsoCode.get("CHN")?.highlight}</span>
+        </figcaption>
       </figure>
       <div className="travel-dock" id="interests" ref={dock}>
         <span id="globe" aria-hidden="true" />

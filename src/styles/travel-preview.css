@@ -51,6 +51,16 @@
   max-height: none;
   overscroll-behavior: auto;
 }
+.shore-year {
+  font: 400 clamp(14px, .34em, 29px)/1 var(--folio-serif);
+  letter-spacing: .035em;
+  white-space: nowrap;
+  opacity: .86;
+}
+.shore-year::before {
+  content: "·";
+  margin-right: .52em;
+}
 .travel-shore {
   position: absolute;
   inset: 0;
