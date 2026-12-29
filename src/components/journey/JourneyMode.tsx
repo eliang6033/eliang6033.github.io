@@ -33,6 +33,7 @@ import type {
   TravelLocation,
 } from "../../types/travel";
 import { loadTravelGlobe } from "../../utils/preloadJourney";
+import { HomeRoute } from "./HomeRoute";
 import { useRegionalFlight, type MapPhase } from "./useRegionalFlight";
 import { GlobeLoadingState } from "./GlobeLoadingState";
 import type { PassageStage } from "./HainanPassage";
@@ -345,6 +346,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
         {!globeFailed && !selectedLocation && <p>{phone ? "Swipe sideways to rotate · Tap to explore" : content.instructions}</p>}
       </div>}
 
+      {phone && !country && <HomeRoute />}
       <nav
         ref={directoryRef}
         className="journey-directory"

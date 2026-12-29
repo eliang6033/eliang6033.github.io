@@ -64,7 +64,8 @@ export function unfold(dialog: HTMLDialogElement, direction: Direction, done: ()
     play(inner, fade(0,1));
   } else if (surface) {
     const { paint, canvas } = surface;
-    for (const ui of atlas.querySelectorAll(".journey-frames, .journey-directory, .journey-mode__topbar, .journey-map-key")) {
+    const mode = atlas.closest(".journey-mode") ?? atlas;
+    for (const ui of mode.querySelectorAll(".journey-frames, .journey-directory, .journey-mode__topbar, .journey-map-key, .home-route")) {
       play(ui, [{ opacity: 1, easing: "ease-in-out" }, { opacity: 0, offset: .18 }]);
     }
     play(sheet, fade(.904,.937));

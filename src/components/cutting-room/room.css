@@ -100,6 +100,21 @@ dialog.cutting-room::backdrop {background:#0a100e}
 .edit-still .edit-pairs {transform-origin:0 0}
 .edit-takes .edit-match {gap:5px;color:var(--amber)}
 .edit-pairs>span:nth-child(3) img {transform-origin:right 43%;scale:1.56}
+.edit-grades {
+  position:absolute;inset:0;container-type:inline-size;display:grid;place-content:center;justify-items:center;
+  background:radial-gradient(ellipse at 50% 46%,#253b32,#111e19 62%,#080f0d);
+}
+.edit-grades-line {display:flex;font:400 8.1cqw/1 var(--display);letter-spacing:-.04em}
+.edit-grades-line span {display:flex;align-items:center;animation:expose .42s var(--ease) both}
+.edit-grades-line small {font-size:.65em;letter-spacing:-.025em}
+.edit-grades-line svg {margin:0 1.2cqw;width:4.3cqw;height:auto;color:var(--soft)}
+.edit-grades-line [data-jump=true] {color:var(--amber)}
+.edit-grades-line [data-jump=true] svg {width:10cqw;color:inherit;transform:translateY(-42%)}
+.edit-grades p {
+  display:flex;gap:.24em;align-items:center;padding-top:5cqw;font:400 4.6cqw/1.2 var(--display);
+  letter-spacing:-.03em;animation:expose .55s 1.4s var(--ease) both;
+}
+.edit-grades p::before,.edit-grades p::after {content:"";width:8cqw;height:1px;margin:0 1.2cqw;background:#ebca8d73}
 .edit-atlas {
   --gold:var(--amber);--atlas-paper:var(--light);--quiet:var(--soft);--hairline:var(--seam);
   position:absolute;inset:0;display:grid;place-items:center;grid-template:minmax(0,1fr)/minmax(0,1fr);

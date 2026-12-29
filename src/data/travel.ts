@@ -6,6 +6,13 @@ import type {
   TravelStatus,
 } from "../types/travel";
 
+// In order of arrival. Each new stop closes the preceding date range.
+export const homeStops: { place: string; chapter: string; from: number; until?: number }[] = [
+  { place: "Hainan", chapter: "Elementary School", from: 2007 },
+  { place: "San Jose", chapter: "Middle & High School", from: 2019 },
+  { place: "San Diego", chapter: "UC San Diego", from: 2024 },
+];
+
 export const travelLocations: TravelLocation[] = [
   {
     name: "China",
@@ -13,7 +20,7 @@ export const travelLocations: TravelLocation[] = [
     status: "lived",
     importance: "home",
     year: "2007–2019",
-    highlight: "Where the journey began",
+    highlight: "Home for the first 12 years of my life.",
     cities: ["Hainan"],
     description:
       "The starting point of my story and an important part of how I understand home, culture, and change.",
@@ -141,7 +148,7 @@ export const visitedCountryCodes = travelLocations.map(
 
 export const travelStats: TravelStat[] = [
   { label: "Countries Visited", value: String(visitedCountryCodes.length) },
-  { label: "Places Lived", value: "3" },
+  { label: "Places Lived", value: String(new Set(homeStops.map(stop => stop.place)).size) },
 ];
 
 export const travelStatusLabels: Record<TravelStatus, string> = {

@@ -41,6 +41,8 @@ npm run preview        # 查看刚构建的生产版，使用终端显示的地�
 
 ## 增加旅行国家、城市或地区
 
+**成长线**：在 `src/data/travel.ts` 的 `homeStops` 末尾追加一行 `{ place: "城市", chapter: "学校或经历", from: 起始年份 }` 即可。上一站的结束年份会自动更新，最后一站显示 Present；有间隔时可给上一站单独填 `until`。它与到访国家、航线各自独立。
+
 1. 在 `src/data/travel.ts` 的 `travelLocations` 添加对象。参考相邻国家填写英文名、唯一的大写三字母 `isoCode`、`year`、`coordinates`、`status` 和 `importance`。居住过（`home`）和实习过（`extended-stay`）的国家用金色，旅行到访（`visited`）的国家用蓝色。总数和分组计数自动生成，组内按英文名排序。
 2. 城市可以直接写入该国家的 `cities`，如 `["Tokyo", "Kyoto"]`。州和省不要当作城市填写。地图选中后的短记录不要求照片。
 3. 新增国家时，在 `scripts/generate-country-data.mjs` 的 `visitedIsoByNumericCode` 中补上该国的 ISO 数字码和三字母代码，运行 `npm run data:countries`，再运行 `python3 scripts/generate-travel-dots.py`。新加坡等小国如果未被网格采到，会在境内补一个点。只改分类、年份或城市无需重生成。

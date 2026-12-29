@@ -35,6 +35,7 @@ export function HainanPassage({ ready, onStage, onSettled, onFailure }: PassageP
   useLayoutEffect(() => {
     const root = layer.current!;
     const mode = root.parentElement!;
+    const homes = mode.querySelector<HTMLElement>(".home-route");
     const dock = root.closest<HTMLElement>(".travel-dock")!;
     const track = dock.parentElement!;
     const target = root.querySelector<HTMLElement>(".journey-passage")!;
@@ -89,6 +90,9 @@ export function HainanPassage({ ready, onStage, onSettled, onFailure }: PassageP
       }
       const blend = Math.max(landing, engaged);
       mode.style.setProperty("--landing", String(blend));
+      // The coastal caption gives way to the first stop. Scrub with the
+      // flights, even when the interactive globe is still loading.
+      homes?.style.setProperty("--trace", String(Math.max(engaged, ease(3.65, shot.alignAt + 1.1, t))));
       root.style.setProperty("--caption", String(1 - ease(2.69, 3.06, t)));
       root.style.setProperty("--guide", String(1 - ease(.08, .58, t)));
       photo.style.transform = `scale(${scale})`;
@@ -163,6 +167,7 @@ export function HainanPassage({ ready, onStage, onSettled, onFailure }: PassageP
       observer.disconnect();
       shot?.dispose();
       mode.style.removeProperty("--landing");
+      homes?.style.removeProperty("--trace");
     };
   }, [onStage, onSettled, onFailure]);
 

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Clapperboard, Expand, Glasses, Images, Pause, Play, Plus, RotateCcw, X } from "lucide-react";
 import { siteContent } from "../../config/siteContent";
-import { clips, reels } from "./scenes";
+import { clips, reels, schoolYears } from "./scenes";
 import { changeProjection, canThread, type Pull } from "./projection";
 import type { ChinaRegionCode } from "../../types/chinaRegion";
 import type { USAStateCode } from "../../types/usaState";
@@ -159,6 +159,24 @@ function MountainSequence({sheet,revealed,show}:{sheet:()=>HTMLElement;revealed:
   </button>;
 }
 
+function SchoolYears(){
+  return <div className="edit-grades">
+    <div className="edit-grades-line" role="img" aria-label={"Grades "+schoolYears.join(" to ")}>
+      {schoolYears.map((year,i)=>
+        <span key={year} data-jump={year===12} style={{animationDelay:i*240+"ms"}}>
+          {year===12 ?
+            <svg viewBox="0 0 48 32" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 29 C5 1 39 1 46 29 M36 23 L46 29 L47 18"/>
+            </svg> :
+            i>0 && <ArrowRight/>}
+          {year==="UCSD" ? <small>{year}</small> : year}
+        </span>
+      )}
+    </div>
+    <p>A real-life <i>jump cut.</i></p>
+  </div>;
+}
+
 function Scene({index}:{index:number}){
   const chapter=reels[index];
   const [active,setActive]=useState(0);
@@ -178,7 +196,8 @@ function Scene({index}:{index:number}){
     <div className="edit-bay" ref={bay}>
       <div className="edit-screen">
         <div className="edit-exposure" key={id==="reveal"?"distance":id}>
-          {id==="china-map"||id==="us-map" ? <RegionalCut country={id}/> :
+          {id==="school-years" ? <SchoolYears/> :
+            id==="china-map"||id==="us-map" ? <RegionalCut country={id}/> :
             clips.has(id) ? <Screening id={id}/> : id==="wipe" ? <Compare/> :
             <Still id={id} label={label+" · "+chapter.subject}/>}
         </div>

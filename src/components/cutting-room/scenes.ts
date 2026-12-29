@@ -14,6 +14,8 @@ type Chapter = {
 
 export const clips = new Set(["rule", "pronoun", "strip", "mosaic", "initial", "words", "projector", "globe", "hainan", "straight"]);
 
+export const schoolYears = [7, 8, 9, 10, 12, "UCSD"] as const;
+
 export const reels: Chapter[] = [
   {
     subject: "Opening", marker: "Prologue", cover: "emerald",
@@ -93,6 +95,11 @@ export const reels: Chapter[] = [
         title: "A closer look at the globe",
         text: "I grew up in both China and the US. Two dots on the globe didn’t say much about that. Click China or the US in Travel and the globe opens up into the provinces and states I’ve visited.",
         shots: [["china-map", "China"], ["us-map", "United States"], ["globe", "The globe"]],
+      },
+      {
+        title: "What happened to 11th grade?",
+        text: "I moved from Hainan to San Jose at 12, between sixth and seventh grade. I went straight from tenth to twelfth and started at UC San Diego five years after the move.",
+        shots: [["school-years", "Hainan → San Jose → San Diego"]],
       },
     ],
   },

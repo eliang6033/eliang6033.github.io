@@ -7,6 +7,7 @@ import { JourneyLoadBoundary } from "./JourneyLoadBoundary";
 import { JourneyLoadingShell } from "./JourneyLoadingShell";
 import { HainanPassage, landingView, type PassageStage } from "./HainanPassage";
 import { StarBackground } from "./StarBackground";
+import { HomeRoute } from "./HomeRoute";
 import "../../styles/journey-directory.css";
 
 export function JourneySession({ onClose, phone = false }: { onClose: () => void; phone?: boolean }) {
@@ -53,6 +54,7 @@ export function JourneySession({ onClose, phone = false }: { onClose: () => void
           <Journey onClose={onClose} phone={phone} settled={ready && (!passage || settled)}
             passageStage={view} initialView={landingView} onReady={onReady} />
         </Suspense>
+        {!phone && <HomeRoute />}
       </JourneyLoadBoundary>
     </div>
   );
