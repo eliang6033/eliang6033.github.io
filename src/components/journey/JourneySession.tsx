@@ -39,7 +39,7 @@ export function JourneySession({ onClose, phone = false }: { onClose: () => void
     <div ref={mode} className="journey-mode" role="region" aria-label={siteContent.journeyMode.ariaLabel}
       data-ready={ready} data-leading={view === "globe" ? undefined : view}
       data-no-passage={passage ? undefined : ""}>
-      <StarBackground />
+      <StarBackground phone={phone} />
       <JourneyLoadBoundary onClose={onClose} onRetry={() => setJourney(lazy(loadJourneyMode))}>
         {passage && <HainanPassage ready={ready} onStage={setStage} onSettled={setSettled} onFailure={skip} />}
         {view !== "globe" && (

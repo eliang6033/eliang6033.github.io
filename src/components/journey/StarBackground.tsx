@@ -1,4 +1,8 @@
-import type { CSSProperties } from "react";
+import { lazy, Suspense, type CSSProperties } from "react";
+
+// Load the extra depth only when the desktop atlas mounts. The original
+// sparse stars also serve as a fallback if the decorative layer is unavailable.
+const NightSky = lazy(() => import("./NightSky").catch(() => ({ default: () => <></> })));
 
 const stars = Array.from({ length: 42 }, (_, index) => ({
   id: index,
@@ -17,7 +21,7 @@ type StarStyle = CSSProperties & {
   "--star-duration": string;
 };
 
-export function StarBackground() {
+export function StarBackground({ phone }: { phone: boolean }) {
   return (
     <div className="star-field" aria-hidden="true">
       {stars.map((star) => {
@@ -31,6 +35,7 @@ export function StarBackground() {
 
         return <span key={star.id} style={style} />;
       })}
+      {!phone && <Suspense fallback={null}><NightSky /></Suspense>}
     </div>
   );
 }

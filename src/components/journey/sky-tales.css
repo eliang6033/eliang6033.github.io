@@ -1,0 +1,231 @@
+/* Same stationary crop as the WebGL stage, independent of the rotating globe. */
+.sky-tales {
+  position: absolute;
+  inset: max(var(--frame-space), env(safe-area-inset-top)) calc(var(--directory-width) + var(--directory-edge)) var(--note-height) 0;
+  z-index: 2;
+  container-type: size;
+  pointer-events: none;
+  color: var(--atlas-paper);
+  --gold: #f1d9a7;
+  --silver: #d1f0fb;
+  --ease: cubic-bezier(.22,.66,.19,1);
+  --width: min(64cqw, 102cqh, 545px);
+}
+.reel-plane:is([data-fold], [data-passing]) .sky-tales { display: none }
+@media (max-width: 760px), (max-height: 465px) {
+  .sky-tales { display: none }
+}
+
+.sky-pin, .sky-return {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--gold);
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.sky-pin {
+  z-index: 1;
+  translate: -50% -50%;
+  top: 22%;
+  animation: sky-rise .85s ease backwards;
+  transition: left .75s var(--ease), top .75s var(--ease), opacity .36s, visibility .36s;
+}
+.sky-pin[data-star=west] { left: clamp(9%, 50% - 55cqh, 20%) }
+.sky-pin[data-star=east] { left: clamp(80%, 50% + 55cqh, 91%); top: 24% }
+.sky-pin[data-star=frames] { left: clamp(78%, 50% + 50cqh, 88%); top: 81%; color: var(--silver) }
+.sky-pin span {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: #fffef0;
+  border-radius: 50%;
+  box-shadow: 0 0 4px 1px currentColor, 0 0 14px 3px currentColor;
+  opacity: .8;
+  transition: opacity .4s, transform .55s var(--ease);
+}
+.sky-pin span::before, .sky-pin span::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%);
+}
+.sky-pin span::after { inset: -4px; rotate: 45deg; opacity: .5 }
+.sky-pin::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(.48);
+  transition: transform .52s var(--ease), opacity .32s;
+}
+.sky-tales:not([data-open]) .sky-pin:is(:hover,:focus-visible)::before {
+  opacity: .58; transform: scale(1);
+}
+.sky-pin:is(:hover,:focus-visible) span, .sky-tales[data-open] .sky-pin span {
+  opacity: 1; transform: scale(1.48);
+}
+.sky-tales:not([data-open]):has(.sky-pin:not([data-star=frames]):hover) .sky-pin:not([data-star=frames],:hover) span {
+  transform: scale(1.25); opacity: 1;
+}
+.sky-pin[data-star=frames]::after {
+  content: ""; position: absolute; width: 2px; height: 2px; border-radius: 50%;
+  box-shadow: -18px -17px, 22px -10px, 13px 18px, -25px 8px;
+  opacity: .4; transition: opacity .4s, transform .5s var(--ease);
+}
+.sky-tales:not([data-open]) .sky-pin[data-star=frames]:hover::after { opacity: .93; transform: scale(1.35) }
+.journey-globe-stage:has(canvas:active) ~ .sky-tales .sky-pin { pointer-events: none }
+.sky-return {
+  inset: 4% 4% auto auto;
+  width: 38px; height: 38px;
+  color: var(--atlas-paper);
+  border: 1px solid var(--atlas-rule);
+  animation: sky-rise .55s ease both;
+}
+.sky-return::after { content: ""; position: absolute; top: calc(-4cqh - 1px); right: calc(-4cqw - 1px); width: 100cqw; height: 100cqh }
+.sky-return:hover { color: var(--gold) }
+.sky-illustration { position: absolute; inset: 0; pointer-events: none }
+.sky-tales[data-open=call] [data-star=frames],
+.sky-tales[data-open=frames] .sky-pin:not([data-star=frames]) { opacity: 0; visibility: hidden; pointer-events: none }
+.sky-tales[data-open] [data-star=frames]::after { opacity: 0 }
+.sky-tales[data-open=frames] [data-star=frames] { top: calc(45% - var(--width) * .12615); left: 50%; color: var(--gold) }
+.sky-tales[data-open=call] [data-star=west] { top: 28%; left: 26% }
+.sky-tales[data-open=call] [data-star=east] { top: 28%; left: 74% }
+.sky-caption {
+  position: absolute;
+  width: 100%;
+  text-align: center;
+  top: 71%;
+  color: var(--atlas-paper);
+  font: 400 clamp(21px,min(4.3cqw,6.4cqh),36px)/1.23 var(--folio-serif);
+  letter-spacing: -.026em;
+  text-shadow: 0 1px 12px #061915;
+  animation: sky-line .85s 1.45s var(--ease) both;
+}
+.sky-caption em { color: var(--gold); font-synthesis: style }
+@keyframes sky-rise { from { opacity: 0 } }
+@keyframes sky-line { from { opacity: 0; transform: translateY(8px) } }
+
+/* Let the sky take the foreground, keeping the same slowly lit meridian
+   behind the drawings. Nothing is mounted over the directory. */
+.reel-plane:not([data-fold]) .atlas-scene:has(.sky-tales) .journey-globe-stage { transition: opacity .65s ease }
+.atlas-scene:has(.sky-tales[data-open=call]) .journey-globe-stage { opacity: .16 }
+.atlas-scene:has(.sky-tales[data-open=frames]) .journey-globe-stage { opacity: .085 }
+.atlas-scene:has(.sky-tales[data-open]) :is(.journey-map-key, .journey-frames, .journey-directory),
+.atlas-scene:has(.sky-tales[data-open]) ~ .home-route { opacity: .38 }
+.atlas-scene:has(.sky-tales[data-open]) :is(.journey-frames, .journey-directory):is(:hover,:focus-within) { opacity: 1 }
+.atlas-scene:has(.sky-tales) .journey-frames { transition: opacity .42s }
+.atlas-scene:has(.sky-tales[data-open]) .scene-tooltip { display: none }
+
+.pacific-wire {
+  position: absolute;
+  left: 26%;
+  width: 48%;
+  height: 14%;
+  top: 14%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--gold);
+  stroke-linecap: round;
+}
+.pacific[data-from=east] .pacific-wire { transform: scaleX(-1) }
+.pacific-wire path {
+  stroke-width: 1.15;
+  stroke-dasharray: 1;
+  opacity: .55;
+  animation: sky-join .96s .46s ease-in-out both;
+}
+.pacific-wire path + path {
+  stroke: #fff8da;
+  stroke-width: 2;
+  stroke-dasharray: .023 1;
+  opacity: 0;
+  filter: drop-shadow(0 0 4px #f9df92);
+  animation: sky-signal .96s .46s ease-in-out both;
+}
+.pacific-city {
+  position: absolute;
+  top: 34%;
+  left: 26%;
+  translate: -50% 0;
+  white-space: nowrap;
+  text-align: center;
+  text-shadow: 0 1px 10px #071514;
+  animation: sky-line .7s .44s var(--ease) both;
+}
+.pacific-city + .pacific-city { left: 74% }
+.pacific[data-from=east] .pacific-city:first-of-type,
+.pacific[data-from=west] .pacific-city + .pacific-city { animation-delay: 1.08s }
+.pacific-city span { font: 400 clamp(16px,min(3.3cqw,5cqh),26px)/1.1 var(--folio-serif); color: var(--gold) }
+.pacific-city strong {
+  display: block;
+  margin: .16em auto .13em;
+  font: 400 clamp(24px,min(6.6cqw,10.8cqh),62px)/1.1 var(--folio-serif);
+  letter-spacing: -.035em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.pacific-city small { font-size: clamp(12px,1.95cqw,16px); letter-spacing: .055em; color: #cedbd6 }
+.sky-spectacles {
+  position: absolute;
+  top: 45%; left: 50%;
+  translate: -50% -50%;
+  width: var(--width);
+  overflow: visible;
+  color: var(--silver);
+}
+.spectacle-wire path {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-dasharray: 1;
+  animation: sky-join 1.65s .84s linear both;
+}
+.spectacle-wire .spectacle-bridge {
+  color: var(--gold); stroke-width: 2.4;
+  animation-duration: .24s; animation-delay: .6s;
+}
+.spectacle-wire .spectacle-rim { opacity: .85 }
+.spectacle-wire .spectacle-brow { opacity: .43; animation-duration: .85s; animation-delay: 1.52s }
+.spectacle-wire .spectacle-tracer {
+  stroke-dasharray: .039 1;
+  stroke-width: 2.8;
+  color: white;
+  opacity: 0;
+  animation-name: sky-signal;
+}
+.spectacle-glass { animation: sky-rise 1.1s 1.88s ease both }
+.spectacle-dust { animation: sky-gather .92s calc(var(--arrival) * .42 - .25s) var(--ease) both }
+.spectacle-light { animation: sky-light .85s var(--arrival) ease-out both }
+.spectacle-studs { color: var(--gold); animation: sky-rise .58s 2.28s both }
+.sky-spectacles + .sky-caption { top: calc(45% + var(--width) * .235 + 5cqh); animation-delay: 2.48s }
+@keyframes sky-gather {
+  from { transform: var(--drift); opacity: 0 }
+  33% { opacity: .72 }
+  to { opacity: 1; transform: translate(0,0) }
+}
+@keyframes sky-light {
+  0% { opacity: 0 }
+  21% { opacity: 1 }
+  100% { opacity: .7 }
+}
+@keyframes sky-join { from { stroke-dashoffset: 1; opacity: 0 } to { stroke-dashoffset: 0 } }
+@keyframes sky-signal {
+  0% { stroke-dashoffset: .04; opacity: 0 }
+  8%, 90% { opacity: 1 }
+  100% { stroke-dashoffset: -1; opacity: 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky-tales *, .sky-tales *::before, .sky-tales *::after,
+  .atlas-scene:has(.sky-tales) :is(.journey-globe-stage,.journey-frames,.journey-directory) {
+    animation: none !important; transition: none !important;
+  }
+}

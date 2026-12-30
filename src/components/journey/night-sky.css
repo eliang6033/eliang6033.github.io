@@ -1,0 +1,30 @@
+.night-sky {
+  position: absolute;
+  inset: 0 calc(var(--directory-width) + var(--directory-edge)) 0 0;
+  pointer-events: none;
+}
+.night-sky > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.night-sky i {
+  position: absolute;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  background: #e5f7f5;
+  color: #8fc9da;
+  box-shadow: 0 0 1em .18em currentColor, 0 0 4em .46em currentColor;
+  opacity: .78;
+}
+.night-sky i:nth-child(3n + 1) { color: #edca89; background: #fff1cb; }
+.journey-mode:has(.atlas-scene:not([data-phase="globe"])) .night-sky { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .night-sky { transition: opacity .55s ease; }
+  .night-sky > :not(:first-child) { transition: transform .95s cubic-bezier(.16,.65,.28,1); }
+}
+@media (max-width: 760px) {
+  .night-sky { display: none; }
+}

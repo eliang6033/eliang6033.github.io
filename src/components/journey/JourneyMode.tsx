@@ -42,6 +42,7 @@ import type { PhotoTarget } from "./TravelAlbum";
 import { prepareStock, type Stock } from "./frameStock";
 
 const TravelGlobe = lazy(loadTravelGlobe);
+const SkyTales = lazy(() => import("./SkyTales").catch(() => ({ default: () => <></> })));
 // A missing decorative layer should never send the atlas to its error screen.
 const PhoneDepartures = lazy(() => import("./PhoneDepartures").catch(() => ({ default: () => <></> })));
 const loadChinaRegionalMode = () => import("./china/ChinaRegionalMode");
@@ -314,6 +315,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
     );
   }, []);
 
+  const browsing = passageStage === "globe" && !directoryOpen && !albumView && !loading && !unavailableCountry;
   const frames = (
     <button type="button" className="favorite-frames" aria-haspopup="dialog"
       aria-busy={loading === "loading"} onClick={openAlbum}>
@@ -434,7 +436,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
               <TravelGlobe
                 globeRef={globeRef}
                 behindPassage={passageStage === "shore" || covered}
-                idle={settled && passageStage === "globe" && !directoryOpen && !albumView && !loading && !unavailableCountry}
+                idle={settled && browsing}
                 photoTarget={target}
                 phase={phase}
                 initialView={initialView}
@@ -453,6 +455,10 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
             engaged={!!(selectedLocation || target || albumView || loading || unavailableCountry || country)} />
         </Suspense>}
       </div>
+
+      {!phone && browsing && phase === "globe" && !globeFailed && !selectedLocation && !target && (
+        <Suspense fallback={null}><SkyTales /></Suspense>
+      )}
 
       {albumView && <albumView.Album stock={albumView.stock} onCovered={setCovered} onReturn={returnToAtlas} onClose={() => setAlbum(undefined)}
         onError={albumError} globe={globeFailed ? undefined : globeRef.current}/>}
