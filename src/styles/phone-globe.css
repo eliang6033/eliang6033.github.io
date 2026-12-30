@@ -229,11 +229,11 @@
 
 /* The desktop regional view locks the document. Here it replaces just the
    globe and directory, and the next section stays reachable in one swipe. */
-html:has(#site[data-phone] .china-regional-stage):not(:has(.atlas-album[open])) {
+html:has(#site[data-phone] .china-regional-stage):not(:has(.atlas-album[open], .hainan-facts[open])) {
   overflow: visible;
   overscroll-behavior: auto;
 }
-html:has(#site[data-phone] .china-regional-stage):not(:has(.atlas-album[open])) body { overflow: visible; overflow-x: clip; }
+html:has(#site[data-phone] .china-regional-stage):not(:has(.atlas-album[open], .hainan-facts[open])) body { overflow: visible; overflow-x: clip; }
 #site[data-phone] .atlas-scene:not([data-phase="globe"]) .journey-directory { display: none; }
 #site[data-phone] .atlas-scene:not([data-phase="globe"]) .journey-globe-stage { position: absolute; width: 100%; }
 #site[data-phone] .china-regional-stage { position: relative; }

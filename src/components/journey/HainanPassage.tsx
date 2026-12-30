@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
 import { ArrowDown } from "lucide-react";
-import { travelLocationByIsoCode } from "../../data/travel";
 import { travelPreviewContent } from "../../data/travelPreviewContent";
 import { prepareAscent, shoreUrl } from "../../utils/preloadJourney";
 import { GlobeLoadingState } from "./GlobeLoadingState";
+import { HainanCaption } from "./HainanCaption";
 import { photoHandoff, startZoom } from "./sunrise";
 
 export const landingView = { lat: 26, lng: 113 };
@@ -96,6 +96,7 @@ export function HainanPassage({ ready, onStage, onSettled, onFailure }: PassageP
       // flights, even when the interactive globe is still loading.
       homes?.style.setProperty("--trace", String(Math.max(engaged, ease(3.65, shot.alignAt + 1.1, t))));
       root.style.setProperty("--caption", String(1 - ease(2.69, 3.06, t)));
+      root.toggleAttribute("data-at-shore", t < 3.06);
       root.style.setProperty("--guide", String(1 - ease(.08, .58, t)));
       photo.style.transform = `scale(${scale})`;
       photo.style.opacity = decoded ? String(1 - ease(1, photoHandoff, t)) : "0";
@@ -174,15 +175,14 @@ export function HainanPassage({ ready, onStage, onSettled, onFailure }: PassageP
   }, [onStage, onSettled, onFailure]);
 
   return (
-    <div className="ascent" aria-hidden="true" ref={layer} data-waiting="">
+    <div className="ascent" ref={layer} data-waiting="">
       <GlobeLoadingState />
       <div className="journey-passage" />
       <canvas className="ascent-film" />
       <img className="ascent-shore" src={shoreUrl} alt="" decoding="async" draggable={false} />
       <canvas className="ascent-routes" />
       <div className="ascent-location">
-        <p>{travelPreviewContent.origin}</p>
-        <span>{travelLocationByIsoCode.get("CHN")?.highlight}</span>
+        <HainanCaption />
         <small className="ascent-guide">{travelPreviewContent.scrollHint}<ArrowDown size={15} /></small>
       </div>
     </div>

@@ -1,0 +1,308 @@
+/* A small print rather than a second line of UI on the photograph. */
+.facts-trigger {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  width: clamp(156px, min(15.2vw, 28svh), 222px);
+  aspect-ratio: 9/5;
+  margin: 0 0 clamp(23px, 4.4svh, 52px) .3vw;
+  transform: rotate(-6deg);
+  box-shadow: 0 1px #bca781, 0 3px 4px #23160e4d, 0 13px 21px -6px #21190fc2;
+  text-shadow: none;
+}
+.postcard-art { display: block; width: 100%; height: 100%; }
+/* A small static tile, shared by the illustration and the writing paper. */
+:is(.facts-trigger, .turn-print, .hainan-paper)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75 .52' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath filter='url(%23p)' opacity='.85' d='M0 0h120v120H0z'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+  opacity: .44;
+}
+.hainan-paper::before { opacity: .22; }
+.facts-trigger:focus-visible { outline: 2px solid #fff4cf; outline-offset: 5px; }
+.ascent:not([data-at-shore]) .ascent-location,
+.reel-plane:is([data-passing], [data-coast]) .facts-trigger { visibility: hidden; }
+.ascent[data-at-shore] { overflow: clip; }
+.phone-shore .facts-trigger, .ascent-location .facts-trigger {
+  /* The 3D motion follows this real button, including its angle on hover. */
+  transition: transform .54s var(--ease), box-shadow .54s var(--ease);
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .facts-trigger:hover {
+    transform: translateY(-5px) rotate(-1.8deg) scale(1.065);
+    box-shadow: 0 1px #c0ad8e,0 6px 7px #16170f30,0 23px 29px -10px #151509ac;
+  }
+}
+.phone-shore .facts-trigger {
+  width: clamp(122px, 36vw, 157px);
+  margin: 0 0 clamp(17px, 2.8svh, 26px) 4px;
+}
+.phone-shore figcaption > p { font: inherit; letter-spacing: inherit; }
+@media (max-height: 575px) {
+  .facts-trigger { width: 127px; margin-bottom: 18px; }
+  .phone-shore .facts-trigger { width: 113px; margin-bottom: 14px; }
+}
+.phone-coast { position: relative; }
+.shore-stop {
+  position: absolute;
+  bottom: 0;
+  height: var(--plate-height, 42svh);
+  scroll-margin-top: -18px;
+}
+@media screen and (orientation:portrait) and (min-height:540px) and (prefers-reduced-motion:no-preference) {
+  .phone-coast-stage:not([data-at-shore]) .facts-trigger { visibility: hidden; }
+}
+
+/* Leave the actual sunrise in view to the right of the postcard. */
+html:has(.hainan-facts[open]) { overflow: hidden; overscroll-behavior: none; }
+body:has(.hainan-facts[open]) { overflow: clip; }
+.facts-trigger:has(~ .hainan-facts[open]),
+.facts-trigger:has(~ .hainan-facts[open]:not([data-returning])) ~ :is(p,span,small) { opacity: 0; }
+dialog.hainan-facts {
+  --postcard: #faf6e9;
+  --stamp: #37664f;
+  inset: 0;
+  width: min(560px, 86vw);
+  max-width: none;
+  max-height: 88dvh;
+  margin: auto auto auto 7vw;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: var(--ink);
+  text-shadow: none;
+  letter-spacing: normal;
+  font: 400 16px/1.48 var(--folio-sans);
+}
+.hainan-facts::backdrop { background: linear-gradient(90deg, #061d1875, #10252017); }
+.turn-print, .hainan-paper {
+  backface-visibility: hidden;
+  box-shadow: 0 1px #bcab87, 0 18px 74px #041b174a, 0 1px 5px #10282029;
+}
+.turn-print {
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 9/5;
+  top: 50%;
+  translate: 0 -50%;
+  transform: rotateY(180deg);
+  pointer-events: none;
+}
+.hainan-paper {
+  position: relative;
+  max-height: inherit;
+  background: linear-gradient(140deg, #e7eddf75, transparent 60%), var(--postcard);
+}
+.facts-content {
+  display: flex;
+  flex-direction: column;
+  height: 514px;
+  max-height: inherit;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 27px 35px 31px;
+}
+.facts-close {
+  position: absolute;
+  z-index: 2;
+  right: 10px;
+  top: 10px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: #40584a;
+}
+.facts-close:hover { color: #10251e; }
+.facts-close:focus-visible { outline: 2px solid var(--stamp); outline-offset: -5px; }
+.facts-head {
+  display: flex;
+  gap: 19px;
+  align-items: center;
+  color: var(--forest);
+  padding-right: 34px;
+}
+.facts-head::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #2c513b4a;
+}
+.facts-head h2 { font: 400 36px/1 var(--folio-serif); letter-spacing: -.05em; }
+.facts-head i { color: var(--stamp); }
+.facts-count {
+  order: 1;
+  color: #6b7467;
+  font: 400 15px/1 var(--folio-serif);
+  letter-spacing: .06em;
+  font-variant-numeric: tabular-nums;
+}
+.facts-count b { color: var(--stamp); font: italic 22px/1 var(--folio-serif); }
+.facts-scene {
+  flex: 1 0 auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 29px 0 20px;
+}
+.facts-stamp {
+  position: relative;
+  width: 162px;
+  transform: rotate(-5deg);
+  filter: drop-shadow(0 2px 1px #563e1d38);
+}
+.island-stamp {
+  width: 100%;
+  display: block;
+}
+.island-stamp .uninked { clip-path: inset(0); }
+[data-revealed="true"] .uninked { clip-path: inset(0 0 0 100%); }
+.haikou-postmark {
+  width: 128px;
+  position: absolute;
+  left: 71%;
+  top: 25%;
+  transform: rotate(18deg);
+  color: #2c5848;
+  opacity: .87;
+}
+.facts-message {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  max-width: 100%;
+  padding-top: 20px;
+  color: #203b31;
+}
+.facts-message h3 {
+  font: 400 34px/1.12 var(--folio-serif);
+  letter-spacing: -.038em;
+  text-wrap: balance;
+}
+.facts-message p {
+  max-width: 420px;
+  margin: 12px auto 0;
+  text-wrap: balance;
+  color: #405449;
+}
+.facts-message em { display:block; color: #2e624b; margin-top: 9px; font: italic 18px/1.3 var(--folio-serif); }
+.facts-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  position: relative;
+}
+.facts-actions button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font: 500 15px/1.15 var(--folio-sans);
+}
+.facts-actions .fact-back { position: absolute; left: 0; color: #466556; }
+.facts-actions .fact-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+.facts-actions .fact-action {
+  min-width: 115px;
+  border: 1px solid #2b5745;
+  background: #24523e;
+  color: #fff9e7;
+  padding: 0 20px;
+  border-radius: 3px;
+}
+.facts-actions .fact-action + .fact-action { background: transparent; color: #24523e; }
+@media (hover:hover) {
+  .facts-actions .fact-action:hover { background: #15372a; color: #fff9e7; }
+}
+@media (max-width: 780px) {
+  dialog.hainan-facts { margin: auto; width: min(530px, 92vw); max-height: 90dvh; }
+  .hainan-facts::backdrop { background: #061d188a; }
+  .facts-close { top: 3px; right: 2px; }
+  .facts-head { gap: 12px; padding-right: 30px; }
+  .facts-head h2 { font-size: 30px; }
+  .facts-content { height: 521px; padding: 20px clamp(17px, 5vw, 32px) 26px; }
+  .facts-stamp { width: 136px; }
+  .haikou-postmark { width: 97px; }
+  .facts-message h3 { font-size: clamp(26px, 7vw, 31px); }
+  .facts-message p { font-size: 15px; line-height: 1.4; }
+  .facts-message em { font-size: 17px; }
+}
+@media (max-width: 500px) {
+  .facts-actions:has(.fact-back) { justify-content: flex-end; gap: 8px; }
+  .facts-actions .fact-action { min-width: clamp(81px, 25vw, 111px); padding: 0 12px; }
+  .facts-actions .fact-action:only-child { min-width: 128px; }
+}
+@media (max-height: 600px), (max-width: 359px) {
+  .facts-stamp { width: 115px; }
+  .facts-scene { padding: 19px 0 16px; }
+  .facts-message { padding-top: 16px; }
+  .facts-message h3 { font-size: 25px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .facts-scene { animation: place-stamp .38s var(--ease); }
+  .facts-message > div { animation: print-line .34s var(--ease); }
+  .island-stamp .uninked { transition: clip-path .52s var(--ease); }
+  .haikou-postmark { animation: hand-cancel .36s .26s var(--ease) both; }
+  @keyframes place-stamp { from { opacity: 0; transform: translateX(9px); } }
+  @keyframes print-line { from { opacity: 0; transform: translateY(5px); } }
+  @keyframes hand-cancel {
+    from { opacity: 0; transform: translate(4px, -6px) rotate(14deg) scale(1.25); }
+    62% { opacity: .94; transform: rotate(18deg) scale(.97); }
+  }
+  .reel-plane:not([data-passing], [data-coast]) .ascent[data-at-shore] .facts-trigger,
+  .phone-coast-stage[data-at-shore] .facts-trigger {
+    --breeze: running;
+    animation: print-arrives .46s ease-out;
+  }
+  @keyframes print-arrives { from { opacity: 0; } }
+  .facts-trigger:has(~ .hainan-facts[open]) .postcard-art,
+  .facts-trigger:has(~ .hainan-facts[open])::after { --breeze: paused; }
+  .palm-frond {
+    transform-origin: 0 0;
+    animation: leaf-breeze 8.4s ease-in-out infinite;
+    animation-play-state: var(--breeze, paused);
+  }
+  @keyframes leaf-breeze {
+    0%, 38%, 100% { transform: rotate(0); }
+    13% { transform: rotate(-2.7deg); }
+    26% { transform: rotate(.9deg); }
+    73% { transform: rotate(-1.6deg); }
+  }
+  /* The cut and the turned lip meet on the same 45-degree fold. */
+  .facts-trigger::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 9%;
+    aspect-ratio: 1;
+    background: linear-gradient(135deg,#c0a77c, #fff8e4 36%, #d0be99);
+    clip-path: polygon(0 0,100% 0,0 100%);
+    transform-origin: right bottom;
+    transform: scale(0);
+    animation: paper-lip 8.4s ease-in-out infinite;
+  }
+  .facts-trigger .postcard-art { animation: paper-edge 8.4s ease-in-out infinite; }
+  .facts-trigger .postcard-art, .facts-trigger::after { animation-play-state: var(--breeze, paused); }
+  @keyframes paper-edge {
+    0%, 32%, 100% { clip-path: polygon(0 0,100% 0,100% 100%,100% 100%,0 100%); }
+    14% { clip-path: polygon(0 0,100% 0,100% 83.8%,91% 100%,0 100%); }
+  }
+  @keyframes paper-lip {
+    0%, 32%, 100% { transform: scale(0); }
+    14% { transform: scale(1); }
+  }
+  .facts-trigger ~ :is(p,span) { transition: opacity .28s ease; }
+  .hainan-facts[open]::backdrop { animation: ink-wash .54s ease both; }
+  .hainan-facts[data-returning]::backdrop { animation: postcard-out .5s ease both; }
+  @keyframes postcard-out { to { opacity: 0; } }
+}

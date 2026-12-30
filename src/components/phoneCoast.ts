@@ -69,6 +69,7 @@ export function phoneCoast(site: HTMLElement) {
       aperture.setAttribute("stroke-width", String(cap * (.04 * fill + .15 * push)));
     } else registration = undefined;
     stage.toggleAttribute("data-aperture", mask);
+    stage.toggleAttribute("data-at-shore", p >= .94);
     const ink = (key: string, value: number) => stage.style.setProperty(key, value.toFixed(4));
     ink("--parting", between(.07, .265));
     ink("--dye", 1 - between(.095, .38));
@@ -84,6 +85,7 @@ export function phoneCoast(site: HTMLElement) {
       header.style.removeProperty("--coast-dusk");
       track.style.removeProperty("--dusk");
       stage.removeAttribute("data-aperture");
+      stage.removeAttribute("data-at-shore");
       for (const key of ["--parting", "--dye", "--paper-veil", "--land", "--dolly"]) {
         stage.style.removeProperty(key);
       }

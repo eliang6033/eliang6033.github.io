@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { travelPreviewContent as copy } from "../data/travelPreviewContent";
-import { travelLocationByIsoCode } from "../data/travel";
+import { HainanCaption } from "./journey/HainanCaption";
 import { preloadJourneyExperience, shoreUrl } from "../utils/preloadJourney";
 import { JourneySession } from "./journey/JourneySession";
 import { Chapter } from "./Chapter";
@@ -68,11 +68,12 @@ export function JourneyPreview({ phone = false }: { phone?: boolean }) {
   if (phone) return (
     <section className="reel-step" data-scene="travel" id="interests" aria-label={copy.heading}>
       <div className="phone-coast">
+        <span className="shore-stop" id="hainan" aria-hidden="true" />
         <div className="phone-coast-stage">
           <Chapter name="travel" />
           <figure className="phone-shore" style={sunriseStyle}>
             <img src={shoreUrl} alt="" loading="lazy" decoding="async" />
-            <figcaption>{copy.origin}<span>{travelLocationByIsoCode.get("CHN")?.highlight}</span></figcaption>
+            <figcaption><HainanCaption /></figcaption>
           </figure>
         </div>
       </div>
@@ -84,7 +85,7 @@ export function JourneyPreview({ phone = false }: { phone?: boolean }) {
   );
 
   return (
-    <section className="reel-step" data-scene="travel" aria-label={copy.heading}>
+    <section className="reel-step" id="hainan" data-scene="travel" aria-label={copy.heading}>
       <span id="interests" className="travel-title-anchor" aria-hidden="true" />
       <span id="globe" aria-hidden="true" />
       <div className="travel-dock" ref={dock} style={sunriseStyle}>

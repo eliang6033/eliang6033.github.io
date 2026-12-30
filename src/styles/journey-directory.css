@@ -64,7 +64,7 @@
   opacity: var(--caption);
   transition: none;
 }
-.ascent-location p {
+.ascent-location > p {
   font: 400 clamp(43px,5.8vw,96px)/1.05 var(--folio-serif);
   letter-spacing: -.048em;
   transform: translateY(calc(12px * (1 - var(--caption))));
