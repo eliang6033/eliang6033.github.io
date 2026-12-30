@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import type { GlobeMethods } from "react-globe.gl";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { useReducedMotionPreference } from "../../hooks/useReducedMotionPreference";
 import { SpectacleStars } from "./SpectacleStars";
+import { hainan, california, usePacificOrbit } from "./pacificOrbit";
 import "./sky-tales.css";
 
 const stars = [
-  ["west", "California and Hainan · local times"],
-  ["east", "Hainan and California · local times"],
+  ["west", "Hainan and California · local times"],
+  ["east", "California and Hainan · local times"],
   ["frames", "Trace a familiar constellation"],
 ] as const;
 type Star = typeof stars[number][0];
@@ -15,10 +17,18 @@ type Star = typeof stars[number][0];
 function clock(timeZone: string) {
   const day = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long" });
   const time = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit", hour12: true });
-  return (now: Date) => ({ day: day.format(now), time: time.format(now) });
+  return (now: Date) => {
+    const [digits, period] = time.format(now).split(/\s+/);
+    return { day: day.format(now), digits, period };
+  };
 }
-const california = clock("America/Los_Angeles");
-const hainan = clock("Asia/Shanghai");
+const californiaTime = clock("America/Los_Angeles");
+const hainanTime = clock("Asia/Shanghai");
+const anchors = {
+  "--hx": hainan.x, "--hy": hainan.y,
+  "--cx": california.x, "--cy": california.y,
+} as CSSProperties;
+const coordinate = (point: typeof hainan) => `${point.x * 1000} ${point.y * 1000}`;
 
 function Pacific({ from }: { from: Star }) {
   const [now, setNow] = useState(() => new Date());
@@ -37,18 +47,20 @@ function Pacific({ from }: { from: Star }) {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
-  const west = california(now), east = hainan(now);
+  const west = hainanTime(now), east = californiaTime(now);
+  const [a, b] = from === "west" ? [hainan, california] : [california, hainan];
+  const path = `M${coordinate(a)} Q0 -338 ${coordinate(b)}`;
   return (
     <div className="pacific" data-from={from}>
-      <svg className="pacific-wire" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 80 Q200 -64 400 80" pathLength="1" />
-        <path d="M0 80 Q200 -64 400 80" pathLength="1" />
+      <svg className="pacific-wire" viewBox="-500 -500 1000 1000" aria-hidden="true">
+        <path d={path} pathLength="1" />
+        <path d={path} pathLength="1" />
       </svg>
       <div className="pacific-city">
-        <span>California</span><strong>{west.time}</strong><small>{west.day}</small>
+        <span>Hainan</span><strong>{west.digits} <b>{west.period}</b></strong><small>{west.day}</small>
       </div>
       <div className="pacific-city">
-        <span>Hainan</span><strong>{east.time}</strong><small>{east.day}</small>
+        <span>California</span><strong>{east.digits} <b>{east.period}</b></strong><small>{east.day}</small>
       </div>
       <p className="sky-caption">{west.day !== east.day
         ? <>Sometimes, when I call home,<br />I’m calling <em>tomorrow.</em></>
@@ -58,15 +70,20 @@ function Pacific({ from }: { from: Star }) {
   );
 }
 
-export default function SkyTales() {
+export default function SkyTales({ globeRef, visible }: {
+  globeRef: RefObject<GlobeMethods | undefined>;
+  visible: boolean;
+}) {
   const [star, setStar] = useState<Star | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const reduced = useReducedMotionPreference();
   const tale = star === "frames" ? "frames" : star ? "call" : undefined;
+  const arrived = usePacificOrbit(globeRef, root, visible && tale === "call", reduced);
 
   useEffect(() => {
     if (!star) return;
+    if (!visible) { setStar(null); return; }
     function close() { setStar(null); }
     function outside(event: PointerEvent) {
       if (event.target instanceof Node && !root.current?.contains(event.target)) close();
@@ -85,10 +102,10 @@ export default function SkyTales() {
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape, true);
     };
-  }, [star]);
+  }, [star, visible]);
 
   return (
-    <div ref={root} className="sky-tales" data-open={tale}
+    <div ref={root} className="sky-tales" hidden={!visible} data-open={visible ? tale : undefined} style={anchors}
       onBlur={event => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setStar(null);
       }}>
@@ -104,7 +121,7 @@ export default function SkyTales() {
       ))}
       <div aria-live="polite" aria-atomic="true">
         <AnimatePresence>
-          {tale && <motion.div key={tale} className="sky-illustration"
+          {(arrived || tale === "frames") && <motion.div key={tale} className="sky-illustration"
             initial={false} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .32 }}>
             {tale === "call" ? <Pacific from={star!} /> : <SpectacleStars />}
           </motion.div>}

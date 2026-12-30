@@ -55,14 +55,25 @@ function regionalMapCode(location: TravelLocation | null) {
   if (location?.isoCode === "USA") return "USA";
 }
 
-function RegionalMapLabel({ location }: { location: TravelLocation }) {
+// The directory and the globe share the same two detail-map destinations.
+const mapHints = travelLocations.flatMap(location => {
   const country = regionalMapCode(location);
-  if (!country) return null;
+  if (!country) return [];
   const copy = siteContent.journeyMode;
   const label = country === "CHN"
-    ? copy.provincesVisited(chinaRegions.length)
-    : copy.statesVisited(usaStates.length);
-  return <span className="atlas-map-label">{label} <span aria-hidden="true">›</span></span>;
+    ? copy.provinceCount(chinaRegions.length)
+    : copy.stateCount(usaStates.length);
+  return [{ ...location.coordinates, country, label }];
+});
+
+function RegionalMapLabel({ location }: { location: TravelLocation }) {
+  const hint = mapHints.find(item => item.country === location.isoCode);
+  if (!hint) return null;
+  return (
+    <span className="atlas-map-label">
+      {hint.label}<span className="atlas-map-verb"> visited</span> <span aria-hidden="true">›</span>
+    </span>
+  );
 }
 
 // Keep the directory and both regional maps usable if a renderer/chunk cannot initialize.
@@ -316,6 +327,12 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
   }, []);
 
   const browsing = passageStage === "globe" && !directoryOpen && !albumView && !loading && !unavailableCountry;
+  // Load the stars only on the first visit. Keep their camera alive while the
+  // flight film covers the globe, so scrolling away cannot strand it mid-turn.
+  const [skyLoaded, setSkyLoaded] = useState(false);
+  useEffect(() => {
+    if (!phone && browsing) setSkyLoaded(true);
+  }, [phone, browsing]);
   const frames = (
     <button type="button" className="favorite-frames" aria-haspopup="dialog"
       aria-busy={loading === "loading"} onClick={openAlbum}>
@@ -437,6 +454,7 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
                 globeRef={globeRef}
                 behindPassage={passageStage === "shore" || covered}
                 idle={settled && browsing}
+                mapHints={phone ? undefined : mapHints}
                 photoTarget={target}
                 phase={phase}
                 initialView={initialView}
@@ -456,8 +474,8 @@ export default memo(function JourneyMode({ onClose, onReady, initialView, passag
         </Suspense>}
       </div>
 
-      {!phone && browsing && phase === "globe" && !globeFailed && !selectedLocation && !target && (
-        <Suspense fallback={null}><SkyTales /></Suspense>
+      {!phone && skyLoaded && phase === "globe" && !globeFailed && !selectedLocation && !target && (
+        <Suspense fallback={null}><SkyTales globeRef={globeRef} visible={browsing} /></Suspense>
       )}
 
       {albumView && <albumView.Album stock={albumView.stock} onCovered={setCovered} onReturn={returnToAtlas} onClose={() => setAlbum(undefined)}

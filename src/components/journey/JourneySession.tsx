@@ -9,6 +9,7 @@ import { HainanPassage, landingView, type PassageStage } from "./HainanPassage";
 import { StarBackground } from "./StarBackground";
 import { HomeRoute } from "./HomeRoute";
 import "../../styles/journey-directory.css";
+import "../../styles/journey-directory-desktop.css";
 
 export function JourneySession({ onClose, phone = false }: { onClose: () => void; phone?: boolean }) {
   const [Journey, setJourney] = useState(() => lazy(loadJourneyMode));

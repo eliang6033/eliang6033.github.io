@@ -35,6 +35,7 @@ import type { PhotoTarget } from "./TravelAlbum";
 
 interface TravelGlobeProps {
   idle: boolean;
+  mapHints?: Array<TravelLocation["coordinates"] & { country: string; label: string }>;
   photoTarget: PhotoTarget | null;
   behindPassage: boolean;
   globeRef: MutableRefObject<GlobeMethods | undefined>;
@@ -102,6 +103,7 @@ function escapeHtml(value: string) {
 
 export function TravelGlobe({
   idle,
+  mapHints,
   photoTarget,
   behindPassage,
   globeRef,
@@ -136,8 +138,10 @@ export function TravelGlobe({
   const sunrise = useRef<ReturnType<typeof orbitalSunrise>>();
   const marker = useMemo(() => {
     const point = photoTarget ?? selectedLocation?.coordinates;
-    return point && phase === "globe" ? [point] : [];
-  }, [selectedLocation, photoTarget, phase]);
+    if (phase !== "globe") return [];
+    if (point) return [point];
+    return idle && mapHints ? mapHints : [];
+  }, [selectedLocation, photoTarget, phase, idle, mapHints]);
 
   useEffect(
     () => () => {
@@ -316,7 +320,9 @@ export function TravelGlobe({
     const location = getLocation(feature);
     if (!location) return "";
 
-    return `<div class="globe-label"><strong>${escapeHtml(location.name)}</strong><span>${travelMapContent.countryLabelSeparator} ${escapeHtml(location.year)}</span></div>`;
+    const hint = mapHints?.find(item => item.country === location.isoCode);
+    const action = hint ? `<small class="regional-action" hidden>Explore ${escapeHtml(hint.label)} ›</small>` : "";
+    return `<div class="globe-label"><strong>${escapeHtml(location.name)}</strong><span>${travelMapContent.countryLabelSeparator} ${escapeHtml(location.year)}</span>${action}</div>`;
   };
 
   const selectCountry = (feature: CountryFeature) => {
@@ -346,6 +352,13 @@ export function TravelGlobe({
 
   const createMarker = useCallback((datum: object) => {
     const point = document.createElement("span");
+    point.setAttribute("aria-hidden", "true");
+    if ("label" in datum && "country" in datum) {
+      point.className = "regional-beacon";
+      point.dataset.map = String(datum.country);
+      point.hidden = true;
+      return point;
+    }
     point.className = "current-marker";
     if ("title" in datum) {
       point.classList.add("photo-marker");
@@ -353,7 +366,6 @@ export function TravelGlobe({
       label.textContent = String(datum.title);
       point.append(label);
     }
-    point.setAttribute("aria-hidden", "true");
     return point;
   }, []);
   const updateMarkerVisibility = useCallback((element: HTMLElement, visible: boolean) => {
@@ -362,6 +374,7 @@ export function TravelGlobe({
 
   return (
     <div className="travel-globe" ref={containerRef} data-tier={selectedLocation && getTravelMapTier(selectedLocation)}
+      data-hovered-map={mapHints?.find(hint => hint.country === hoveredCode)?.country}
       onPointerDownCapture={e => {
         cancelAnimationFrame(tapFrame.current);
         press.current = e.isPrimary && e.button === 0

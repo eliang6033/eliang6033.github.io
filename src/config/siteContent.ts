@@ -1,5 +1,8 @@
 import type { SocialLink } from "../types/content";
 
+const provinceCount = (count: number) => `${count} ${count === 1 ? "province" : "provinces"}`;
+const stateCount = (count: number) => `${count} ${count === 1 ? "state" : "states"}`;
+
 export const siteContent = {
   seo: {
     title: "Eli Liang - Homepage",
@@ -121,8 +124,10 @@ export const siteContent = {
     backToHome: "Back to Home",
     backToGlobe: "Back to Globe",
     instructions: "Drag to rotate · Scroll to continue",
-    provincesVisited: (count: number) => `${count} ${count === 1 ? "province" : "provinces"} visited`,
-    statesVisited: (count: number) => `${count} ${count === 1 ? "state" : "states"} visited`,
+    provinceCount,
+    stateCount,
+    provincesVisited: (count: number) => `${provinceCount(count)} visited`,
+    statesVisited: (count: number) => `${stateCount(count)} visited`,
     closeDetails: "Close country details",
     photoPlaceholder: "Travel photography placeholder",
     regionalNote: "Regional map coming in a future update.",

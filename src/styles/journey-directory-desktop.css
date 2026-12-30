@@ -1,0 +1,108 @@
+@media (min-width: 761px) {
+  /* Let the outer margins yield first. Keep the two map links at their
+     natural height, then scroll instead of shrinking the text on short screens. */
+  #site:not([data-phone]) .journey-directory {
+    inset-block: clamp(18px, 10dvh - 43px, 58px);
+  }
+  #site:not([data-phone]) .journey-directory__heading {
+    justify-content: flex-start;
+    gap: 10px;
+    padding-inline: 5px;
+  }
+  #site:not([data-phone]) .journey-directory__heading span {
+    color: var(--atlas-globe-gold);
+    font-size: .875rem;
+    letter-spacing: normal;
+  }
+  #site:not([data-phone]) .journey-directory__scroll h3 {
+    letter-spacing: .04em;
+  }
+  #site:not([data-phone]) .journey-directory__index button {
+    min-height: clamp(30px, 5dvh - 3px, 42px);
+  }
+  #site:not([data-phone]) .journey-directory .atlas-year {
+    color: color-mix(in srgb, var(--atlas-muted) 82%, transparent);
+  }
+  #site:not([data-phone]) .journey-directory .atlas-map-verb { display: none }
+  #site:not([data-phone]) .journey-directory__index button:has(.atlas-map-label) {
+    font-weight: 500;
+  }
+  #site:not([data-phone]) .atlas-map-label {
+    color: #f1cd8c;
+    font-size: .85rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  #site:not([data-phone]) .atlas-map-label > [aria-hidden] {
+    position: relative;
+    display: inline-block;
+    margin-inline-start: 4px;
+    font-size: 1.125rem;
+    line-height: 0;
+    vertical-align: -1px;
+  }
+  #site:not([data-phone]) .regional-beacon {
+    display: block;
+    pointer-events: none !important;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #fff2c8;
+    border: 1.5px solid #443621;
+    box-shadow: 0 0 0 1px #ffedbe, 0 0 6px 2px #38280791;
+  }
+  #site:not([data-phone]) .regional-beacon::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border: 1px solid #ffe9ae;
+    border-radius: 50%;
+    box-shadow: 0 0 5px #ffe1a5, inset 0 0 6px #ffe1a5;
+  }
+  /* The globe orders markers by depth; keep the tooltip above that layer. */
+  #site:not([data-phone]) .travel-globe .float-tooltip-kap {
+    z-index: 20;
+  }
+  #site:not([data-phone]) .float-tooltip-kap:has(.regional-action) {
+    padding: 0;
+    background: none;
+  }
+  #site:not([data-phone]) .globe-label .regional-action {
+    display: block;
+    color: var(--atlas-globe-gold);
+    font: 500 12px/1.45 var(--folio-sans);
+    white-space: nowrap;
+  }
+  #site:not([data-phone]) .atlas-scene:has([data-hovered-map="CHN"]) [data-country="CHN"],
+  #site:not([data-phone]) .atlas-scene:has([data-hovered-map="USA"]) [data-country="USA"] {
+    background: color-mix(in srgb, var(--tier) 14%, transparent);
+    color: var(--tier-edge);
+  }
+}
+
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  /* Keep the count readable at the dimmest point. The halo never hides the link. */
+  #site:not([data-phone]) .reel-plane:not([data-passing]) .journey-mode[data-ready=true]:not([data-leading])
+  .atlas-scene[data-phase="globe"] .atlas-map-label {
+    animation: map-link-light 4.6s ease-in-out var(--map-delay, 0s) infinite;
+  }
+  #site:not([data-phone]) .reel-plane:not([data-passing]) .regional-beacon::after {
+    animation: map-pulse 4.6s ease-in-out var(--map-delay, 0s) infinite;
+  }
+  #site:not([data-phone]) :is([data-country="USA"], [data-map="USA"]) { --map-delay: .85s }
+  #site:not([data-phone]) .atlas-map-label > [aria-hidden] {
+    transition: translate .32s ease-out;
+  }
+  #site:not([data-phone]) button:is(:hover, :focus-visible) .atlas-map-label > [aria-hidden] {
+    translate: 3px 0;
+  }
+  @keyframes map-link-light {
+    0%, 80%, 100% { color: #ebc788; text-shadow: 0 0 6px transparent, 0 0 14px transparent }
+    38% { color: #ffedbc; text-shadow: 0 0 6px #ffbf5380, 0 0 14px #feb3496b }
+  }
+  @keyframes map-pulse {
+    0%, 80%, 100% { opacity: 0; transform: scale(.55) }
+    38% { opacity: .95; transform: scale(1.1) }
+    75% { opacity: 0; transform: scale(1.6) }
+  }
+}
