@@ -6,6 +6,7 @@
   width: clamp(156px, min(15.2vw, 28svh), 222px);
   aspect-ratio: 9/5;
   margin: 0 0 clamp(23px, 4.4svh, 52px) .3vw;
+  opacity: var(--print-opacity, 1);
   transform: rotate(-6deg);
   box-shadow: 0 1px #bca781, 0 3px 4px #23160e4d, 0 13px 21px -6px #21190fc2;
   text-shadow: none;
@@ -264,8 +265,8 @@ dialog.hainan-facts {
     animation: print-arrives .46s ease-out;
   }
   @keyframes print-arrives { from { opacity: 0; } }
-  .facts-trigger:has(~ .hainan-facts[open]) .postcard-art,
-  .facts-trigger:has(~ .hainan-facts[open])::after { --breeze: paused; }
+  .facts-trigger:is([inert], :has(~ .hainan-facts[open])) .postcard-art,
+  .facts-trigger:is([inert], :has(~ .hainan-facts[open]))::after { --breeze: paused; }
   .palm-frond {
     transform-origin: 0 0;
     animation: leaf-breeze 8.4s ease-in-out infinite;

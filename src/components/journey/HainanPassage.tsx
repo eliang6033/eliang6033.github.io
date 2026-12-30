@@ -15,6 +15,7 @@ function ease(a: number, b: number, t: number) {
 
 export type PassageStage = "shore" | "landing" | "globe";
 const interactiveOpacity = .25;
+const dotFadeStart = .82;
 
 interface PassageProps {
   ready: boolean;
@@ -41,6 +42,7 @@ export function HainanPassage({ ready, onStage, onSettled, onFailure }: PassageP
     const track = dock.parentElement!;
     const target = root.querySelector<HTMLElement>(".journey-passage")!;
     const photo = root.querySelector<HTMLImageElement>(".ascent-shore")!;
+    const postcard = root.querySelector<HTMLButtonElement>(".facts-trigger")!;
     const film = root.querySelector<HTMLCanvasElement>(".ascent-film")!;
     const ink = root.querySelector<HTMLCanvasElement>(".ascent-routes")!;
     const box = new DOMRect();
@@ -98,12 +100,16 @@ export function HainanPassage({ ready, onStage, onSettled, onFailure }: PassageP
       root.style.setProperty("--caption", String(1 - ease(2.69, 3.06, t)));
       root.toggleAttribute("data-at-shore", t < 3.06);
       root.style.setProperty("--guide", String(1 - ease(.08, .58, t)));
+      // Leave the place name on the map, but lose the print before the first dots.
+      const printOpacity = 1 - ease(0, dotFadeStart, t);
+      postcard.style.setProperty("--print-opacity", String(printOpacity));
+      postcard.toggleAttribute("inert", printOpacity < .1);
       photo.style.transform = `scale(${scale})`;
       photo.style.opacity = decoded ? String(1 - ease(1, photoHandoff, t)) : "0";
-      film.style.opacity = String((decoded ? ease(.82, 1, t) : 1) * (1 - blend));
+      film.style.opacity = String((decoded ? ease(dotFadeStart, 1, t) : 1) * (1 - blend));
       ink.style.opacity = String(1 - engaged);
       ink.style.visibility = t < 1.93 || progress === 1 ? "hidden" : "visible";
-      if (engaged < 1 && (progress < 1 || !canLand.current) && (t >= .82 || !decoded)) {
+      if (engaged < 1 && (progress < 1 || !canLand.current) && (t >= dotFadeStart || !decoded)) {
         try { shot.paint(t, box, scale); } catch { onFailure(); }
       }
       root.removeAttribute("data-waiting");
